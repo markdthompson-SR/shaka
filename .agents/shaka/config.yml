@@ -106,7 +106,7 @@ merge:
     max_changed_lines: 999 # Additions plus deletions.
     max_commits: 9
   # Default. Auto merges only a PR the checkpoint rates low risk with no file in high_risk_areas (above);
-  # medium would add medium risk. While preference is ask, each ready checkpoint says whether Auto would merge.
+  # medium would add medium risk. Under ask, a ready checkpoint lists any extra reasons Auto would hold the PR.
   auto_merge_max_risk: low
   hold_labels: [hold] # Default. Shaka never merges a PR carrying one of these; remove it to merge.
   # required_labels: [qa-approved] # Default: [], which uses qa-approved for tasks marked as requiring QA.
