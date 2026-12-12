@@ -253,7 +253,8 @@ module Shaka
 
     # The ledger keeps the supplied basename, including a literal tilde.
     def ledger
-      @ledger ||= LocalReviewLedger.new(@options[:ledger], root:, directory: @options[:ledger_directory])
+      @ledger ||= LocalReviewLedger.new(@options[:ledger], root:, directory: @options[:ledger_directory],
+                                                           history_check: method(:check_history!))
     end
 
     def start_ledger
@@ -262,7 +263,6 @@ module Shaka
       prompt = nil
       @ledger.start!(base: @options[:base], head:, reviewer: reviewer_identity.to_h, max_rounds: @max_rounds,
                      budget:) do
-        check_history! if @ledger.last_head
         prompt = yield
       end
       prompt

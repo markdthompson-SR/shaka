@@ -90,7 +90,8 @@ module Shaka
     # Only `review run` can start a ledger, so only it needs the checkout to keep the ledger out of.
     # The path resolves its directory's links, so every spelling of one ledger, such as `/tmp` and
     # `/private/tmp` on macOS, names the same running marks.
-    def initialize(path, root: nil, directory: nil)
+    def initialize(path, root: nil, directory: nil, history_check: nil)
+      @history_check = history_check
       directory = File.realpath(directory || File.dirname(File.expand_path(path)))
       @path = File.join(directory, File.basename(path))
       raise Error, '--ledger must be outside the candidate checkout' if
@@ -110,16 +111,6 @@ module Shaka
     # The newest head reviewed before this one: the last batch's commit, or for another reviewer
     # joining the last batch, the batch before it.
     def previous_head(head) = rounds.reverse.find { |round| round['head'] != head }&.fetch('head')
-
-    # A round reviews a new commit on the same base, after the previous batch's findings are
-    # recorded, or joins the last batch with a reviewer that has not read that commit. After its
-    # settings change, the last commit may start a new batch once its findings are recorded. The
-    # cap counts reviewed commits, so neither uses a turn.
-    def check_next!(base:, head:, reviewer:, max_rounds: nil)
-      check_joins!(base, head, reviewer)
-      check_cap!(max_rounds) unless !rounds.empty? && head == last_head
-      check_batch_recorded! unless rounds.empty? || (head == last_head && !settings_rereview?(head))
-    end
 
     # The newest disposition of every finding so far, keyed by the id rounds share. A commit's
     # rounds are recorded only after all of them finish, so no reviewer sees a sibling's findings.

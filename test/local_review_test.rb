@@ -1284,6 +1284,16 @@ module LocalReviewLoopSteps
     refute(rounds.any? { |round| round.key?('model') })
   end
 
+  def cap_settings_sha(settings = "review:\n  local_max_rounds: 1\n")
+    path = File.join(@root, '.agents/shaka/config.yml')
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, settings)
+    git!(@root, 'add', '.')
+    git!(@root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+         'commit', '--quiet', '-m', 'Set trusted round cap')
+    git!(@root, 'rev-parse', 'HEAD').strip
+  end
+
   def fix_commit(content = 'fixed')
     commit!(@root, content, 'Return the right exit code')
     git!(@root, 'rev-parse', 'HEAD').strip
@@ -1457,6 +1467,26 @@ class LocalReviewLedgerIdentityTest < Minitest::Test
     Array(@results).each { |result| cleanup_artifacts(result) }
   end
 
+  def test_sibling_head_cannot_impose_a_cap_on_the_next_review
+    in_loop do |head|
+      loop_round(head, findings: 0)
+      git!(@root, 'checkout', '--quiet', '-b', 'sibling', @base)
+      assert_rejected_sibling(cap_settings_sha)
+      git!(@root, 'checkout', '--quiet', '-')
+      loop_round(fix_commit, findings: 0)
+    end
+  end
+
+  def assert_rejected_sibling(head)
+    before = File.read(@ledger)
+    FileUtils.rm(@trace)
+    output, _, status = run_review(@root, @base, head, @bin, ledger: @ledger, criteria_ref: head)
+    refute_predicate status, :success?
+    refute_path_exists @trace
+    assert_equal before, File.read(@ledger)
+    assert_includes JSON.parse(output).fetch('reason'), 'does not build on'
+  end
+
   def test_a_ledger_keeps_one_random_id_across_rounds
     in_loop do |head|
       loop_round(head, findings: 0)
@@ -1618,16 +1648,6 @@ class LocalReviewCapRunnerTest < Minitest::Test
       output, _error, status = run_review(@root, @base, settings_sha, @bin, ledger: @ledger, criteria_ref: settings_sha)
       assert_cap_refusal(output, status, 1)
     end
-  end
-
-  def cap_settings_sha(settings = "review:\n  local_max_rounds: 1\n")
-    path = File.join(@root, '.agents/shaka/config.yml')
-    FileUtils.mkdir_p(File.dirname(path))
-    File.write(path, settings)
-    git!(@root, 'add', '.')
-    git!(@root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
-         'commit', '--quiet', '-m', 'Set trusted round cap')
-    git!(@root, 'rev-parse', 'HEAD').strip
   end
 
   def assert_cap_refusal(output, status, cap)
