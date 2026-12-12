@@ -42,7 +42,7 @@ module Shaka
       @rounds = build_rounds(PublicationText.list(content['rounds'], 'rounds'))
       @fallback = content['fallback']
       @task_budget = LocalReviewBudget.record_from(content, completed: @rounds.size)
-      @max_rounds = RepositoryConfig::ReviewLimit.from(content)
+      @bound = LocalReviewBound.for_report(@rounds, content, budget: @task_budget)
       @assessment_view = LocalReviewAssessmentView.new(content, links: @links)
     end
 
@@ -51,7 +51,7 @@ module Shaka
     def render
       blocks = [TITLE, table, *LocalReviewSummary.new(@rounds).lines, *fallback_notice, *settings_notice,
                 *LocalReviewBudget.notice(@task_budget, completed: @rounds.size),
-                *LocalReviewBound.new(@rounds, @max_rounds, budget: @task_budget).lines,
+                *@bound.lines,
                 *LocalReviewTriage.section(@rounds, @links),
                 *round_details,
                 @rounds.last.attestation]

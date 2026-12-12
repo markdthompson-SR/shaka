@@ -21,7 +21,10 @@ module Shaka
     # A new ledger's random id. One begun before ids existed takes its first report's digest,
     # matching the key its loop comment already used.
     def ledger_id(rounds)
-      rounds.empty? ? SecureRandom.hex(6) : Digest::SHA256.file(rounds.first.fetch('report')).hexdigest[0, 12]
+      return SecureRandom.hex(6) if rounds.empty?
+
+      # Match the comment reader's text mode, including Windows newline conversion.
+      Digest::SHA256.hexdigest(File.read(rounds.first.fetch('report'), encoding: 'UTF-8'))[0, 12]
     end
 
     # The round fields naming the kept copy. A failed write raises, so no round is appended without one.

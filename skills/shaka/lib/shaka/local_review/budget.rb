@@ -26,11 +26,12 @@ module Shaka
       new(content['task_budget'], completed:).record if content.key?('task_budget')
     end
 
-    def self.notice(stored, completed:)
+    def self.notice(stored, completed:, describe_slots: false)
       return [] if stored.nil?
 
       record = new(stored, completed:).record
-      ["**Task review budget:** #{record['used']} of #{record['limit']} review starts, including failed launches. " \
+      unit = describe_slots ? 'execution slots used.' : 'review starts, including failed launches.'
+      ["**Task review budget:** #{record['used']} of #{record['limit']} #{unit} " \
        "#{CGI.escapeHTML(record['reason'])}"]
     end
 

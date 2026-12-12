@@ -7,8 +7,7 @@ module Shaka
   # Retains timing without changing completion or reviewer-fallback rules.
   module LocalReviewTiming
     def run(setup_error: nil)
-      @attempted = false
-      @validated_timeout_seconds = nil
+      reset_attempt
       result, timing = CallLog.measure(**@options.fetch(:setup_timing, {})) do
         with_requested_model(setup_error ? setup_failure(setup_error) : outcome)
       end
@@ -20,6 +19,13 @@ module Shaka
     end
 
     private
+
+    def reset_attempt
+      @options.delete(:reviewer_started)
+      @attempted = false
+      @validated_timeout_seconds = nil
+      @attempt_ledger_id = nil
+    end
 
     # Settings are final here: a checkpoint run has merged its trusted reviewer choices.
     def tag_call_log
@@ -42,7 +48,9 @@ module Shaka
     def retain_attempt(result)
       return result unless @options[:ledger]
 
-      ledger.record_attempt!(result)
+      tagged = @attempt_ledger_id ? result.merge('ledger_id' => @attempt_ledger_id) : result
+      tagged = tagged.merge('reviewer_started' => true) if @options[:reviewer_started]
+      ledger.record_attempt!(tagged)
       result.merge('attempt_log' => ledger.attempt_log, 'timing_retention' => 'retained')
     rescue Shaka::Error, SystemCallError, JSON::ParserError, ArgumentError, TypeError => e
       result.merge('timing_retention' => 'not_retained', 'timing_retention_reason' => e.message)

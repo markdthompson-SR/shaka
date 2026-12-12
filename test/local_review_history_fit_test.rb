@@ -49,10 +49,19 @@ module LocalReviewHistoryFitSteps
 
   def commits(comment) = comment.instance_variable_get(:@commits)
 
+  def timeline_with_prior_ledger
+    github = LocalReviewCommitPublishTest::Timeline.new
+    def github.issue_comments
+      [{ 'id' => 42, 'created_at' => '2026-12-05T07:00:00Z', 'user' => { 'login' => viewer_login },
+         'body' => "<!-- shaka:reply:local-review-loop-#{'a' * 12}-#{'b' * 12} -->\n" \
+                   "REVIEWED #{'a' * 40} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n" }]
+    end
+    github
+  end
+
   def plain(html) = CGI.unescapeHTML(html.gsub(%r{</?code>}, ''))
 
-  def publish(content)
-    github = LocalReviewCommitPublishTest::Timeline.new
+  def publish(content, github = LocalReviewCommitPublishTest::Timeline.new)
     Shaka::LocalReviewPublisher.new(content, github, 'o/r').publish
     key, body = github.replies.first
     assert_operator "<!-- shaka:reply:#{key} -->\n#{body}".length, :<=, LIMIT
@@ -85,8 +94,10 @@ class LocalReviewHistoryFitTest < Minitest::Test
     notes = %w[a b c].map { |letter| letter * 4_000 }
     content = overflow({ 'rounds' => [noted(HEAD, notes)] }, by: 1)
 
-    body = publish(content)
+    body = publish(content, timeline_with_prior_ledger)
 
+    assert_includes body, '**Reviewer starts:** at least 1 (1 completed)'
+    assert_includes body, '[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-42)'
     assert_includes body, "note: `#{notes[1]}` → `#{notes[2]}`"
     refute_includes body, "`#{notes[0]}`"
     assert_equal 1, body.scan(SHORTENED).size

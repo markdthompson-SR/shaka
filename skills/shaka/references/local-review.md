@@ -552,8 +552,9 @@ The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.
 
-Republishing the same ledger edits its comment in place; a fresh ledger gets its own comment
-and leaves reports it does not account for untouched. After a rebase or base change starts a
+Republishing the same ledger edits its comment in place. A fresh ledger gets its own comment
+and can link to the preceding attested report published by the same account on the PR.
+After a rebase or base change starts a
 fresh ledger, carry the earlier ledger's still-applicable findings into the new one, publish
 it, then fold the earlier ledger's comment with
 `shaka review collapse OWNER/REPO NUMBER --current NEW_ID --superseded OLD_ID`. When reports would pass GitHub's

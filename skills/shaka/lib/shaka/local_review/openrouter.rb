@@ -120,6 +120,7 @@ module Shaka
     def openrouter_result(result)
       return invalid('OpenRouter returned non-object JSON') unless result.is_a?(Hash)
 
+      @options[:reviewer_started] = true if generated_review?(result)
       capture_openrouter_usage(result)
       return failure('OpenRouter reported an API error; no retry or model substitution') if result['error']
 
@@ -127,6 +128,17 @@ module Shaka
       return invalid('OpenRouter returned an incomplete review') unless choice && choice['finish_reason'] == 'stop'
 
       write_openrouter_report(choice['message'])
+    end
+
+    # An API error can follow generation. A transport error alone proves no start.
+    def generated_review?(result)
+      usage = result['usage']
+      tokens = OpenrouterUsage.counter(usage['completion_tokens']) if usage.is_a?(Hash)
+      return true if tokens&.positive?
+
+      message = openrouter_choice(result['choices'])&.fetch('message', nil)
+      text = message['content'] if message.is_a?(Hash)
+      text.is_a?(String) && !text.strip.empty?
     end
 
     def openrouter_choice(choices)

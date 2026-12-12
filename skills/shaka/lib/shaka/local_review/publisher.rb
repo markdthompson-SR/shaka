@@ -2,6 +2,7 @@
 
 require_relative 'loop_comment'
 require_relative 'history'
+require_relative '../review_attestation'
 require_relative 'rebased_commits'
 require_relative '../publication/deferred_rendering'
 
@@ -9,6 +10,8 @@ module Shaka
   # Preflights every comment, then upserts the main comment and any continuations. A retry resumes
   # partial publication.
   class LocalReviewPublisher
+    PRIMARY_LEDGER = /\A<!-- shaka:reply:(local-review-loop-[0-9a-f]{12}-[0-9a-f]{12}) -->/
+
     def initialize(content, github, repository)
       @content = content
       @github = github
@@ -18,7 +21,7 @@ module Shaka
 
     def publish
       summary = LocalReviewComment.new(@content).loop_summary
-      parts = loop_comment.parts
+      parts = loop_comment.parts(prior_ledger: prior_ledger, archive: method(:archive_size))
       check = preflight(parts)
       results = parts.map do |part|
         @github.reply(body: part.body, key: part.key, verbatim: part.reports,
@@ -29,6 +32,8 @@ module Shaka
     end
 
     private
+
+    def archive_size(body) = LocalReviewHistory.new(@github).archive_size(body)
 
     # Every part is checked before any is written. Where GitHub refuses its renderer, each part is
     # checked once stored and taken back if it fails, so earlier parts may already be live.
@@ -41,10 +46,38 @@ module Shaka
 
     def loop_comment
       @loop_comment ||= LocalReviewLoopComment.new(@content, repository: @repository,
-                                                             usage_url: "https://github.com/#{@repository}/pull/#{@github.number}",
+                                                             usage_url: pull_url,
                                                              published: ->(sha) { !commit(sha).nil? },
                                                              rebased:,
                                                              subject: ->(sha) { subject(sha) })
+    end
+
+    def pull_url = "https://github.com/#{@repository}/pull/#{@github.number}"
+
+    # Only the publisher's own primary reports establish history on this PR.
+    def published_ledgers
+      login = @github.viewer_login
+      raise Error, 'Authenticated GitHub login is unavailable.' if login.to_s.empty?
+
+      ledgers = @github.issue_comments.select do |comment|
+        comment.dig('user', 'login') == login && comment['body'].to_s.match?(PRIMARY_LEDGER)
+      end
+      ledgers.sort_by { |comment| CommentHistory.order(comment) }
+    end
+
+    # A retry of an earlier ledger must never link forward to its successor.
+    def prior_ledger
+      ledgers = published_ledgers
+      index = ledgers.index { |comment| comment.fetch('body')[PRIMARY_LEDGER, 1] == loop_comment.key } || ledgers.size
+      prior_link_for(ledgers.take(index))
+    rescue Error => e
+      warn "shaka: Prior review ledger could not be checked: #{e.message}"
+      nil
+    end
+
+    def prior_link_for(previous)
+      prior = previous.reverse.find { |comment| ReviewAttestation.read_identified(comment.fetch('body')) }
+      "[Earlier attested review ledger](#{pull_url}#issuecomment-#{prior.fetch('id')})" if prior
     end
 
     # Also retires comments this ledger replaced: per-commit comments of earlier commits holding only

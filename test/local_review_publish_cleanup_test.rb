@@ -7,7 +7,7 @@ class LocalReviewPublishCleanupSupport < Minitest::Test
   include LocalReviewCommentFixture
 
   class Timeline < LocalReviewCommitPublishTest::Timeline
-    attr_accessor :head, :cleanup_failure
+    attr_accessor :head, :cleanup_failure, :listing_failure
     attr_reader :edits
 
     def initialize
@@ -19,7 +19,31 @@ class LocalReviewPublishCleanupSupport < Minitest::Test
 
     def repository = 'o/r'
     def viewer_login = 'agent'
-    def issue_comments = @comments.values.map(&:dup)
+
+    def issue_comments
+      error = @listing_failure
+      @listing_failure = nil
+      raise Shaka::Error, error if error
+
+      @comments.values.map(&:dup)
+    end
+
+    def save_with_crlf(id)
+      @comments.fetch(id)['body'] = @comments.fetch(id).fetch('body').gsub("\n", "\r\n")
+    end
+
+    def invalidate_attestation(id)
+      comment = @comments.fetch(id)
+      lines = comment.fetch('body').lines
+      lines[-1] = lines.last.sub(/ BY .*? EFFORT /, ' BY unknown EFFORT ')
+      comment['body'] = lines.join
+    end
+
+    def archive(id, successor)
+      comment = @comments.fetch(id)
+      history = Shaka::LocalReviewHistory.new(self)
+      comment['body'] = history.send(:revised_body, comment.fetch('body'), successor)
+    end
 
     def reply(body:, key:, **)
       result = super
@@ -126,15 +150,91 @@ class LocalReviewPublishCleanupSupport < Minitest::Test
     { 'rounds' => rounds }
   end
 
-  def publish(github, content)
+  def publish(github, content, repository: 'o/r')
     Tempfile.create(['content-', '.json']) do |file|
       file.write(JSON.generate(content))
       file.close
-      output, = capture_io do
-        @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', file.path], github:)
+      output, error = capture_io do
+        @status = Shaka::LocalReview.run(['publish', repository, '7', '--content-file', file.path], github:)
       end
-      [@status, JSON.parse(output)]
+      [@status, JSON.parse(output), error]
     end
+  end
+end
+
+class LocalReviewPriorLedgerTest < LocalReviewPublishCleanupSupport
+  def test_a_report_from_another_account_is_not_a_predecessor
+    github = Timeline.new
+    publish(github, loop_content.merge('id' => '111111111111'))
+    def github.viewer_login = 'another-publisher'
+
+    assert_equal 0, publish(github, loop_content.merge('id' => '222222222222')).first
+    refute_includes comment(github, 2), '[Earlier attested review ledger]'
+  end
+
+  def test_new_ledger_links_to_the_prior_main_report_and_retry_keeps_the_link
+    github = Timeline.new
+    previous = { 'id' => '111111111111', 'rounds' => [earlier_defect] }
+    current = loop_content.merge('id' => '222222222222')
+
+    publish(github, previous)
+    github.add_continuation("local-review-loop-#{EARLIER[0, 12]}-111111111111-1", EARLIER, 60)
+    2.times { assert_equal 0, publish(github, current).first }
+
+    assert_includes comment(github, 2), '[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-1)'
+    publish(github, previous)
+    refute_includes comment(github, 1), '[Earlier attested review ledger]'
+  end
+
+  def test_predecessor_lookup_failure_allows_publication_without_a_link
+    github = Timeline.new
+    publish(github, { 'rounds' => [earlier_defect] })
+    github.listing_failure = 'Prior listing denied'
+
+    status, _, error = publish(github, loop_content)
+    assert_equal 0, status
+    assert_includes error, 'Prior review ledger could not be checked'
+    refute_includes comment(github, 2), '[Earlier attested review ledger]'
+    assert Shaka::ReviewAttestation.read_identified(comment(github, 2))
+  end
+
+  def test_republishing_a_crlf_comment_keeps_its_predecessor
+    github = Timeline.new
+    ledgers = (1..3).map { |index| loop_content.merge('id' => index.to_s * 12) }
+    ledgers.each { |ledger| publish(github, ledger) }
+    github.save_with_crlf(2)
+
+    assert_equal 0, publish(github, ledgers[1]).first
+    assert_prior_ledger(github, 2, 1)
+    assert_prior_ledger(github, 3, 2)
+  end
+
+  def test_republishing_an_archived_report_skips_an_edited_predecessor_without_attestation
+    github = Timeline.new
+    ledgers = (1..4).map { |index| loop_content.merge('id' => index.to_s * 12) }
+    ledgers.each { |ledger| publish(github, ledger) }
+    github.archive(3, 4)
+    github.invalidate_attestation(2)
+
+    assert_equal 0, publish(github, ledgers[2], repository: 'O/R').first
+    assert_includes comment(github, 3), '[Earlier attested review ledger](https://github.com/O/R/pull/7#issuecomment-1)'
+  end
+
+  def test_republishing_replaces_a_link_to_a_deleted_predecessor
+    github = Timeline.new
+    ledgers = (1..3).map { |index| loop_content.merge('id' => index.to_s * 12) }
+    ledgers.each { |ledger| publish(github, ledger) }
+    def github.issue_comments = super.reject { |entry| entry.fetch('id') == 2 }
+
+    publish(github, ledgers.last)
+    assert_prior_ledger(github, 3, 1)
+    refute_includes comment(github, 3), '#issuecomment-2)'
+  end
+
+  private
+
+  def assert_prior_ledger(github, id, prior)
+    assert_includes comment(github, id), "[Earlier attested review ledger](https://github.com/o/r/pull/7#issuecomment-#{prior})"
   end
 end
 
@@ -222,7 +322,11 @@ class LocalReviewPublishCleanupTest < LocalReviewPublishCleanupSupport
 
   def test_a_failed_listing_of_replaced_comments_is_a_retryable_gap
     github = per_commit_timeline
-    def github.issue_comments = raise(Shaka::Error, 'Listing denied')
+    def github.issue_comments
+      raise Shaka::Error, 'Listing denied' unless replies.empty?
+
+      super
+    end
 
     status, result = publish(github, loop_content)
     assert_equal 1, status

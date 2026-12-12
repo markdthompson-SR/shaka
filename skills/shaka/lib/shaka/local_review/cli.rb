@@ -64,10 +64,13 @@ module Shaka
 
     def reviewer_process(args, input = nil, env: {})
       environment = @options.fetch(:reviewer_environment, {}).merge(env)
-      LocalReviewProcess.capture(args, stdin_data: input, chdir: @root,
-                                       timeout: @options.fetch(:timeout_seconds),
-                                       env: (@path ? { 'PATH' => @path } : {}).merge(environment))
+      result = LocalReviewProcess.capture(args, stdin_data: input, chdir: @root,
+                                                timeout: @options.fetch(:timeout_seconds),
+                                                env: (@path ? { 'PATH' => @path } : {}).merge(environment))
+      @options[:reviewer_started] = true
+      result
     rescue LocalReviewProcess::CleanupError => e
+      @options[:reviewer_started] = true
       ['', e.message, e]
     end
 

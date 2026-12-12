@@ -225,6 +225,7 @@ module Shaka
       @max_rounds = RepositoryConfig::ReviewLimit.from(effective_review || {})
       prompt = start_ledger(&)
       @started = true
+      @attempt_ledger_id = @ledger.report_id
       @snapshot = @ledger.snapshot(head)
       prompt
     end

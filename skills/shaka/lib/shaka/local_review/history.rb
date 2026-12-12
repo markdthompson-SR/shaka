@@ -24,6 +24,9 @@ module Shaka
       @ids = ids
     end
 
+    # A future replacement's comment ID is unknown. Allow up to a signed 64-bit ID.
+    def archive_size(body) = revised_body(body, (2**63) - 1).size
+
     def self.run(arguments, github: nil)
       options = parse_options(arguments)
       return 0 unless options

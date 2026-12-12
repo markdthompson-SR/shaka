@@ -18,20 +18,56 @@ module Shaka
     # Keep attribution and terminal state, never prompt, report, diagnostic or error prose.
     ATTEMPT_FIELDS = %w[head reviewer status attempted failure_stage failure_cause started_at
                         duration_ms timeout_seconds requested_model requested_effort model prompt_source
-                        criteria_ref coverage].freeze
+                        criteria_ref coverage ledger_id reviewer_started].freeze
 
     def attempt_log = "#{path}.attempts.jsonl"
+
+    # Borrow the ID append will use, without changing a legacy comment's key on a
+    # failed launch. Missing reports must not prevent a new reviewer from running.
+    def report_id(content = data)
+      return content['id'] if content['id']
+
+      rounds = content['rounds']
+      first = rounds.first if rounds.is_a?(Array)
+      report = first['report'] if first.is_a?(Hash)
+      LocalReviewBundle.ledger_id(rounds) if report.is_a?(String) && File.file?(report)
+    rescue SystemCallError, ArgumentError
+      nil
+    end
+
+    # Count only failed launches. Completed rounds are already counted from the ledger,
+    # including rounds written before the attempt log carried a ledger ID.
+    def observed_failed_starts(content)
+      ledger_id = report_id(content)
+      return 0 unless ledger_id.is_a?(String) && !ledger_id.empty? && File.file?(attempt_log)
+
+      File.foreach(attempt_log, encoding: 'UTF-8').count { |line| failed_after_launch?(line, ledger_id) }
+    rescue SystemCallError
+      0
+    end
 
     # Reuse the ledger lock, but do not parse or rewrite its history: even a refused
     # pre-start retry or a corrupt ledger still has a measurable terminal outcome.
     def record_attempt!(result)
       attempt = result.slice(*ATTEMPT_FIELDS)
+      # Cleanup can fail after a successful write. That start already counts in rounds.
+      attempt.delete('reviewer_started') if @round_saved
       attempt['attempted'] = result['status'] == 'completed' || result.fetch('attempted', false)
       locked do
         File.open(attempt_log, File::WRONLY | File::CREAT | File::APPEND, 0o600) do |file|
           file.write("#{JSON.generate(attempt)}\n")
         end
       end
+    end
+
+    private
+
+    def failed_after_launch?(line, ledger_id)
+      entry = JSON.parse(line)
+      entry.is_a?(Hash) && entry['ledger_id'] == ledger_id && entry['status'] == 'not_completed' &&
+        entry['reviewer_started'] == true
+    rescue JSON::ParserError
+      false
     end
   end
 
@@ -136,7 +172,7 @@ module Shaka
       kept = round.merge(LocalReviewBundle.store(@path, round.fetch('report')))
       write(data.merge('version' => LocalReviewBundle::VERSION, 'base' => base, 'local_max_rounds' => max_rounds,
                        'id' => identity, 'rounds' => rounds + [kept]))
-      clear_running
+      finish_saved_round
     end
 
     # Names this ledger's PR comment, so two ledgers never share one. A ledger begun before ids
