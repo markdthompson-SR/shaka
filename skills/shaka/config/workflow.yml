@@ -397,26 +397,17 @@ phases:
         [ledger section](<{{package_root}}/skills/shaka/references/local-review.md#run-the-review-loop-with-a-ledger>)
         describes. The prompt asks the reviewer to class each finding as a
         `defect`, `risk`, or `nit`. After a round with findings, record each one's class and
-        disposition with `review record`. Fix every reviewer's defects, and risks whose
-        fix is clearly correct, in one repair commit. Apply this phase’s validation steps once, then review the new head;
-        `review run` refuses that head while a finding of the round is `open` or a `documented` defect.
-        Document optional nits.
-        Use `open` for unfinished agent work,
-        `decision_needed` for a consequential choice the maintainer owns, `dismissed` for
-        a finding disproved with evidence, and `accepted` for a consequence the maintainer
-        explicitly accepts. Record the explanation and human decision as the
-        [local review guide](<{{package_root}}/skills/shaka/references/local-review.md>) describes.
-        Stop the repair loop when no agent-owned fixes or assessments remain.
+        disposition with `review record`. Before another repair or review, follow
+        [decide whether to continue](<{{package_root}}/skills/shaka/references/local-review.md#decide-whether-to-continue>).
+        In one commit, fix in-scope defects and risks with a clear fix.
+        Validate it and review the new head. `review run` refuses that head while a finding
+        of the round is `open` or a `documented` defect. Document optional nits.
         Wait for a needed decision before dependent work. A clean later review leaves earlier
         open findings visible.
-      - The trusted `review.local_max_rounds` bounds the ledger (default 8). If the last round at
-        the cap leaves an unresolved defect, stop before pushing and tell the user which defects
-        remain. Do not push unless the user chooses to. Reassess the task or split it with the
-        maintainer; an authorized push publishes the visible Loop bound reached section and
-        its ready task-reassessment prompt. If the cap prevents review of a last-round fix,
-        stop before pushing and tell the user.
-        For a maintainer-authorized task extension, use the absolute execution budget in the
-        [local review guide](<{{package_root}}/skills/shaka/references/local-review.md>), retaining the same ledger and history.
+      - At a limit, stop before pushing if any defect remains or required review cannot run.
+        Name unresolved defects, unreviewed repairs and missing checks.
+        Do not push unresolved defects at a limit unless the user chooses to.
+        Push permission leaves review and merge requirements intact.
       - Choose the reviewer with the saved helper's `reviewer --root DIR --ref REF --implementer
         CLI[/MODEL]`, passing the trusted commit used for `seam check`. Pass `--implementer` once per CLI and model that
         produced part of the change, counting a delegated worker, and `--unavailable

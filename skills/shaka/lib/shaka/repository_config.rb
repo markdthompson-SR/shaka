@@ -140,7 +140,7 @@ module Shaka
     end
 
     def with_default_review_wait(review)
-      { 'ci_review_wait' => CiReviewWait::DEFAULT, 'local_max_rounds' => ReviewLimit::DEFAULT,
+      { 'ci_review_wait' => CiReviewWait::DEFAULT,
         'startup_check' => Defaults.fetch('review', 'startup_check') }.merge(review)
     end
   end

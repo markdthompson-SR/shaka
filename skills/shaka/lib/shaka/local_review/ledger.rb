@@ -115,9 +115,9 @@ module Shaka
     # recorded, or joins the last batch with a reviewer that has not read that commit. After its
     # settings change, the last commit may start a new batch once its findings are recorded. The
     # cap counts reviewed commits, so neither uses a turn.
-    def check_next!(base:, head:, reviewer:, max_rounds: RepositoryConfig::ReviewLimit::DEFAULT)
-      check_cap!(max_rounds) unless !rounds.empty? && head == last_head
+    def check_next!(base:, head:, reviewer:, max_rounds: nil)
       check_joins!(base, head, reviewer)
+      check_cap!(max_rounds) unless !rounds.empty? && head == last_head
       check_batch_recorded! unless rounds.empty? || (head == last_head && !settings_rereview?(head))
     end
 
@@ -137,7 +137,7 @@ module Shaka
     # Reviewers of one commit run at once, so each append rereads the ledger under a lock. Only
     # other reviewers of the same commit may have landed since `snapshot`; any other change means
     # the start checks read a ledger that no longer exists.
-    def append!(base:, round:, snapshot: nil, max_rounds: RepositoryConfig::ReviewLimit::DEFAULT)
+    def append!(base:, round:, snapshot: nil, max_rounds: nil)
       locked do
         append_current_round!(base:, round: with_settings(round), snapshot:, max_rounds: self.max_rounds(max_rounds))
       end
@@ -170,8 +170,8 @@ module Shaka
         snapshot && snapshot(round['head']) != snapshot
 
       kept = round.merge(LocalReviewBundle.store(@path, round.fetch('report')))
-      write(data.merge('version' => LocalReviewBundle::VERSION, 'base' => base, 'local_max_rounds' => max_rounds,
-                       'id' => identity, 'rounds' => rounds + [kept]))
+      write(with_round_limit(max_rounds).merge('version' => LocalReviewBundle::VERSION, 'base' => base,
+                                               'id' => identity, 'rounds' => rounds + [kept]))
       finish_saved_round
     end
 

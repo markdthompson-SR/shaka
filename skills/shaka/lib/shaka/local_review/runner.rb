@@ -240,7 +240,10 @@ module Shaka
       return yield unless @options[:ledger]
 
       ledger.settings = @options[:ledger_settings]
-      @max_rounds = RepositoryConfig::ReviewLimit.from(effective_review || {})
+      # A criteria-only read can supply a cap, but only validated settings can remove one.
+      @max_rounds = @options.fetch(:validated_round_limit) do
+        RepositoryConfig::ReviewLimit.from(effective_review || {}) || :recorded
+      end
       prompt = start_ledger(&)
       @started = true
       @attempt_ledger_id = @ledger.report_id
@@ -262,7 +265,6 @@ module Shaka
         check_history! if @ledger.last_head
         prompt = yield
       end
-      @max_rounds = @ledger.max_rounds(@max_rounds)
       prompt
     end
 

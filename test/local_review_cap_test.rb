@@ -6,10 +6,10 @@ require_relative 'seam_check_helpers'
 class LocalReviewCapSettingTest < Minitest::Test
   include SeamCheckHelpers
 
-  def test_seam_defaults_to_eight_rounds
+  def test_seam_omits_the_cap_by_default
     with_repository do |root|
       commit_repository(root)
-      assert_equal 8, check_config(root, '--ref', 'HEAD').dig('review', 'local_max_rounds')
+      refute check_config(root, '--ref', 'HEAD').fetch('review').key?('local_max_rounds')
     end
   end
 

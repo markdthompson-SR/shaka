@@ -115,7 +115,7 @@ module Shaka
                            ReviewCoverage::COUNT => ReviewCoverage.count(review) }
         components = shared['components'].except('source')
         { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings', components),
-          review_policy: @review_policy }
+          review_policy: @review_policy, validated_round_limit: RepositoryConfig::ReviewLimit.from(review) }
       end
 
       def result_fields(candidate_after, settings_after, commit_tree, changed)

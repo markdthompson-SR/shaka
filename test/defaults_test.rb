@@ -18,7 +18,6 @@ class DefaultsTest < Minitest::Test
     %w[checkpoint] => Shaka::RepositoryConfig::PostImplementationSchema::DEFAULTS,
     %w[wip] => Shaka::RepositoryConfig::DEFAULT_WIP,
     %w[pr_description] => Shaka::RepositoryConfig::DEFAULT_PR_DESCRIPTION,
-    %w[review local_max_rounds] => Shaka::RepositoryConfig::ReviewLimit::DEFAULT,
     %w[review ci_review_wait] => Shaka::CiReviewWait::DEFAULT,
     %w[branches name] => Shaka::Claim::Names::DEFAULT,
     %w[runtime review_timeout_seconds deepseek/openrouter] => Shaka::OpenrouterReview::DEFAULT_TIMEOUT_SECONDS,

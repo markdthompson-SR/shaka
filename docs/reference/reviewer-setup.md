@@ -143,7 +143,7 @@ statement does not name, or more content than it lists. Changing the Claude
 model or effort needs no new statement.
 
 Consent does not let Shaka merge. With [Ask](../settings.md#mergepreference), the PR
-still waits for you. The [review round limit](../settings.md#reviewlocal_max_rounds)
+still waits for you. Any configured [review round limit](../settings.md#reviewlocal_max_rounds)
 also stays in force.
 
 | What you see | What it means | What to do |
