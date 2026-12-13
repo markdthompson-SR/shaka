@@ -1271,8 +1271,8 @@ module LocalReviewLoopSteps
     @results.last
   end
 
-  def assert_refused(head, message)
-    output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger)
+  def assert_refused(head, message, **)
+    output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, **)
     refute_predicate status, :success?
     assert_includes JSON.parse(output).fetch('reason'), message
   end
@@ -1364,6 +1364,7 @@ class LocalReviewLoopTest < Minitest::Test
   def test_ledger_records_rounds_and_feeds_prior_findings_to_the_next_round
     in_loop do |head|
       assert_equal 1, loop_round(head, findings: 1).fetch('round')
+      assert_missing_triage_preserves_ledger(cap_settings_sha)
       fix = fix_commit
       assert_refused(fix, 'Record round 1')
       record_fix(fix)
@@ -1371,6 +1372,14 @@ class LocalReviewLoopTest < Minitest::Test
       assert_prior_round_prompt(File.read(@trace), fix)
       assert_ledger_rounds([head, fix])
     end
+  end
+
+  def assert_missing_triage_preserves_ledger(capped)
+    before = File.read(@ledger)
+    FileUtils.rm(@trace)
+    assert_refused(capped, 'Record round 1', criteria_ref: capped)
+    refute_path_exists @trace
+    assert_equal before, File.read(@ledger)
   end
 
   def test_refuses_any_head_an_earlier_round_reviewed

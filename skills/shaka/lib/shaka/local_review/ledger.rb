@@ -117,10 +117,12 @@ module Shaka
     # cap counts reviewed commits, so neither uses a turn.
     def check_next!(base:, head:, reviewer:, max_rounds: nil)
       check_joins!(base, head, reviewer)
-      # Validate ancestry and build the prompt before a cap refusal can change the recorded policy.
+      advancing = last_head && (head != last_head || settings_rereview?(head))
+      check_batch_recorded! if advancing
       yield if block_given?
       check_cap!(max_rounds) unless head == last_head
-      check_batch_recorded! unless rounds.empty? || (head == last_head && !settings_rereview?(head))
+      # A recorded, unsettled defect still needs the lowered cap warning at publication.
+      check_round_settled! if advancing
     end
 
     # The newest disposition of every finding so far, keyed by the id rounds share. A commit's
@@ -140,7 +142,9 @@ module Shaka
     # other reviewers of the same commit may have landed since `snapshot`; any other change means
     # the start checks read a ledger that no longer exists.
     def append!(base:, round:, snapshot: nil, max_rounds: nil)
-      locked { append_round!(base:, round: with_settings(round), snapshot:, max_rounds: self.max_rounds(max_rounds)) }
+      locked do
+        append_current_round!(base:, round: with_settings(round), snapshot:, max_rounds: self.max_rounds(max_rounds))
+      end
     end
 
     # Records what became of every finding on the last commit in one triage, once none of its
@@ -164,7 +168,7 @@ module Shaka
 
     private
 
-    def append_round!(base:, round:, snapshot:, max_rounds:)
+    def append_current_round!(base:, round:, snapshot:, max_rounds:)
       check_next!(base:, head: round['head'], reviewer: round['reviewer'], max_rounds:)
       raise Error, 'The ledger changed while this round ran; run the review again.' if
         snapshot && snapshot(round['head']) != snapshot
@@ -185,14 +189,6 @@ module Shaka
                 else
                   { 'rounds' => [] }
                 end
-    end
-
-    def check_joins!(base, head, reviewer)
-      return if rounds.empty?
-      raise Error, "The ledger's rounds measure the change against #{data['base']}; use a new ledger." unless
-        data['base'] == base
-
-      check_new_head!(head, reviewer) unless new_settings_batch?(head)
     end
 
     def locked

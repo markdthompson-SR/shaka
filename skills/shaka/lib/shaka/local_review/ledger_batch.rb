@@ -33,12 +33,17 @@ module Shaka
         (fixes - reviewed).empty?
     end
 
+    def check_joins!(base, head, reviewer)
+      return if rounds.empty?
+      raise Error, "This ledger uses base #{data['base']}; use a new ledger." unless data['base'] == base
+
+      check_new_head!(head, reviewer) unless new_settings_batch?(head)
+    end
+
     def check_batch_recorded!
       unrecorded = batch.find { |index| !recorded?(rounds[index]) }
       raise Error, "Record round #{unrecorded + 1}'s findings with `shaka review record` before the next round." if
         unrecorded
-
-      check_round_settled!
     end
 
     # Another reviewer may join the last batch until it is triaged; any other repeat of a commit
