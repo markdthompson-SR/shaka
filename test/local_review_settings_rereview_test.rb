@@ -185,7 +185,8 @@ class LocalReviewPreviewLimitTest < Minitest::Test
     in_repository do
       review
       prepare_capped_revision
-      assert_switch_refused(File.read(@ledger))
+      assert_switches_refused(File.read(@ledger))
+      @preview.start(@head)
       assert_equal 'round_cap', review(expect: 1).fetch('failure_stage')
       refute_path_exists File.join(@bin, 'prompt')
       @preview.stop
@@ -193,11 +194,25 @@ class LocalReviewPreviewLimitTest < Minitest::Test
     end
   end
 
-  def assert_switch_refused(before)
-    switch_after_first_capture do
-      review(expect: 1) { |error| assert_includes error, 'settings changed' }
+  private
+
+  def assert_switches_refused(before)
+    [1, 2].product([@head, @base]).each do |number, target|
+      switch_after_capture(number, target) do
+        if number == 1
+          review(expect: 1) { |error| assert_includes error, 'settings changed' }
+        else
+          assert_launch_refused
+        end
+      end
+      assert_equal before, File.read(@ledger)
     end
-    assert_equal before, File.read(@ledger)
+  end
+
+  def assert_launch_refused
+    result = review(expect: 1)
+    assert_includes result.fetch('reason'), 'limit changed'
+    refute result.fetch('attempted')
   end
 
   def prepare_capped_revision
@@ -212,12 +227,13 @@ class LocalReviewPreviewLimitTest < Minitest::Test
     @preview.start(@base)
   end
 
-  def switch_after_first_capture
+  def switch_after_capture(number, target)
     inputs = Shaka::Evidence::Inputs
     original = inputs.method(:capture)
-    change = -> { @preview.start(@head) }
+    preview = @preview
     inputs.define_singleton_method(:capture) do |**options|
-      original.call(**options).tap { change.call unless options.key?(:task_overrides) }
+      number -= 1
+      original.call(**options).tap { preview.start(target) if number.zero? }
     end
     yield
   ensure

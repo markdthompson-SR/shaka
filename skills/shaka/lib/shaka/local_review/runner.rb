@@ -240,15 +240,22 @@ module Shaka
       return yield unless @options[:ledger]
 
       ledger.settings = @options[:ledger_settings]
-      # A criteria-only read can supply a cap, but only validated settings can remove one.
-      @max_rounds = @options.fetch(:validated_round_limit) do
-        RepositoryConfig::ReviewLimit.from(effective_review || {}) || :recorded
-      end
+      @max_rounds = review_round_limit
       prompt = start_ledger(&)
       @started = true
       @attempt_ledger_id = @ledger.report_id
       @snapshot = @ledger.snapshot(head)
       prompt
+    end
+
+    # Only matching, validated settings may clear a recorded limit.
+    def review_round_limit
+      limit = RepositoryConfig::ReviewLimit.from(effective_review || {})
+      return limit || :recorded unless @options.key?(:validated_round_limit)
+      raise Shaka::Error, 'Review limit changed during setup. Retry the review.' unless
+        effective_review && limit == @options[:validated_round_limit]
+
+      limit
     end
 
     # The ledger keeps the supplied basename, including a literal tilde.
