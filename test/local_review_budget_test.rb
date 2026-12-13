@@ -257,6 +257,28 @@ class LocalReviewBudgetGuardTest < Minitest::Test
     end
   end
 
+  def test_exhausted_selection_warns_on_a_recorded_defect_and_blocks_its_repair
+    in_loop do |head|
+      loop_round(advance(head, 7), findings: 1)
+      record([{ 'id' => 'F1', 'summary' => 'Wrong exit code', 'class' => 'defect', 'disposition' => 'open' }])
+      ninth = next_head(8)
+      FileUtils.rm(@trace)
+      assert_exhausted_selection(ninth)
+      record_fix(ninth)
+      assert_refused(ninth, 'Task review execution budget (8) reached')
+      refute_path_exists @trace
+    end
+  end
+
+  def assert_exhausted_selection(head)
+    reports = stored.fetch('rounds')
+    assert_refused(head, 'Task review execution budget (8) reached', max_review_executions: 8,
+                                                                     budget_reason: 'Eight total')
+    assert_equal reports, stored.fetch('rounds')
+    assert_budget(8, 8)
+    assert_includes Shaka::LocalReviewComment.render(stored), 'Loop bound reached'
+  end
+
   def test_invalid_history_does_not_consume_or_install_a_budget
     in_loop do |head|
       loop_round(head, findings: 0)

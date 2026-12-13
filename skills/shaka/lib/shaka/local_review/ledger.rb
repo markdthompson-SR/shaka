@@ -115,12 +115,12 @@ module Shaka
     # recorded, or joins the last batch with a reviewer that has not read that commit. After its
     # settings change, the last commit may start a new batch once its findings are recorded. The
     # cap counts reviewed commits, so neither uses a turn.
-    def check_next!(base:, head:, reviewer:, max_rounds: nil)
+    def check_next!(base:, head:, reviewer:, max_rounds: nil, budget: nil)
       check_joins!(base, head, reviewer)
       advancing = last_head && (head != last_head || settings_rereview?(head))
       check_batch_recorded! if advancing
       yield if block_given?
-      check_cap!(max_rounds) unless head == last_head
+      check_limits!(base, head, max_rounds, budget)
       # A recorded, unsettled defect still needs the lowered cap warning at publication.
       check_round_settled! if advancing
     end

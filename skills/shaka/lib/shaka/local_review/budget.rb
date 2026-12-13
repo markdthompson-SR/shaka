@@ -99,6 +99,16 @@ module Shaka
       limit ? data.merge('local_max_rounds' => limit) : data.except('local_max_rounds')
     end
 
+    # Both limits must survive refusal after setup, even with a recorded defect still open.
+    def check_limits!(base, head, max_rounds, budget)
+      if budget
+        save_task_budget(base, budget) if budget.exhausted?
+        budget.check_available!
+      elsif head != last_head
+        check_cap!(self.max_rounds(max_rounds))
+      end
+    end
+
     def check_cap!(max_rounds)
       return unless max_rounds
       return if rounds.map { |round| round['head'] }.uniq.size < max_rounds
