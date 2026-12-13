@@ -21,9 +21,9 @@ module Shaka
         raise Error, "--repository is required with --settings-ref. #{usage}" unless options[:repository]
         raise Error, "--root is required with --settings-ref. #{usage}" unless options[:root]
 
-        ref = reviewed_ref(options, action)
+        align_refs!(options) if action == 'run'
         root = safe_root(options[:root])
-        new(root:, ref:, repository: options[:repository], action:, options:).tap do |capture|
+        new(root:, ref: options[:settings_ref], repository: options[:repository], action:, options:).tap do |capture|
           options.merge!(capture.capture_before)
         end
       end
@@ -35,11 +35,6 @@ module Shaka
         ENV['PATH'] =
           LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: directory, drop_candidate: true)
         directory
-      end
-
-      def self.reviewed_ref(options, action)
-        align_refs!(options) if action == 'run'
-        options[:settings_ref]
       end
 
       def self.align_refs!(options)
@@ -90,9 +85,12 @@ module Shaka
         @dirty_before = dirty?
         config, shared = Inputs.capture(root: @root, ref: @ref, repository: @repository)
         @task_overrides.merge!(machine_values(config.to_h['review']))
-        _config, @settings_before, @source_kind, @public_settings =
+        validated, @settings_before, @source_kind, @public_settings =
           Inputs.capture(root: @root, ref: @ref, repository: @repository, task_overrides: @task_overrides)
-        ledger_options(config.review, shared)
+        # The ledger excludes per-reviewer overrides. Both reads must agree on the underlying settings.
+        raise Error, 'Review settings changed during setup. Retry the review.' unless validated.to_h == config.to_h
+
+        ledger_options(validated.review, shared)
       end
 
       def finish(result)

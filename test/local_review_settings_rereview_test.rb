@@ -56,12 +56,14 @@ module LocalReviewSettingsRereviewFixture
   end
 
   def review(expect: 0)
-    output, = capture_io do
+    output, error = capture_io do
       assert_equal expect, Shaka::LocalReview.run(
         ['run', '--root', @root, '--base', @base, '--head', @head, '--reviewer', 'codex',
          '--effort', 'medium', '--settings-ref', @base, '--repository', REPOSITORY, '--ledger', @ledger]
       )
     end
+    return yield(error) if block_given?
+
     JSON.parse(output)
   end
 
@@ -172,5 +174,53 @@ class LocalReviewSettingsRereviewTest < Minitest::Test
       assert_includes body, "Round 2 · #{@head[0, 7]} · codex · settings re-review · effort"
       refute_includes body, ledger_rounds.last.fetch('settings')
     end
+  end
+end
+
+# A preview can change between the shared ledger settings and the reviewer-specific evidence.
+class LocalReviewPreviewLimitTest < Minitest::Test
+  include LocalReviewSettingsRereviewFixture
+
+  def test_a_preview_switch_cannot_authorize_an_extra_start
+    in_repository do
+      review
+      prepare_capped_revision
+      assert_switch_refused(File.read(@ledger))
+      assert_equal 'round_cap', review(expect: 1).fetch('failure_stage')
+      refute_path_exists File.join(@bin, 'prompt')
+      @preview.stop
+      assert_equal 2, review.fetch('round')
+    end
+  end
+
+  def assert_switch_refused(before)
+    switch_after_first_capture do
+      review(expect: 1) { |error| assert_includes error, 'settings changed' }
+    end
+    assert_equal before, File.read(@ledger)
+  end
+
+  def prepare_capped_revision
+    FileUtils.rm(File.join(@bin, 'prompt'))
+    path = File.join(@root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    config['review']['local_max_rounds'] = 1
+    File.write(path, YAML.dump(config))
+    @head = commit('cap reviews at one')
+    fake_codex
+    @preview = Shaka::Configuration::SettingsPreview.new(root: @root)
+    @preview.start(@base)
+  end
+
+  def switch_after_first_capture
+    inputs = Shaka::Evidence::Inputs
+    original = inputs.method(:capture)
+    change = -> { @preview.start(@head) }
+    inputs.define_singleton_method(:capture) do |**options|
+      original.call(**options).tap { change.call unless options.key?(:task_overrides) }
+    end
+    yield
+  ensure
+    inputs.define_singleton_method(:capture, original)
   end
 end

@@ -363,7 +363,7 @@ Handle in-scope findings by class.
 | Class | In the loop |
 | --- | --- |
 | `defect` | Reproduce it where practical, fix it in the round's one repair commit, review again |
-| `risk` | Fix it when the fix is clearly correct. Otherwise document your assessment and any remaining decision |
+| `risk` | Fix it when the fix is clearly correct. Otherwise assess the evidence and use the dispositions below |
 | `nit` | Document it for a later decision; never fixed in the loop |
 
 Record all findings together.
@@ -393,7 +393,7 @@ Use these dispositions:
 | `open` | The agent still has a fix or assessment to complete | Open |
 | `decision_needed` | A consequential design choice needs the maintainer | Needs your decision |
 | `fixed` | A fix commit exists; publication waits for its review | Fixed, in history |
-| `dismissed` | Evidence disproves the finding; explain it in `note` | Dismissed, in history |
+| `dismissed` | Evidence disproves a defect or shows a risk needs no action. Explain in `note` | Dismissed, in history |
 | `accepted` | The maintainer explicitly accepts the consequence | Accepted, in history |
 | `documented` | Earlier records or optional nits | Unassessed for defects/risks; nits in history |
 
@@ -473,8 +473,8 @@ another reviewer of its commit, is refused; run it again.
 
 Compare review history, repair diffs and test results. Continue with a specific
 behavior to verify. Stop once validation and review cover the current head and
-no substantive finding or decision remains. For a `documented` risk or defect,
-update its batch with the fix, contrary evidence or maintainer decision first.
+no substantive finding or decision remains. When a repair addresses an earlier
+batch, validate and review the fix before updating that batch to `fixed`.
 
 Apply the workflow's [checkpoint rule](post-implementation-validation.md) to
 stalled repairs, including related failures under new IDs. Simplify without
