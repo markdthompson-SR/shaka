@@ -16,9 +16,10 @@ module Shaka
     def start!(base:, head:, reviewer:, max_rounds: nil, budget: nil, &)
       locked do
         budget = task_budget(base, budget)
-        budget&.check_available!
         check_not_running!(head, reviewer)
-        check_next!(base:, head:, reviewer:, max_rounds: budget&.limit || self.max_rounds(max_rounds), &)
+        check_next!(base:, head:, reviewer:, max_rounds: (self.max_rounds(max_rounds) unless budget), &)
+        # Keep a valid exhausted selection even though consume! will refuse this start.
+        save_task_budget(base, budget) if budget&.exhausted?
         budget&.consume!
         save_task_budget(base, budget)
         write_running(running + [hold(head, reviewer)])

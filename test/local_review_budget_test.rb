@@ -244,6 +244,19 @@ end
 class LocalReviewBudgetGuardTest < Minitest::Test
   include LocalReviewBudgetSteps
 
+  def test_an_exhausted_first_selection_also_blocks_a_retry_without_flags
+    in_loop do |head|
+      ninth = advance(head, 8)
+      FileUtils.rm(@trace)
+      reason = 'Task review execution budget (8) reached'
+      assert_refused(ninth, reason, max_review_executions: 8, budget_reason: 'Eight total')
+      assert_refused(ninth, reason)
+      refute_path_exists @trace
+      assert_budget(8, 8)
+      assert_equal 'Eight total', stored.dig('task_budget', 'reason')
+    end
+  end
+
   def test_invalid_history_does_not_consume_or_install_a_budget
     in_loop do |head|
       loop_round(head, findings: 0)

@@ -52,8 +52,10 @@ module Shaka
 
     def limit = record.fetch('limit')
 
+    def exhausted? = record.fetch('used') >= limit
+
     def check_available!
-      return unless record.fetch('used') >= limit
+      return unless exhausted?
 
       raise LocalReviewLedger::RoundCap,
             "Task review execution budget (#{limit}) reached; reassess before reviewing."
@@ -111,7 +113,9 @@ module Shaka
       return unless stored || selection
 
       check_budget_adoption!(base, stored, selection)
-      LocalReviewBudget.new(stored, completed: rounds.size, **(selection || {}))
+      budget = LocalReviewBudget.new(stored, completed: rounds.size, **(selection || {}))
+      budget.check_available! if budget.record == stored
+      budget
     end
 
     def check_budget_adoption!(base, stored, selection)
