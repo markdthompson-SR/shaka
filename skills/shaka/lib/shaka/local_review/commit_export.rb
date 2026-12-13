@@ -29,7 +29,7 @@ module Shaka
       end
     end
 
-    def commit_export? = READERS.include?(reviewer) || codex_commit_export?
+    def commit_export? = READERS.include?(reviewer) || LocalReviewOpencode.reviewer?(reviewer) || codex_commit_export?
 
     def codex_commit_export? = reviewer == 'openai/codex' && ENV['SHAKA_CODEX_COMMIT_EXPORT'] == '1'
 

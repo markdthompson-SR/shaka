@@ -77,6 +77,14 @@ class RepositoryConfigurationExampleTest < Minitest::Test
       assert_equal seconds, options.fetch(:timeout_seconds), reviewer
       assert_equal seconds, timeouts.fetch(reviewer) { timeouts.fetch('default') }, reviewer
     end
+    assert_opencode_deadline(timeouts)
+  end
+
+  # OpenCode's key starts with its model's company, so every company shares the `opencode` deadline.
+  def assert_opencode_deadline(timeouts)
+    options = { reviewer: 'openai/opencode' }
+    Shaka::LocalReviewRunner.new(options).send(:validate_timeout!)
+    assert_equal [600, 600], [options.fetch(:timeout_seconds), timeouts.fetch('opencode')]
   end
 
   def test_instruction_token_defaults_applied_outside_repository_config

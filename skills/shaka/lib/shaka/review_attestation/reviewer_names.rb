@@ -8,6 +8,7 @@ module Shaka
     # How a reviewer is named: by a command-line value, a settings entry, or a value a ledger or result
     # recorded. ReviewAttestation extends this, so each reads as ReviewAttestation.parse and so on.
     module ReviewerNames
+      Entry = RepositoryConfig::ReviewerEntry
       # How a command-line value names a reviewer.
       VALUE = 'CLI[/MODEL]'
       # A model in a reviewer's name: letters and digits joined by separators, with an optional bracketed suffix
@@ -42,25 +43,29 @@ module Shaka
       # may meet another entry's malformed model, which must not stop the lookup.
       def named_entry?(entry)
         pair = entry.values_at('provider', 'model_family')
-        pair.all?(String) && RepositoryConfig::ReviewerEntry::CLIS.value?(pair.map(&:downcase)) &&
-          [NilClass, String].include?(entry['model'].class)
+        pair.all?(String) && !Entry.cli(*pair).nil? && [NilClass, String].include?(entry['model'].class)
       end
 
       # The PROVIDER/FAMILY name tables keyed by a CLI's model family use, such as the reviewer settings catalog.
       def family(reviewer)
-        pair = RepositoryConfig::ReviewerEntry::CLIS[reviewer.cli.downcase]
+        pair = Entry.pair(reviewer.cli.downcase, reviewer.model)
         return pair.join('/') if pair
 
         (reviewer.cli.include?('/') ? reviewer.cli : "#{reviewer.provider}/#{reviewer.cli}").downcase
       end
 
-      # A command-line value: CLI[/MODEL], split at the first `/`, naming a supported CLI.
+      # A command-line value: CLI[/MODEL], split at the first `/`, naming a supported CLI. OpenCode needs a
+      # model, whose name gives the company.
       def parse(text)
         cli, model = text.to_s.split('/', 2)
-        pair = RepositoryConfig::ReviewerEntry::CLIS.find { |name, _| name == cli.to_s.downcase }
+        cli = cli.to_s.downcase
+        opencode = Entry.opencode_refusal(model) if cli == Entry::OPENCODE
+        raise Error, "OpenCode reviewer #{text} #{opencode}" if opencode
+
+        pair = Entry.pair(cli, model)
         raise Error, refusal(text) unless pair && (model.nil? || model.match?(MODEL))
 
-        Reviewer.new(cli: pair.first, model:, provider: pair.last.first)
+        Reviewer.new(cli:, model:, provider: pair.first)
       end
 
       # A reviewer a ledger, evidence result, or rendered round recorded: its fields, the CLI[/MODEL] spelling, or the
@@ -86,7 +91,7 @@ module Shaka
           %w[cli provider].all? { value[it].is_a?(String) }
       end
 
-      def provider?(name) = RepositoryConfig::ReviewerEntry::CLIS.values.any? { it.first == name.to_s.downcase }
+      def provider?(name) = Entry::CLIS.values.any? { it.first == name.to_s.downcase }
 
       # An old PROVIDER/FAMILY value gets a pointer to its CLI.
       def refusal(text)
@@ -94,14 +99,13 @@ module Shaka
         return "Reviewer values name the CLI now: use #{cli} or #{cli}/MODEL instead of #{text}" if cli
 
         "Reviewer value must be #{VALUE}, with CLI one of " \
-          "#{RepositoryConfig::ReviewerEntry::CLIS.keys.join(', ')} and MODEL letters and digits joined by " \
+          "#{Entry.names.join(', ')} and MODEL letters and digits joined by " \
           ". : / + - or a single _, with an optional [suffix]: #{text}"
       end
 
       # A pair no supported CLI runs keeps its whole spelling, so no CLI[/MODEL] value can name it.
       def cli_for(provider, family)
-        pair = [provider.to_s.downcase, family.to_s.downcase]
-        RepositoryConfig::ReviewerEntry::CLIS.find { |_, known| known == pair }&.first || "#{provider}/#{family}"
+        Entry.cli(provider, family) || "#{provider}/#{family}"
       end
 
       private :from_fields, :provider?, :refusal, :cli_for, :named_entry?, :parse_or_named

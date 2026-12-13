@@ -85,9 +85,9 @@ module Shaka
         **NUMBERS.to_h { |field| [field, ->(value) { value.is_a?(Integer) && value.between?(0, 1_000_000) }] },
         # Two models on one CLI are two reviewers, so the value keeps a model that follows the reviewer-name rule.
         'overrides.reviewer' => lambda do |value|
-          cli, model = value.to_s.split('/', 2)
-          RepositoryConfig::ReviewerEntry::CLIS.key?(cli) &&
-            (model.nil? || model.match?(ReviewAttestation::ReviewerNames::MODEL))
+          ReviewAttestation.parse(value).to_s == value
+        rescue Error
+          false
         end,
         'source.revision' => ->(value) { value.to_s.match?(/\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z/) },
         'installation.revision' => ->(value) { value.to_s.match?(/\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z/) },

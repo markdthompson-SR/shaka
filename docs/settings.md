@@ -703,6 +703,34 @@ Use these values for Shaka's supported local reviewers:
 | Gemini via Antigravity CLI | `agy` | `google`, `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
 | Grok | `grok` | `xai`, `grok` | `low`, `medium`, `high` |
 | DeepSeek via OpenRouter API | `openrouter` | `deepseek`, `openrouter` | `low`, `high`, `max` |
+| OpenCode, for a model from one of these companies | `opencode` | the model's company, `opencode` | the model's variant names |
+
+OpenCode reaches models from several companies, so an OpenCode entry always names its
+`model` the way OpenCode does, as `ROUTE/MODEL`, and Shaka reads the company from the name
+after the route. `anthropic/claude-opus-5-5` and `github-copilot/claude-opus-5-5` are both
+Anthropic's model: the first reaches it directly, the second through GitHub Copilot. Shaka
+recognizes model names starting `claude-`, `gpt-`, `gemini-`, `grok-`, and `deepseek-`, and
+`shaka seam check` refuses any other, because a wrong company would claim a different-provider
+review or [`provider_coverage`](#reviewprovider_coverage) that did not happen.
+
+```yaml
+- cli: opencode
+  model: anthropic/claude-opus-5-5
+  effort: high
+```
+
+Shaka launches it as `--model anthropic/claude-opus-5-5#high`: `effort` becomes the OpenCode
+variant, so write it there and never as `#` in `model`. Variant names differ by model;
+OpenCode refuses one it does not know, and the review reports that failure. The reviewer is named
+`opencode/anthropic/claude-opus-5-5`.
+
+Shaka runs OpenCode with its own private server, without your global or project
+configuration, and with every tool denied except reading files in an export of the reviewed
+commit. Sign in with `opencode auth login`: those credentials still load, but providers you
+defined only in your global `opencode.json` do not. A system-wide OpenCode configuration
+that an administrator installs, in `/etc/opencode` or `/Library/Application Support/opencode`,
+still loads and can loosen these limits, and MCP servers from integrations saved in OpenCode
+itself may still start, with their tools denied. Tested with OpenCode 2.1.0.
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
@@ -749,7 +777,7 @@ whether they are supported.
 
 Set `model` and `effort` to control review cost. Omit either to use the reviewer's
 default for that setting; Grok requires a model from the configuration or the
-task. A task can request a different model or effort for one review. Without a
+task, and OpenCode requires one in its entry. A task can request a different model or effort for one review. Without a
 reviewer list, Shaka uses a fresh review context with the model that implemented
 the change.
 
@@ -763,7 +791,7 @@ The same repository settings apply when you work in
 
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
-was written in Cursor. Shaka's local review runner supports the four CLIs and the
+was written in Cursor. Shaka's local review runner supports the CLIs and the
 OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
 from that list.
 
@@ -801,6 +829,8 @@ with the account that should pay for reviews:
 - Gemini (Antigravity): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
   then run `agy` and sign in. Shaka runs `agy` with shell, write, MCP, and URL actions denied
   and a default 600-second review timeout (file reads are not confined to the commit export).
+- OpenCode: follow the [OpenCode docs](https://opencode.ai/docs/), then run
+  `opencode auth login` for the route your entry's model uses.
 
 Then list that provider in `local_review_agents`. The next review picks it, and the
 published review names it in its summary table instead of the fallback notice.

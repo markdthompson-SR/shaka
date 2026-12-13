@@ -89,6 +89,8 @@ class ReviewerEntryTest < Minitest::Test
   def test_the_cli_table_names_exactly_the_supported_reviewers
     assert_equal Shaka::ReviewerSelection::SUPPORTED_REVIEWERS.sort, Entry::CLIS.values.map { it.join('/') }.sort
     Shaka::Doctor::CliInventory::SETUP.each do |identity, (executable, *)|
+      next assert_equal(Entry::OPENCODE, identity) if executable == Entry::OPENCODE
+
       assert_equal identity, Entry::CLIS.fetch(executable).join('/')
     end
     assert_equal %w[deepseek openrouter], Entry::CLIS.fetch('openrouter')

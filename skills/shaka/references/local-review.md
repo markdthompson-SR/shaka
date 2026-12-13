@@ -118,7 +118,7 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
+Claude, Gemini, DeepSeek/OpenRouter, and OpenCode reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
@@ -285,6 +285,14 @@ shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer agy \
 ```
 
 The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
+
+OpenCode (2.1.0) always takes the `shaka reviewer` value, such as `opencode/anthropic/claude-opus-5-5`.
+The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]` from its neutral directory
+(`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
+project config, and denies every tool except read, grep, glob, and list inside the commit export; a system-wide
+OpenCode config [can widen that](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values),
+and integrations saved in OpenCode may still start MCP servers). Its usage
+stays UNKNOWN; the result's `usage` names the OpenCode session as `session:ID`.
 
 Local reviews exercised the Codex flags. Codex session logs confirmed the model
 and effort flags. The Claude and Grok flags come from each CLI's `--help`.

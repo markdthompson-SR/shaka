@@ -13,6 +13,7 @@ require_relative 'path_guard'
 require_relative 'process'
 require_relative 'openrouter'
 require_relative 'gemini'
+require_relative 'opencode'
 
 module Shaka
   # Keeps process diagnostics outside the candidate checkout.
@@ -142,6 +143,7 @@ module Shaka
     include LocalReviewDiagnostic
     include LocalReviewOpenrouter
     include LocalReviewGemini
+    include LocalReviewOpencode
 
     def initialize(options, root:, report:, candidate_root:, path: nil)
       @options = options
@@ -151,14 +153,16 @@ module Shaka
       @path = path
     end
 
+    ADAPTERS = { 'openai/codex' => :codex, 'anthropic/claude' => :claude, 'xai/grok' => :grok,
+                 'deepseek/openrouter' => :openrouter, 'google/gemini' => :gemini }.freeze
+
+    # An OpenCode reviewer's key starts with its model's company, so it matches by family.
     def run(prompt)
-      case @options.fetch(:reviewer)
-      when 'openai/codex' then codex(prompt)
-      when 'anthropic/claude' then claude(prompt)
-      when 'xai/grok' then grok(prompt)
-      when 'deepseek/openrouter' then openrouter(prompt)
-      when 'google/gemini' then gemini(prompt)
-      end
+      reviewer = @options.fetch(:reviewer)
+      adapter = ADAPTERS[reviewer] || (:opencode if LocalReviewOpencode.reviewer?(reviewer))
+      raise Error, "No reviewer adapter for #{reviewer}" unless adapter
+
+      send(adapter, prompt)
     end
 
     private

@@ -17,7 +17,9 @@ and `~/.codex/AGENTS.md` for Codex (`AGENTS.override.md` there if you have one),
 or the same file under `CLAUDE_CONFIG_DIR` or `CODEX_HOME` when you set one.
 Adjust the providers, repository, and exclusions. Write `OWNER/*` in place of
 `OWNER/REPO` to cover every repository that owner has. For the DeepSeek
-reviewer, name OpenRouter too, because the request passes through it.
+reviewer, name OpenRouter too, because the request passes through it. For an
+OpenCode reviewer whose model's route is a different company, such as
+`github-copilot/claude-opus-5-5`, name that route's company too.
 
 Copy the [consent template](../coding-agents.md#give-consent-once) and adjust it for your repository and reviewers.
 

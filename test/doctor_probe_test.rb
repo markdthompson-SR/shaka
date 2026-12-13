@@ -488,3 +488,37 @@ class DoctorGeminiProbeTest < Minitest::Test
     RUBY
   end
 end
+
+class DoctorOpencodeProbeTest < Minitest::Test
+  include DoctorHelper
+  include RepositoryConfigTestHelpers
+  include DoctorProbeFixture
+
+  OPENCODE = { 'provider' => 'anthropic', 'model_family' => 'opencode', 'model' => 'anthropic/claude-opus-5-5',
+               'effort' => 'high' }.freeze
+
+  def test_opencode_probe_launches_the_model_with_its_effort_outside_the_candidate
+    with_probe do |root, path, trace|
+      write_opencode(path, trace)
+      item = probe(root, path, agent: OPENCODE)
+      invocation = JSON.parse(File.read(trace))
+
+      assert_equal 'healthy', item.fetch(:status), item[:summary]
+      assert_equal 'anthropic/claude-opus-5-5#high', invocation.fetch('args').last
+      refute invocation.fetch('cwd').start_with?(root)
+    end
+  end
+
+  private
+
+  def write_opencode(path, trace)
+    File.write(File.join(path, 'opencode'), <<~SCRIPT)
+      #!#{RbConfig.ruby}
+      require 'json'
+      STDIN.read
+      File.write(#{trace.inspect}, JSON.generate(args: ARGV, cwd: Dir.pwd))
+      puts JSON.generate(type: 'text', sessionID: 'ses_probe', part: { messageID: 'msg-1', text: 'OK' })
+    SCRIPT
+    File.chmod(0o700, File.join(path, 'opencode'))
+  end
+end

@@ -2,6 +2,7 @@
 
 require_relative 'check'
 require_relative '../local_review/path_guard'
+require_relative '../local_review/opencode'
 require_relative '../reviewer_selection'
 require_relative '../review_coverage'
 require_relative '../configuration/machine_reviewers'
@@ -16,7 +17,9 @@ module Shaka
         'openai/codex' => ['codex', 'https://github.com/openai/codex', 'run `codex login`'],
         'anthropic/claude' => ['claude', 'https://code.claude.com/docs/en/setup', 'run `claude` and sign in'],
         'xai/grok' => ['grok', 'https://docs.x.ai/build/overview', 'run `grok` and sign in'],
-        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in']
+        'google/gemini' => ['agy', 'https://antigravity.google/docs/get-started', 'run `agy` and sign in'],
+        # OpenCode's company depends on the model, so its rows are keyed by COMPANY/opencode once configured.
+        'opencode' => ['opencode', 'https://opencode.ai/docs/', 'run `opencode auth login`']
       }.freeze
 
       def initialize(root:, environment:, system: nil)
@@ -36,7 +39,13 @@ module Shaka
           entry.values_at('provider', 'model_family').join('/').downcase
         end
         covered = review ? ReviewCoverage.names(ReviewCoverage.setting(review, ReviewCoverage::KEY)) : []
-        (SETUP.keys | Array(configured&.keys)).map { |identity| entry(identity, configured, covered, machine) }
+        identities(configured).map { |identity| entry(identity, configured, covered, machine) }
+      end
+
+      # A configured OpenCode row names its company, so it replaces the bare presence row.
+      def identities(configured)
+        identities = SETUP.keys | Array(configured&.keys)
+        identities.any? { LocalReviewOpencode.reviewer?(it) } ? identities - ['opencode'] : identities
       end
 
       # Notices cover the reviewers this machine needs: without a machine list, those selection can
@@ -65,7 +74,8 @@ module Shaka
       # With provider_coverage, a configured entry from a provider it does not name runs only when a
       # task names it.
       def entry(identity, configured, covered, machine)
-        provider = identity.split('/').first
+        # An unconfigured OpenCode row has no company until a model names one.
+        provider = identity.split('/').first if identity.include?('/')
         settings = configured && configured[identity]
         listed = !settings.nil?
         optional = listed && !covered.empty? && !covered.include?(provider)
@@ -88,13 +98,14 @@ module Shaka
 
       def lookup(identity, role)
         return openrouter(role) if identity == 'deepseek/openrouter'
+        return cli_lookup(identity, role, 'opencode') if LocalReviewOpencode.reviewer?(identity)
         return { installed: false, summary: "#{identity}: no supported CLI adapter." } unless SETUP.key?(identity)
 
         cli_lookup(identity, role)
       end
 
-      def cli_lookup(identity, role)
-        command, url, sign_in = SETUP.fetch(identity)
+      def cli_lookup(identity, role, setup = identity)
+        command, url, sign_in = SETUP.fetch(setup)
         path = @executable.call(command, @path, @root)
         state = path ? "on PATH#{" at #{path}" if path.is_a?(String)}" : 'missing from PATH'
         { installed: !path.nil? && path != false, summary: "#{identity}: #{command} #{state} (#{role}).",

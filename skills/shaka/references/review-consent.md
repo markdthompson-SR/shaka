@@ -6,7 +6,9 @@ probe sends no repository content. Disabling the probe leaves this step in place
 
 1. Look for consent the user gave in this task's chat or in trusted `AGENTS.md`
    or host instructions. Consent must name the selected provider, any service that
-   relays the request to it (OpenRouter for the `openrouter` reviewer), this repository,
+   relays the request to it (OpenRouter for the `openrouter` reviewer; for `opencode`, the route
+   before the model name when it is not the company, such as GitHub Copilot in
+   `github-copilot/claude-opus-5-5`), this repository,
    and the payload: review instructions, the committed diff, checkout path and
    head commit with its files, trusted criteria and prompt, any PR description, and earlier findings
    ([recovery checklist](host-denied-review.md) step 1 owns this list). Consent that names

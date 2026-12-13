@@ -94,7 +94,7 @@ module Shaka
         identity = entry.values_at('provider', 'model_family').join('/').downcase
         label = entry_label(ReviewAttestation.reviewer(entry), entry)
         return ['degraded', "#{label}: unverified; unsupported CLI adapter."] unless
-          ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity)
+          ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity) || LocalReviewOpencode.reviewer?(identity)
 
         validate_settings!(identity, entry)
         result = launch(identity, entry)

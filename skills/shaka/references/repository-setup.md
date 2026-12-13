@@ -201,10 +201,12 @@ already require.
 ## Offer local reviewers
 
 Run `shaka doctor --host HOST` and read its Reviewer CLIs check. Offer each
-reviewer CLI it reports on PATH, putting one from a provider other than the
+reviewer CLI it reports on PATH except OpenCode, putting one from a provider other than the
 current host first. Pass each reviewer the user accepts,
 in that order, as `--local-review-agent PROVIDER/FAMILY`. Omit the flag when none
-is installed or the user declines.
+is installed or the user declines. OpenCode needs a model the flag cannot carry, so point a user who
+wants it to [the settings guide](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values)
+to add it after setup.
 
 ## Review and merge the first setup PR
 

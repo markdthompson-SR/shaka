@@ -8,7 +8,7 @@ review:
   local_max_rounds: 8 # Committed heads one local review ledger may review.
   local_review_count: 1 # Local reviewers run on each committed head; unused when provider_coverage lists providers.
   provider_coverage: [] # One local reviewer per listed provider, in place of local_review_count.
-  # local_review_agents has no default. Name each entry by cli (claude, codex, grok, agy, openrouter);
+  # local_review_agents has no default. Name each entry by cli (claude, codex, grok, agy, openrouter, opencode);
   # provider and model_family remain accepted. See docs/settings.md.
   # Added after the code review prompt when it exists. Naming it in config.yml makes the file required.
   custom_instructions_file: .agents/shaka/instructions/review.md
@@ -88,6 +88,7 @@ runtime:
     anthropic/claude: 600 # Large diffs took 264-289 s in reviews that passed.
     deepseek/openrouter: 600
     google/gemini: 600
+    opencode: 600 # Any company's model; the model's own route sets its speed.
   pr_watch: # shaka pr watch --interval, --timeout, and --settle.
     interval_seconds: 60
     timeout_seconds: 3600

@@ -105,7 +105,7 @@ module Shaka
 
       def label(entry)
         pair = entry.values_at('provider', 'model_family').map(&:downcase)
-        cli = Entry::CLIS.key(pair) || pair.join('/')
+        cli = Entry.cli(*pair) || pair.join('/')
         entry['model'] ? "#{cli} (model #{entry['model']})" : cli
       end
     end
