@@ -90,8 +90,7 @@ module Shaka
     # Only `review run` can start a ledger, so only it needs the checkout to keep the ledger out of.
     # The path resolves its directory's links, so every spelling of one ledger, such as `/tmp` and
     # `/private/tmp` on macOS, names the same running marks.
-    def initialize(path, root: nil, directory: nil, history_check: nil)
-      @history_check = history_check
+    def initialize(path, root: nil, directory: nil)
       directory = File.realpath(directory || File.dirname(File.expand_path(path)))
       @path = File.join(directory, File.basename(path))
       raise Error, '--ledger must be outside the candidate checkout' if
@@ -112,6 +111,18 @@ module Shaka
     # joining the last batch, the batch before it.
     def previous_head(head) = rounds.reverse.find { |round| round['head'] != head }&.fetch('head')
 
+    # A round reviews a new commit on the same base, after the previous batch's findings are
+    # recorded, or joins the last batch with a reviewer that has not read that commit. After its
+    # settings change, the last commit may start a new batch once its findings are recorded. The
+    # cap counts reviewed commits, so neither uses a turn.
+    def check_next!(base:, head:, reviewer:, max_rounds: nil)
+      check_joins!(base, head, reviewer)
+      # Validate ancestry and build the prompt before a cap refusal can change the recorded policy.
+      yield if block_given?
+      check_cap!(max_rounds) unless head == last_head
+      check_batch_recorded! unless rounds.empty? || (head == last_head && !settings_rereview?(head))
+    end
+
     # The newest disposition of every finding so far, keyed by the id rounds share. A commit's
     # rounds are recorded only after all of them finish, so no reviewer sees a sibling's findings.
     def prior_findings
@@ -129,9 +140,7 @@ module Shaka
     # other reviewers of the same commit may have landed since `snapshot`; any other change means
     # the start checks read a ledger that no longer exists.
     def append!(base:, round:, snapshot: nil, max_rounds: nil)
-      locked do
-        append_current_round!(base:, round: with_settings(round), snapshot:, max_rounds: self.max_rounds(max_rounds))
-      end
+      locked { append_round!(base:, round: with_settings(round), snapshot:, max_rounds: self.max_rounds(max_rounds)) }
     end
 
     # Records what became of every finding on the last commit in one triage, once none of its
@@ -155,7 +164,7 @@ module Shaka
 
     private
 
-    def append_current_round!(base:, round:, snapshot:, max_rounds:)
+    def append_round!(base:, round:, snapshot:, max_rounds:)
       check_next!(base:, head: round['head'], reviewer: round['reviewer'], max_rounds:)
       raise Error, 'The ledger changed while this round ran; run the review again.' if
         snapshot && snapshot(round['head']) != snapshot

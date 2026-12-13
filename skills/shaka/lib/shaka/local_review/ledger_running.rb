@@ -13,29 +13,16 @@ module Shaka
   module LocalReviewLedgerRunning
     # Checks a round may start and marks its reviewer running. Another commit waits until every
     # review of the current one has finished.
-    def start!(base:, head:, reviewer:, max_rounds: nil, budget: nil)
+    def start!(base:, head:, reviewer:, max_rounds: nil, budget: nil, &)
       locked do
         budget = task_budget(base, budget)
         budget&.check_available!
         check_not_running!(head, reviewer)
-        check_next!(base:, head:, reviewer:, max_rounds: budget&.limit || self.max_rounds(max_rounds), &@history_check)
-        yield if block_given?
+        check_next!(base:, head:, reviewer:, max_rounds: budget&.limit || self.max_rounds(max_rounds), &)
         budget&.consume!
         save_task_budget(base, budget)
         write_running(running + [hold(head, reviewer)])
       end
-    end
-
-    # A round reviews a new commit on the same base, after the previous batch's findings are
-    # recorded, or joins the last batch with a reviewer that has not read that commit. After its
-    # settings change, the last commit may start a new batch once its findings are recorded. The
-    # cap counts reviewed commits, so neither uses a turn.
-    def check_next!(base:, head:, reviewer:, max_rounds: nil)
-      check_joins!(base, head, reviewer)
-      # Validate ancestry before a cap refusal can change the recorded policy.
-      yield if block_given? && last_head
-      check_cap!(max_rounds) unless head == last_head
-      check_batch_recorded! unless rounds.empty? || (head == last_head && !settings_rereview?(head))
     end
 
     # Clears this ledger's marks after a run that ended without a round, such as a failed reviewer.

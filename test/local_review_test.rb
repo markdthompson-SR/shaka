@@ -1587,16 +1587,26 @@ class LocalReviewCapRunnerTest < Minitest::Test
   end
 
   def test_wrong_base_cannot_impose_a_cap_on_the_next_review
+    in_loop { |head| assert_retry_after_rejection(head, head) { cap_settings_sha } }
+  end
+
+  def test_invalid_prompt_cannot_impose_a_cap_on_the_next_review
     in_loop do |head|
-      loop_round(head, findings: 0)
-      before = File.read(@ledger)
-      capped = cap_settings_sha
-      FileUtils.rm(@trace)
-      refute_predicate run_review(@root, head, capped, @bin, ledger: @ledger, criteria_ref: capped).last, :success?
-      refute_path_exists @trace
-      assert_equal before, File.read(@ledger)
-      loop_round(capped, findings: 0)
+      assert_retry_after_rejection(head, @base) do
+        cap_settings_sha('review: {local_max_rounds: 1, replacement_prompt_file: []}')
+      end
     end
+  end
+
+  def assert_retry_after_rejection(head, base)
+    loop_round(head, findings: 0)
+    before = File.read(@ledger)
+    capped = yield
+    FileUtils.rm(@trace)
+    refute_predicate run_review(@root, base, capped, @bin, ledger: @ledger, criteria_ref: capped).last, :success?
+    refute_path_exists @trace
+    assert_equal before, File.read(@ledger)
+    loop_round(capped, findings: 0)
   end
 
   def test_only_validated_settings_can_clear_a_recorded_cap
