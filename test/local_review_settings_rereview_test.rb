@@ -194,25 +194,45 @@ class LocalReviewPreviewLimitTest < Minitest::Test
     end
   end
 
+  def test_review_uses_the_validated_prompt_when_another_preview_has_the_same_cap
+    in_repository do
+      first = instructions_revision('First instructions')
+      @head = instructions_revision('Other instructions')
+      fake_codex
+      preview = Shaka::Configuration::SettingsPreview.new(root: @root)
+      preview.start(first)
+      result = review_during_switch(preview, first)
+      refute result.fetch('inputs_changed')
+      assert_includes File.read(File.join(@bin, 'prompt')), "FROM #{first}:.agents/shaka/instructions/review.md"
+    end
+  end
+
   private
+
+  def instructions_revision(text)
+    path = File.join(@root, '.agents/shaka/instructions/review.md')
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
+    commit(text)
+  end
+
+  def review_during_switch(preview, first)
+    options = { root: @root, base: @base, head: @head, settings_ref: @base, repository: REPOSITORY,
+                reviewer: 'codex', effort: 'medium', ledger: @ledger }
+    evidence = Shaka::Evidence::Review.start(options, action: 'run')
+    preview.start(@head)
+    result = Shaka::LocalReviewRunner.new(options).run
+    preview.start(first)
+    evidence.finish(result)
+  end
 
   def assert_switches_refused(before)
     [1, 2].product([@head, @base]).each do |number, target|
       switch_after_capture(number, target) do
-        if number == 1
-          review(expect: 1) { |error| assert_includes error, 'settings changed' }
-        else
-          assert_launch_refused
-        end
+        review(expect: 1) { |error| assert_includes error, 'settings changed' }
       end
       assert_equal before, File.read(@ledger)
     end
-  end
-
-  def assert_launch_refused
-    result = review(expect: 1)
-    assert_includes result.fetch('reason'), 'limit changed'
-    refute result.fetch('attempted')
   end
 
   def prepare_capped_revision

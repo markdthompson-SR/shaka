@@ -251,11 +251,7 @@ module Shaka
     # Only matching, validated settings may clear a recorded limit.
     def review_round_limit
       limit = RepositoryConfig::ReviewLimit.from(effective_review || {})
-      return limit || :recorded unless @options.key?(:validated_round_limit)
-      raise Shaka::Error, 'Review limit changed during setup. Retry the review.' unless
-        effective_review && limit == @options[:validated_round_limit]
-
-      limit
+      @options[:validated_config] ? limit : limit || :recorded
     end
 
     # The ledger keeps the supplied basename, including a literal tilde.

@@ -18,6 +18,8 @@ module Shaka
     def settings_ref
       return unless @options[:criteria_ref]
 
+      return @options[:validated_config].sha || @options[:criteria_ref] if @options[:validated_config]
+
       Configuration::SettingsPreview.ref(root:) || @options[:criteria_ref]
     end
 
@@ -27,7 +29,10 @@ module Shaka
       return @effective_review if defined?(@effective_review)
 
       ref = settings_ref
-      @effective_review = if ref == @options[:criteria_ref]
+      @effective_review = if (config = @options[:validated_config])
+                            @individual_review = config.sha.nil?
+                            config.review
+                          elsif ref == @options[:criteria_ref]
                             trusted_review || individual_review
                           else
                             trusted_review_settings(ref)

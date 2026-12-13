@@ -83,14 +83,15 @@ module Shaka
       def capture_before
         @candidate_before = CandidateTree.capture(root: @root)
         @dirty_before = dirty?
-        config, shared = Inputs.capture(root: @root, ref: @ref, repository: @repository)
-        @task_overrides.merge!(machine_values(config.to_h['review']))
-        validated, @settings_before, @source_kind, @public_settings =
-          Inputs.capture(root: @root, ref: @ref, repository: @repository, task_overrides: @task_overrides)
-        # The ledger excludes per-reviewer overrides. Both reads must agree on the underlying settings.
-        raise Error, 'Review settings changed during setup. Retry the review.' unless validated.to_h == config.to_h
+        source = Inputs.resolve_source(@root, @ref)
+        inputs = { root: @root, ref: @ref, repository: @repository, source: }
+        config, shared = Inputs.capture(**inputs)
+        @task_overrides.merge!(machine_values(config.review))
+        _, @settings_before, @source_kind, @public_settings = Inputs.capture(**inputs, task_overrides: @task_overrides)
+        raise Error, 'Review settings changed during setup. Retry the review.' unless
+          Configuration::SettingsPreview.ref(root: @root) == source[1][:preview_ref]
 
-        ledger_options(validated.review, shared)
+        ledger_options(config, shared)
       end
 
       def finish(result)
@@ -108,12 +109,13 @@ module Shaka
       private
 
       # Rounds on one commit share a settings identity and a snapshot of configured coverage.
-      def ledger_options(review, shared)
+      def ledger_options(config, shared)
+        review = config.review
         @review_policy = { ReviewCoverage::KEY => ReviewCoverage.setting(review, ReviewCoverage::KEY),
                            ReviewCoverage::COUNT => ReviewCoverage.count(review) }
         components = shared['components'].except('source')
         { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings', components),
-          review_policy: @review_policy, validated_round_limit: RepositoryConfig::ReviewLimit.from(review) }
+          review_policy: @review_policy, validated_config: config }
       end
 
       def result_fields(candidate_after, settings_after, commit_tree, changed)
