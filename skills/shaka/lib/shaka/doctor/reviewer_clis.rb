@@ -53,15 +53,27 @@ module Shaka
         [nil, ["#{e.message}; local reviews refuse to start until it is fixed."]]
       end
 
-      # One list serves every repository, so an entry no reviewer here matches is informational.
+      # One list serves every repository. Doctor names each entry no repository entry matches: a
+      # fallback here, or why it is not one.
       def machine_lines(machine, review)
         return [] unless machine
 
         listed = machine.labels.empty? ? 'none listed' : machine.labels.join(', ')
-        lines = ["Machine reviewers: #{listed} expected on this machine (#{machine.path})."]
-        lines + machine.unused(Array(review&.fetch('local_review_agents', nil)).grep(Hash)).map do |label|
-          "#{label} in the machine reviewer list matches no reviewer this repository configures."
-        end
+        agents = Array(review&.fetch('local_review_agents', nil)).grep(Hash)
+        rows = fallback_rows(machine, agents, review)
+        ["Machine reviewers: #{listed} available on this machine (#{machine.path}).",
+         *rows.map { |label, reason| fallback_line(label, reason) }]
+      end
+
+      def fallback_rows(machine, agents, review)
+        machine.fallback_review(agents, covered: review ? covered(review) : [])
+               .map { |entry, reason| [machine.label(entry), reason] }
+      end
+
+      def fallback_line(label, reason)
+        return "#{label} is a fallback: it reviews when a repository reviewer cannot." unless reason
+
+        "#{label} is not a fallback here: #{reason}."
       end
 
       def launch_summary
@@ -74,21 +86,22 @@ module Shaka
       def readiness(entries, review)
         return ['Repository configuration unavailable; reviewer readiness is not assessed.'] unless review
 
-        configured = entries.select { |entry| entry[:configured] }
-        lines = warnings(configured, review)
-        lines.concat(CliInventory.setup_notices(configured).map { |notice| notice.fetch('summary') })
+        # Fallbacks count toward the reviewers this machine can run, as selection counts them.
+        lines = warnings(entries.select { |entry| CliInventory.runs?(entry) }, review)
+        lines.concat(CliInventory.setup_notices(entries).map { |notice| notice.fetch('summary') })
         lines << 'Some CLI lookups could not be checked.' if entries.any? { |entry| entry[:unchecked] }
         lines
       end
 
       # Coverage names the providers that must review, so a count of other providers does not satisfy it.
-      def shortfall(providers, review)
+      # Otherwise each model is its own reviewer, as selection counts it.
+      def shortfall(providers, available, review)
         return covered_shortfall(providers, review) unless covered(review).empty?
 
         count = ReviewCoverage.count(review)
-        return [] unless providers.size < count
+        return [] unless available < count
 
-        ["#{providers.size} provider#{'s' unless providers.one?} available; #{count} reviewers requested."]
+        ["#{available} reviewer#{'s' unless available == 1} available; #{count} reviewers requested."]
       end
 
       def covered_shortfall(providers, review)
@@ -108,10 +121,11 @@ module Shaka
 
       # Without configured reviewers a fresh host review is healthy, unless coverage names providers.
       def warnings(entries, review)
-        providers = entries.select { |entry| entry[:installed] }.filter_map { |entry| entry[:provider] }.uniq
+        installed = entries.select { |entry| entry[:installed] }
+        providers = installed.filter_map { |entry| entry[:provider] }.uniq
         return covered_shortfall(providers, review) if entries.empty?
 
-        lines = shortfall(providers, review)
+        lines = shortfall(providers, installed.sum { |entry| entry.fetch(:reviewers, 1) }, review)
         if providers == [@provider]
           lines << "Only the current host's provider (#{@provider}) is available; no different-provider CLI was found."
         end

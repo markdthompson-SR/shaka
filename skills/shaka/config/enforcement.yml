@@ -425,7 +425,9 @@ rules:
     enforced_by: agent
     note: >-
       The runner preserves requested settings and reports explicit account model refusals.
-      It performs no fallback; the agent obtains the user's choice before another invocation.
+      It performs no fallback. It reports skip_evidence confirmed only while this machine's
+      reviewer list has another fallback, which counts as the user's choice; otherwise the agent
+      obtains the user's choice before another invocation.
   - id: reviewer-unavailability-evidence
     phase: verify
     quote: >-

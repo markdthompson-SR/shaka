@@ -153,8 +153,9 @@ Other PR actions still need GraphQL.
 The opt-in [DeepSeek reviewer](settings.md#reviewlocal_review_agents) runs through
 Shaka's Ruby OpenRouter API adapter. It does not require native DeepSeek support in
 Codex, Claude Code or Cursor, and does not change the coding host's model.
-To use it, add DeepSeek to the repository's reviewer list and set
-`OPENROUTER_API_KEY` as an environment variable in the cloud environment running Shaka.
+To use it, set `OPENROUTER_API_KEY` as an environment variable in the cloud environment
+running Shaka, and either add DeepSeek to the repository's reviewer list or list it on the
+machine as shown below.
 It needs Ruby and outbound HTTPS to `openrouter.ai`.
 
 In Claude Code on the web, add the key under the environment's **Environment variables**,
@@ -165,6 +166,24 @@ review reports a missing key. Anyone who can use the environment can read its va
 so keep the key out of an environment other people share. A new environment's
 **Limited** network access does not allow `openrouter.ai`: add it under **Allowed domains**,
 or choose **Full** [network access](https://code.claude.com/docs/en/cloud-environments#network-access).
+
+A cloud machine starts fresh, so it has no
+[machine reviewer list](settings.md#choose-reviewers-for-your-machine) unless the setup
+script writes one. List the reviewers the environment can run, and each becomes a fallback
+in a repository where no reviewer entry matches it, unless that repository's `provider_coverage`
+leaves out its provider ([fallback rules](settings.md#choose-reviewers-for-your-machine)).
+For example, to give repositories the DeepSeek reviewer above without adding it to their
+reviewer lists, set the key and add this to the setup script:
+
+```bash
+mkdir -p "$HOME/.agents/shaka"
+cat > "$HOME/.agents/shaka/local-reviewers.yml" <<'YAML'
+version: 1
+reviewers:
+  - cli: openrouter
+    model: deepseek/deepseek-v4.1-flash
+YAML
+```
 
 Try one review in the target environment before relying on it. A
 [recorded Claude Code web trial](https://github.com/shakacode/shaka/issues/277#issuecomment-6541487155)

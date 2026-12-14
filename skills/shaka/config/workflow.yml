@@ -255,11 +255,14 @@ phases:
         when this task asked for a different number of reviewers.
         Resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>)
         for those providers now, reusing covering standing consent without another question.
-        For selected configured reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
+        For selected CLI reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
         `--reviewer CLI[/MODEL]` for each one. This honors
         `review.startup_check`.
         A fresh-host fallback has no CLI probe: establish its review path before implementation
         and record the probe as not applicable.
+        When a probe reports `account_model_refused` and this machine's reviewer list has a fallback,
+        select again with that reviewer as `--unavailable`. When `fallbacks` then lists the replacement,
+        its consent and probe replace the failed probe; otherwise the user chooses.
         Stop before implementation if consent is missing or declined, or a requested probe fails or is unverified.
         A successful probe establishes current access, not approval of a future code transfer.
       - Default to one PR. For larger tasks, read the
@@ -422,12 +425,16 @@ phases:
         produced part of the change, counting a delegated worker, and `--unavailable
         CLI[/MODEL]` only with `shaka review run` evidence that the documented CLI is missing
         from `PATH` (`executable_missing`), or a `cli_failure` whose local diagnostic establishes
-        missing credentials, exhausted quota, or a provider outage. A nonzero exit alone, an invalid
+        missing credentials, exhausted quota, or a provider outage, or an `account_model_refused` result
+        from `review run` or the startup probe while this machine's reviewer list has a fallback.
+        A nonzero exit alone, an invalid
         flag or model, and a report-validation failure are not availability evidence.
         Distinguish malformed settings from an explicit account model refusal: that refusal
         establishes lack of access to the requested model, not a provider outage.
         Do not change the configured model or effort, or substitute a reviewer after an account
-        refusal, without the user's choice. Show current provider pricing for paid alternatives.
+        refusal, without the user's choice. A fallback in this machine's reviewer list is that choice:
+        run the reselected reviewer without asking only if `fallbacks` lists it, after review consent.
+        Show current provider pricing for paid alternatives.
         Diagnose timeouts before proposing a retry; a longer timeout is not a model choice.
         Added or removed flags do not establish unavailability. A helper-side setup or evidence-write
         failure is not availability evidence, even when `attempted` is true. A host denial before

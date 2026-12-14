@@ -6,6 +6,7 @@ require_relative 'check'
 require_relative '../reviewer_selection'
 require_relative '../review_attestation'
 require_relative '../reviewer_settings'
+require_relative '../reviewer_launch_settings'
 require_relative '../local_review/cli'
 require_relative '../opening_publication'
 require_relative '../configuration/machine_reviewers'
@@ -52,10 +53,10 @@ module Shaka
           return check('Reviewer availability', 'healthy', 'Startup probe disabled by review.startup_check.')
         end
 
-        entries = selected_entries(Array(review['local_review_agents']))
+        entries = machine_entries(review)
         return check('Reviewer availability', 'degraded', 'No configured CLI reviewers to probe.') if entries.empty?
 
-        probe_entries(with_machine_settings(entries))
+        probe_entries(entries)
       end
 
       private
@@ -64,13 +65,20 @@ module Shaka
         @startup && !review.fetch('startup_check') { Defaults.fetch('review', 'startup_check') }
       end
 
-      # Probe the model and effort a review would use, including what this machine fills in. A
-      # malformed machine list stops review runs, so it stops the probe too.
-      def with_machine_settings(entries)
-        machine = Configuration::MachineReviewers.load(home: Dir.home)
-        return entries unless machine
+      # Probe the settings a review would use, by the rule the run applies: a repository entry with
+      # what this machine fills in, or a fallback, probed only when a task selected it by name, with
+      # its own values. A malformed machine list stops review runs, so it stops the probe too.
+      # A fill can name a model, so it follows selection, which matches the reviewer's own name.
+      def machine_entries(review)
+        machine = Configuration::MachineReviewers.for_checkout(@root)
+        agents = Array(review['local_review_agents']).grep(Hash)
+        selected_entries(agents + named_fallbacks(review, machine, agents)).map do |entry|
+          agents.include?(entry) ? entry.merge(machine&.fill(entry) || {}) : entry
+        end
+      end
 
-        entries.map { |entry| entry.merge(machine.fill(entry)) }
+      def named_fallbacks(review, machine, agents)
+        @reviewers && machine ? machine.fallbacks(agents, covered: Configuration::MachineReviewers.covered(review)) : []
       end
 
       def probe_entries(entries)
@@ -96,7 +104,7 @@ module Shaka
         return ['degraded', "#{label}: unverified; unsupported CLI adapter."] unless
           ReviewerSelection::SUPPORTED_REVIEWERS.include?(identity) || LocalReviewOpencode.reviewer?(identity)
 
-        validate_settings!(identity, entry)
+        ReviewerLaunchSettings.check!(identity, model: entry['model'], effort: entry['effort'])
         result = launch(identity, entry)
         result ? failed_probe(label, result) : ['healthy', "#{label}: responded; not a completed review."]
       rescue Shaka::Error, SystemCallError => e
@@ -105,12 +113,6 @@ module Shaka
 
       def entry_label(identity, entry)
         "#{identity} model #{entry.fetch('model', 'CLI default')} effort #{entry.fetch('effort', 'CLI default')}"
-      end
-
-      def validate_settings!(identity, entry)
-        OpenrouterReview.validate!(entry.transform_keys(&:to_sym)) if identity == 'deepseek/openrouter'
-        ReviewerSettings.refuse!(ReviewerSettings.notices(identity, model: entry['model'], effort: entry['effort']))
-        raise Shaka::Error, 'model is required for Grok; not launched' if identity == 'xai/grok' && !entry['model']
       end
 
       def failed_probe(label, result)

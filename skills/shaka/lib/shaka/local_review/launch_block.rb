@@ -3,8 +3,8 @@
 require_relative '../doctor/cli_inventory'
 
 module Shaka
-  # Says once that no configured reviewer can start on this machine, so an agent stops probing
-  # the rest of the list. A lookup that could not be checked still counts as a possible launch.
+  # Says once that no configured or fallback reviewer can start on this machine, so an agent stops
+  # probing the rest of the list. A lookup that could not be checked still counts as a possible launch.
   module LocalReviewLaunchBlock
     LAUNCH_FAILURES = %w[executable_missing credentials_missing].freeze
     BLOCKED = 'no_reviewer_can_launch'
@@ -17,8 +17,9 @@ module Shaka
 
     # Takes the entries `Doctor::CliInventory#call` returns.
     def none_launchable?(entries)
-      configured = entries.select { |entry| entry[:configured] }
-      configured.any? && configured.none? { |entry| entry[:installed] || entry[:unchecked] }
+      # Fallbacks can launch in place of configured reviewers, but never make an empty list blocked.
+      runnable = entries.select { |entry| Doctor::CliInventory.runs?(entry) }
+      runnable.any? { |entry| entry[:configured] } && runnable.none? { |entry| entry[:installed] || entry[:unchecked] }
     end
 
     def fields(head) = { 'review_blocked' => BLOCKED, 'guidance' => format(GUIDANCE, head:) }

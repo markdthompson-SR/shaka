@@ -10,7 +10,9 @@ trusted default-branch configuration supplied with `--criteria-ref`. Candidate
 PR settings cannot select their own reviewer. Without that ref, repository
 settings are not applied. An explicit `--effort` overrides the configured value for that review;
 pass `--reviewer` unchanged from `shaka reviewer`, and see the settings table under the Codex
-example for how `--model` combines with it.
+example for how `--model` combines with it. A reviewer `shaka reviewer` lists in `fallbacks`
+takes its effort from this machine's reviewer list, so run it without `--effort`, whatever the
+per-CLI examples below pass, unless the task asks for a different choice.
 
 When no model or effort is specified, the reviewer uses its CLI defaults. Codex
 runs with user configuration disabled, so personal Codex settings do not select
@@ -41,14 +43,17 @@ It preserves `requested_model` and `requested_effort` on review outcomes and nev
 with a substitute. A generic invalid model, timeout, or nonzero exit still needs diagnosis.
 An account refusal establishes that the requested model failed for that account; it does
 not establish a provider outage. Keep configured settings and ask the user to choose before
-changing model or effort. Show current provider pricing when proposing a paid alternative.
+changing model or effort, unless a fallback in this machine's reviewer list replaces the reviewer,
+as [choose a local reviewer](review.md#choose-a-local-reviewer) describes. Show current provider
+pricing when proposing a paid alternative.
 
 ### Startup and diagnostic probes
 
 After planning resolves consent, run `doctor --startup-review --ref TRUSTED_SHA`
 with repeatable `--reviewer CLI[/MODEL]` flags for the selected CLI reviewers.
 The command reads `review.startup_check` from the verified default-branch commit;
-false skips launches. It refuses unconfigured reviewers before launching any.
+false skips launches. It refuses a reviewer that is neither configured nor a fallback on this
+machine before launching any.
 Startup reports only the probe as JSON and exits nonzero for failed or unverified results.
 An explicit `doctor --probe-reviewers --ref TRUSTED_SHA` diagnostic probes all
 configured reviewers regardless of that switch; `--reviewer` limits it.
@@ -172,9 +177,9 @@ With `--criteria-ref`, a value takes the model, effort, and replacement prompt o
 | Value | Matching entry | Runs with |
 | --- | --- | --- |
 | `codex/gpt-6.2-sol` | one naming that model | that entry's settings |
-| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults; a different reviewer |
+| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults, or a fallback's machine-listed settings; a different reviewer |
 | `codex` | one naming no model | that entry's settings |
-| `codex` | none | the CLI's defaults |
+| `codex` | none | the CLI's defaults, or a fallback's machine-listed effort |
 
 A named `--effort` replaces the configured effort. With a value that names no model, `--model`
 chooses the model it launches, and the review still counts as that one reviewer. A `--model` that
@@ -185,8 +190,9 @@ for choosing a model and effort. Keep the configured choice unless the user sele
 
 A current-host Task or subagent that selects a Codex model is not this `codex` local
 reviewer and cannot replace `codex exec`. It also is not evidence for `--unavailable`.
-Use that flag only when `shaka review run` reports `executable_missing`, or after a `cli_failure`
-whose local diagnostic establishes a real reviewer outage. A bad argument, setup failure,
+Use that flag only when `shaka review run` reports `executable_missing`, after a `cli_failure`
+whose local diagnostic establishes a real reviewer outage, or after `account_model_refused` as
+[choose a local reviewer](review.md#choose-a-local-reviewer) describes. A bad argument, setup failure,
 dirty worktree, or report-validation failure does not qualify.
 
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
@@ -251,8 +257,8 @@ routed model. Without it, the CLI's default model runs. Check `--help` before re
 
 Grok 1.0.30:
 
-The Grok reviewer needs a model. When the trusted entry names a model and effort, pass the
-`shaka reviewer` value, which names it:
+The Grok reviewer needs a model. When the trusted entry names a model and effort, or Grok is a
+fallback, pass the `shaka reviewer` value, which names it:
 
 ```bash
 shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok/grok-4.7 \

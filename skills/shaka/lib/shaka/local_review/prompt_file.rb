@@ -5,6 +5,7 @@ require_relative '../configuration/machine_reviewers'
 require_relative '../review_attestation'
 require_relative '../review_prompt'
 require_relative '../reviewer_settings'
+require_relative '../reviewer_launch_settings'
 require_relative 'settings_source'
 
 module Shaka
@@ -28,22 +29,23 @@ module Shaka
     end
 
     # Effective model and effort apply where the task named none; this machine's list fills what
-    # the repository entry leaves unset, matched against the model this run uses.
+    # the repository entry leaves unset, matched against the model this run uses, and supplies a
+    # fallback reviewer's own values.
     def apply_trusted_settings!
-      agent = reviewer_settings(effective_review || {})
+      review = effective_review || {}
+      agent = reviewer_settings(review)
       apply_repository_settings!(agent) if agent
       apply_requested_model!
-      apply_machine_settings!(agent)
+      apply_machine_settings!(review)
     end
 
     # The file loads even when the repository lists no such reviewer, so a malformed one
     # always refuses the run.
-    def apply_machine_settings!(agent)
-      machine = Configuration::MachineReviewers.load(home: Dir.home)
-      return unless machine && agent
-
-      running = @options[:model] ? agent.merge('model' => @options[:model]) : agent
-      machine.fill(running).each { |key, value| @options[key.to_sym] ||= value }
+    def apply_machine_settings!(review)
+      machine = Configuration::MachineReviewers.for_checkout(root)
+      machine&.values_for(review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS], reviewer_identity,
+                          model: @options[:model], covered: machine.class.covered(review))
+             &.each { |key, value| @options[key.to_sym] ||= value }
     end
 
     def apply_repository_settings!(agent)
@@ -82,11 +84,12 @@ module Shaka
       @options[:model] = model
     end
 
+    # Fallback eligibility runs the same launch checks, so a fallback that passed it starts here.
     def apply_reviewer_settings!
       apply_trusted_settings!
-      validate_model!
-      @config_notices = ReviewerSettings.notices(reviewer, model: @options[:model], effort: @options[:effort])
-      ReviewerSettings.refuse!(@config_notices)
+      model, effort = @options.values_at(:model, :effort)
+      @config_notices = ReviewerSettings.notices(reviewer, model:, effort:)
+      ReviewerLaunchSettings.check!(reviewer, model:, effort:)
     end
 
     def trusted_prompt_text

@@ -19,6 +19,7 @@ require_relative 'ledger'
 require_relative 'path_guard'
 require_relative 'process'
 require_relative 'prompt_file'
+require_relative 'refusal_fallback'
 require_relative 'custom_instructions'
 require_relative '../prompt_section'
 
@@ -415,6 +416,7 @@ module Shaka
     include LocalReviewPathGuard
     include LocalReviewCriteria
     include LocalReviewPromptFile
+    include LocalReviewRefusalFallback
     include LocalReviewCustomInstructions
     include LocalReviewPromptSections
     include LocalReviewRounds
@@ -467,7 +469,8 @@ module Shaka
 
         prepare_codex_source_environment if reviewer == 'openai/codex'
         @attempted = true
-        LocalReviewCli.new(@options, root: neutral, report: report, candidate_root: root).run(prompt)
+        with_refusal_fallback(LocalReviewCli.new(@options, root: neutral, report: report, candidate_root: root)
+                                .run(prompt))
       end
     end
 
@@ -505,13 +508,6 @@ module Shaka
 
       select_reviewer!(@options.fetch(:reviewer))
       apply_reviewer_settings!
-    end
-
-    def validate_model!
-      OpenrouterReview.validate!(@options) if reviewer == 'deepseek/openrouter'
-      raise Shaka::Error, '--model is required for xai/grok' if reviewer == 'xai/grok' && @options[:model].to_s.empty?
-
-      RepositoryConfig::ReviewSchema.effort_level!(@options[:effort], '--effort') if @options[:effort]
     end
 
     def validate_report(path)

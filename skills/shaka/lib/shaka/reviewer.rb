@@ -9,7 +9,7 @@ require_relative 'reviewer_selection'
 require_relative 'review_coverage'
 require_relative 'configuration'
 require_relative 'doctor/cli_inventory'
-require_relative 'local_review/launch_block'
+require_relative 'reviewer_shortfall'
 
 module Shaka
   # Answers which listed reviewers satisfy the alternate-review gate for one change.
@@ -40,19 +40,41 @@ module Shaka
 
     def selection
       review = config.review
-      inventory = Doctor::CliInventory.new(root:, environment: ENV).call(review)
-      unavailable = identities(:unavailable)
-      not_set_up = Doctor::CliInventory.not_set_up(inventory)
-      result = ReviewerSelection.new(reviewers: candidates(review, unavailable, not_set_up),
-                                     implementers: identities(:implementers, required: true),
-                                     unavailable:, not_set_up:, count: count(review)).call
-      result.merge('provider_coverage' => coverage(review, result), **setup(inventory))
+      machine, inventory = Doctor::CliInventory.new(root:, environment: ENV).with_machine(review)
+      result = select(review, inventory, [])
+      fallbacks = machine&.fallbacks(repository_entries(review), covered: Configuration::MachineReviewers.covered(review))
+      result = with_fallbacks(review, inventory, fallbacks) if fallbacks&.any? && short?(review, result)
+      result.merge(ReviewerShortfall.fields(result, count(review), inventory))
     end
 
-    def setup(inventory)
-      blocked = LocalReviewLaunchBlock.none_launchable?(inventory) ? LocalReviewLaunchBlock.fields('SHA') : {}
-      { 'setup_notices' => Doctor::CliInventory.setup_notices(inventory), **blocked }
+    # Repository reviewers run first. Fallbacks join only when they leave a slot empty, and the
+    # usual preferences then apply to the combined list.
+    def with_fallbacks(review, inventory, fallbacks)
+      result = select(review, inventory, fallbacks)
+      named = fallbacks.map { ReviewAttestation.reviewer(it) }
+      used = result.fetch('reviewers').select do |id|
+        named.any? { ReviewAttestation.same?(it, ReviewAttestation.stored(id)) }
+      end
+      # A `same_model` result names a fresh host context, not a reviewer from the list.
+      return result if used.empty? || ReviewerShortfall.selected(result).zero?
+
+      result.merge('fallbacks' => used,
+                   'note' => "#{result.fetch('note')} From this machine's reviewer list: #{used.join(', ')}.")
     end
+
+    def select(review, inventory, fallbacks)
+      unavailable = identities(:unavailable)
+      not_set_up = Doctor::CliInventory.not_set_up(inventory)
+      result = ReviewerSelection.new(reviewers: candidates(review, repository_entries(review) + fallbacks,
+                                                           unavailable, not_set_up),
+                                     implementers: identities(:implementers, required: true),
+                                     unavailable:, not_set_up:, count: count(review)).call
+      result.merge('provider_coverage' => coverage(review, result))
+    end
+
+    def repository_entries(review) = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+
+    def short?(review, result) = ReviewerShortfall.open_slots?(result, count(review))
 
     # A task's --count wins unless coverage sets one reviewer per listed provider.
     def count(review)
@@ -63,8 +85,7 @@ module Shaka
       @options[:count]
     end
 
-    def candidates(review, unavailable, not_set_up)
-      entries = review[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS] || []
+    def candidates(review, entries, unavailable, not_set_up)
       usable = lambda do |entry|
         reviewer = ReviewAttestation.reviewer(entry)
         unavailable.none? { ReviewAttestation.same?(it, reviewer) } &&

@@ -37,10 +37,13 @@ module Shaka
         lib/shaka/review_attestation/reviewer_names.rb
         lib/shaka/publication/phases.rb
         lib/shaka/{review_prompt,reviewer_selection,reviewer_settings,subcommands,version,workflow_version}.rb
+        lib/shaka/reviewer_launch_settings.rb
+        lib/shaka/review_coverage.rb
         lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit,review_schema}.rb
         lib/shaka/repository_config/reviewer_entry.rb
         lib/shaka/configuration.rb
         lib/shaka/configuration/machine_reviewers.rb
+        lib/shaka/configuration/checkout_path.rb
         lib/shaka/configuration/paths.rb
         lib/shaka/configuration/sources.rb
         lib/shaka/doctor/{bounded_command,cli_inventory,windows_job}.rb

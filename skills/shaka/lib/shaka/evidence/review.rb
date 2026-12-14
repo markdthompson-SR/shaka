@@ -64,13 +64,18 @@ module Shaka
       # Evidence checks replay these recorded values instead of reading another machine's list.
       def machine_values(review)
         reviewer = task_reviewer
-        machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
+        machine = reviewer && Configuration::MachineReviewers.for_checkout(@root)
         return {} unless machine
 
-        entry = reviewer_entry(review, reviewer)
-        entry = entry.merge(@task_overrides.slice('model')) if entry
-        applied = machine.fill(entry).reject { |key, _| @task_overrides.key?(key) }
-        applied.transform_keys { |key| "machine_#{key}" }
+        applied(machine, review, reviewer).transform_keys { |key| "machine_#{key}" }
+      end
+
+      # A fresh host report ran no CLI, so a check records no fallback's values.
+      def applied(machine, review, reviewer)
+        machine.values_for(review&.fetch('local_review_agents', nil), reviewer,
+                           model: @task_overrides['model'], covered: machine.class.covered(review),
+                           fallback: @action == 'run')
+               .reject { |key, _| @task_overrides.key?(key) }
       end
 
       # The runner parses --reviewer the same way, so the two pick the same entry; a value it refuses fills nothing.
@@ -79,10 +84,6 @@ module Shaka
         value && ReviewAttestation.parse(value)
       rescue Error
         nil
-      end
-
-      def reviewer_entry(review, reviewer)
-        ReviewAttestation.entry(review&.fetch('local_review_agents', nil), reviewer)
       end
 
       def capture_before

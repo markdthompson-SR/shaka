@@ -39,8 +39,9 @@ module Shaka
       prompt.is_a?(String) && prompt.dup.force_encoding(Encoding::UTF_8).valid_encoding?
     end
 
-    def self.credentials_error
-      key = ENV.fetch('OPENROUTER_API_KEY', '').b
+    # Doctor and selection read the same check, so a key the adapter refuses never counts as set up.
+    def self.credentials_error(key = ENV.fetch('OPENROUTER_API_KEY', ''))
+      key = key.to_s.b
       return ['OPENROUTER_API_KEY is missing', 'credentials_missing'] if key.strip.empty?
 
       ['OPENROUTER_API_KEY contains invalid characters', 'credentials_invalid'] unless key.match?(/\A[\x21-\x7e]+\z/)

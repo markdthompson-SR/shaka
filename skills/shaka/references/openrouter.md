@@ -26,6 +26,8 @@ shaka review run --root DIR --base BASE_SHA --head HEAD_SHA \
   --ledger OUTSIDE_CHECKOUT.json
 ```
 
+Run a fallback without `--model` or `--effort`, as [local invocation](local-review.md) says.
+
 The request supplies the normal review prompt, diff, trusted criteria and prior
 findings, with no tools. It cannot read unchanged source or run tests. Its report
 must carry the existing exact-head closing attestation before the runner marks it

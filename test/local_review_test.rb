@@ -1128,16 +1128,33 @@ class LocalReviewSettingsTest < Minitest::Test
     end
   end
 
+  # Without a machine-listed fallback, the user chooses; HOME is empty so this machine's own list cannot add one.
   def test_account_model_refusal_keeps_the_requested_settings_and_requires_a_choice
     with_repository do |root, base, head, bin|
       fake_account_refusal(bin)
-      output, _error, status = run_review(root, base, head, bin, model: 'gpt-6-sol', effort: 'medium')
+      output, _error, status = run_review(root, base, head, bin, model: 'gpt-6-sol', effort: 'medium',
+                                                                 env: { 'HOME' => File.join(root, 'empty-home') })
       result = JSON.parse(output)
 
       refute_predicate status, :success?
       assert_account_refusal(result)
     ensure
       cleanup_artifacts(result)
+    end
+  end
+
+  # With a fallback in this machine's reviewer list, the refusal itself permits a skip.
+  def test_account_model_refusal_with_a_machine_fallback_permits_a_skip
+    with_repository do |root, base, head, bin|
+      fake_account_refusal(bin)
+      Dir.mktmpdir('shaka-refusal-home') do |home|
+        install_grok_fallback(bin, home)
+        result = JSON.parse(run_review(root, base, head, bin, model: 'gpt-6-sol', env: { 'HOME' => home }).first)
+
+        assert_equal %w[account_model_refused confirmed], result.values_at('failure_cause', 'skip_evidence')
+      ensure
+        cleanup_artifacts(result)
+      end
     end
   end
 
@@ -1161,6 +1178,18 @@ class LocalReviewSettingsTest < Minitest::Test
   end
 
   private
+
+  # A Grok fallback in the machine list, with a grok CLI on PATH so it can take a slot.
+  def install_grok_fallback(bin, home)
+    write_executable(bin, 'grok', "#!/bin/sh\nexit 0\n")
+    write_machine_list(home, [{ 'cli' => 'grok', 'model' => 'grok-4.7' }])
+  end
+
+  def write_machine_list(home, reviewers)
+    list = File.join(home, '.agents/shaka/local-reviewers.yml')
+    FileUtils.mkdir_p(File.dirname(list))
+    File.write(list, YAML.dump('version' => 1, 'reviewers' => reviewers))
+  end
 
   def fake_account_refusal(bin)
     write_executable(bin, 'codex', <<~RUBY)
