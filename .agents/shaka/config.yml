@@ -19,7 +19,7 @@ review:
   ci_review_jobs: # Required unless review.required is none: the GitHub jobs that post AI reviews.
     - claude-review
   ci_review_wait: one # Default. A word, not a number: none, one, or all CI review reports.
-  local_max_rounds: 8 # Default: most commits one local review covers before the agent asks you.
+  # local_max_rounds: 8 # Default: none. Set a positive integer to cap commits reviewed in one local review.
   # Default: none, so local_review_count sets how many review. Ours: Claude and Codex
   # both review every commit, because a mistake in Shaka weakens checks on every project.
   provider_coverage: [anthropic, openai]
