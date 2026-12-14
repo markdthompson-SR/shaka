@@ -241,12 +241,18 @@ module Shaka
       return yield unless @options[:ledger]
 
       ledger.settings = @options[:ledger_settings]
-      @max_rounds = RepositoryConfig::ReviewLimit.from(effective_review || {})
+      @max_rounds = review_round_limit
       prompt = start_ledger(&)
       @started = true
       @attempt_ledger_id = @ledger.report_id
       @snapshot = @ledger.snapshot(head)
       prompt
+    end
+
+    # Only matching, validated settings may clear a recorded limit.
+    def review_round_limit
+      limit = RepositoryConfig::ReviewLimit.from(effective_review || {})
+      @options[:validated_config] ? limit : limit || :recorded
     end
 
     # The ledger keeps the supplied basename, including a literal tilde.
@@ -263,7 +269,6 @@ module Shaka
         check_history! if @ledger.last_head
         prompt = yield
       end
-      @max_rounds = @ledger.max_rounds(@max_rounds)
       prompt
     end
 

@@ -126,12 +126,12 @@ rules:
       `--force-with-lease` on the accepted head, so Git refuses a push that lands after the check.
   - id: local-review-cap-push
     phase: verify
-    quote: Do not push unless the user chooses to.
+    quote: Do not push unresolved defects at a limit unless the user chooses to.
     enforced_by: agent
     note: >-
-      `review run --ledger` refuses another round at the trusted cap with failure_stage round_cap.
-      The ledger saves that cap for the visible publication warning. Nothing intercepts Git push
-      or verifies the user's choice; the agent stops and tells the user about unresolved defects.
+      `review run --ledger` refuses starts beyond a configured round cap or authorized task
+      budget with failure_stage round_cap. The agent checks external limits, judges progress
+      and stops before push. Ruby neither intercepts Git push nor verifies the user's choice.
   - id: post-implementation-conclusion
     phase: finish
     quote: >-

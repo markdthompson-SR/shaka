@@ -21,9 +21,9 @@ module Shaka
         raise Error, "--repository is required with --settings-ref. #{usage}" unless options[:repository]
         raise Error, "--root is required with --settings-ref. #{usage}" unless options[:root]
 
-        ref = reviewed_ref(options, action)
+        align_refs!(options) if action == 'run'
         root = safe_root(options[:root])
-        new(root:, ref:, repository: options[:repository], action:, options:).tap do |capture|
+        new(root:, ref: options[:settings_ref], repository: options[:repository], action:, options:).tap do |capture|
           options.merge!(capture.capture_before)
         end
       end
@@ -35,11 +35,6 @@ module Shaka
         ENV['PATH'] =
           LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: directory, drop_candidate: true)
         directory
-      end
-
-      def self.reviewed_ref(options, action)
-        align_refs!(options) if action == 'run'
-        options[:settings_ref]
       end
 
       def self.align_refs!(options)
@@ -89,11 +84,15 @@ module Shaka
       def capture_before
         @candidate_before = CandidateTree.capture(root: @root)
         @dirty_before = dirty?
-        config, shared = Inputs.capture(root: @root, ref: @ref, repository: @repository)
-        @task_overrides.merge!(machine_values(config.to_h['review']))
-        _config, @settings_before, @source_kind, @public_settings =
-          Inputs.capture(root: @root, ref: @ref, repository: @repository, task_overrides: @task_overrides)
-        ledger_options(config.review, shared)
+        source = Inputs.resolve_source(@root, @ref)
+        inputs = { root: @root, ref: @ref, repository: @repository, source: }
+        config, shared = Inputs.capture(**inputs)
+        @task_overrides.merge!(machine_values(config.review))
+        _, @settings_before, @source_kind, @public_settings = Inputs.capture(**inputs, task_overrides: @task_overrides)
+        raise Error, 'Review settings changed during setup. Retry the review.' unless
+          Configuration::SettingsPreview.ref(root: @root) == source[1][:preview_ref]
+
+        ledger_options(config, shared)
       end
 
       def finish(result)
@@ -111,12 +110,13 @@ module Shaka
       private
 
       # Rounds on one commit share a settings identity and a snapshot of configured coverage.
-      def ledger_options(review, shared)
+      def ledger_options(config, shared)
+        review = config.review
         @review_policy = { ReviewCoverage::KEY => ReviewCoverage.setting(review, ReviewCoverage::KEY),
                            ReviewCoverage::COUNT => ReviewCoverage.count(review) }
         components = shared['components'].except('source')
         { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings', components),
-          review_policy: @review_policy }
+          review_policy: @review_policy, validated_config: config }
       end
 
       def result_fields(candidate_after, settings_after, commit_tree, changed)

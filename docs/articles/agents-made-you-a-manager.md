@@ -153,8 +153,8 @@ reports, GitHub refuses, or only the agent follows it.
   from the commit it is given, and `comments` withholds untrusted comments. The agent
   must pass the default branch's commit and must read comments through `comments`.
   Choosing the target branch is the agent's alone.
-- **Limit:** Shaka has no default turn or spend limit. Local review stops after eight
-  reviewed commits by default, and PRs report usage after the fact.
+- **Limit:** Shaka has no default turn or spend limit. You can cap local review rounds.
+  PRs report usage after the fact.
 
 ### Watching many agents
 

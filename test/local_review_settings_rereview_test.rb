@@ -56,12 +56,14 @@ module LocalReviewSettingsRereviewFixture
   end
 
   def review(expect: 0)
-    output, = capture_io do
+    output, error = capture_io do
       assert_equal expect, Shaka::LocalReview.run(
         ['run', '--root', @root, '--base', @base, '--head', @head, '--reviewer', 'codex',
          '--effort', 'medium', '--settings-ref', @base, '--repository', REPOSITORY, '--ledger', @ledger]
       )
     end
+    return yield(error) if block_given?
+
     JSON.parse(output)
   end
 
@@ -172,5 +174,89 @@ class LocalReviewSettingsRereviewTest < Minitest::Test
       assert_includes body, "Round 2 · #{@head[0, 7]} · codex · settings re-review · effort"
       refute_includes body, ledger_rounds.last.fetch('settings')
     end
+  end
+end
+
+# A preview can change between the shared ledger settings and the reviewer-specific evidence.
+class LocalReviewPreviewLimitTest < Minitest::Test
+  include LocalReviewSettingsRereviewFixture
+
+  def test_a_preview_switch_cannot_authorize_an_extra_start
+    in_repository do
+      review
+      prepare_capped_revision
+      assert_switches_refused(File.read(@ledger))
+      @preview.start(@head)
+      assert_equal 'round_cap', review(expect: 1).fetch('failure_stage')
+      refute_path_exists File.join(@bin, 'prompt')
+      @preview.stop
+      assert_equal 2, review.fetch('round')
+    end
+  end
+
+  def test_review_uses_the_validated_prompt_when_another_preview_has_the_same_cap
+    in_repository do
+      first = instructions_revision('First instructions')
+      @head = instructions_revision('Other instructions')
+      fake_codex
+      preview = Shaka::Configuration::SettingsPreview.new(root: @root)
+      preview.start(first)
+      result = review_during_switch(preview, first)
+      refute result.fetch('inputs_changed')
+      assert_includes File.read(File.join(@bin, 'prompt')), "FROM #{first}:.agents/shaka/instructions/review.md"
+    end
+  end
+
+  private
+
+  def instructions_revision(text)
+    path = File.join(@root, '.agents/shaka/instructions/review.md')
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
+    commit(text)
+  end
+
+  def review_during_switch(preview, first)
+    options = { root: @root, base: @base, head: @head, settings_ref: @base, repository: REPOSITORY,
+                reviewer: 'codex', effort: 'medium', ledger: @ledger }
+    evidence = Shaka::Evidence::Review.start(options, action: 'run')
+    preview.start(@head)
+    result = Shaka::LocalReviewRunner.new(options).run
+    preview.start(first)
+    evidence.finish(result)
+  end
+
+  def assert_switches_refused(before)
+    [1, 2].product([@head, @base]).each do |number, target|
+      switch_after_capture(number, target) do
+        review(expect: 1) { |error| assert_includes error, 'settings changed' }
+      end
+      assert_equal before, File.read(@ledger)
+    end
+  end
+
+  def prepare_capped_revision
+    FileUtils.rm(File.join(@bin, 'prompt'))
+    path = File.join(@root, '.agents/shaka/config.yml')
+    config = YAML.safe_load_file(path)
+    config['review']['local_max_rounds'] = 1
+    File.write(path, YAML.dump(config))
+    @head = commit('cap reviews at one')
+    fake_codex
+    @preview = Shaka::Configuration::SettingsPreview.new(root: @root)
+    @preview.start(@base)
+  end
+
+  def switch_after_capture(number, target)
+    inputs = Shaka::Evidence::Inputs
+    original = inputs.method(:capture)
+    preview = @preview
+    inputs.define_singleton_method(:capture) do |**options|
+      number -= 1
+      original.call(**options).tap { preview.start(target) if number.zero? }
+    end
+    yield
+  ensure
+    inputs.define_singleton_method(:capture, original)
   end
 end

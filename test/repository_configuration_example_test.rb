@@ -36,6 +36,8 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   end
 
   def test_example_review_defaults_match_without_changing_repository_choices
+    # Until the separate settings migration, this repository still pins the old default.
+    assert_equal 8, @example.fetch('review').delete('local_max_rounds')
     assert_equal @defaults.fetch('review').except(*POLICY_KEYS), @example.fetch('review').except(*POLICY_KEYS)
   end
 

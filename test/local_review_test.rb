@@ -1300,8 +1300,8 @@ module LocalReviewLoopSteps
     @results.last
   end
 
-  def assert_refused(head, message)
-    output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger)
+  def assert_refused(head, message, **)
+    output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, **)
     refute_predicate status, :success?
     assert_includes JSON.parse(output).fetch('reason'), message
   end
@@ -1313,8 +1313,18 @@ module LocalReviewLoopSteps
     refute(rounds.any? { |round| round.key?('model') })
   end
 
-  def fix_commit
-    commit!(@root, 'fixed', 'Return the right exit code')
+  def cap_settings_sha(settings = "review:\n  local_max_rounds: 1\n")
+    path = File.join(@root, '.agents/shaka/config.yml')
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, settings)
+    git!(@root, 'add', '.')
+    git!(@root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
+         'commit', '--quiet', '-m', 'Set trusted round cap')
+    git!(@root, 'rev-parse', 'HEAD').strip
+  end
+
+  def fix_commit(content = 'fixed')
+    commit!(@root, content, 'Return the right exit code')
     git!(@root, 'rev-parse', 'HEAD').strip
   end
 
@@ -1383,6 +1393,7 @@ class LocalReviewLoopTest < Minitest::Test
   def test_ledger_records_rounds_and_feeds_prior_findings_to_the_next_round
     in_loop do |head|
       assert_equal 1, loop_round(head, findings: 1).fetch('round')
+      assert_missing_triage_preserves_ledger(cap_settings_sha)
       fix = fix_commit
       assert_refused(fix, 'Record round 1')
       record_fix(fix)
@@ -1390,6 +1401,14 @@ class LocalReviewLoopTest < Minitest::Test
       assert_prior_round_prompt(File.read(@trace), fix)
       assert_ledger_rounds([head, fix])
     end
+  end
+
+  def assert_missing_triage_preserves_ledger(capped)
+    before = File.read(@ledger)
+    FileUtils.rm(@trace)
+    assert_refused(capped, 'Record round 1', criteria_ref: capped)
+    refute_path_exists @trace
+    assert_equal before, File.read(@ledger)
   end
 
   def test_refuses_any_head_an_earlier_round_reviewed
@@ -1486,6 +1505,26 @@ class LocalReviewLedgerIdentityTest < Minitest::Test
     Array(@results).each { |result| cleanup_artifacts(result) }
   end
 
+  def test_sibling_head_cannot_impose_a_cap_on_the_next_review
+    in_loop do |head|
+      loop_round(head, findings: 0)
+      git!(@root, 'checkout', '--quiet', '-b', 'sibling', @base)
+      assert_rejected_sibling(cap_settings_sha)
+      git!(@root, 'checkout', '--quiet', '-')
+      loop_round(fix_commit, findings: 0)
+    end
+  end
+
+  def assert_rejected_sibling(head)
+    before = File.read(@ledger)
+    FileUtils.rm(@trace)
+    output, _, status = run_review(@root, @base, head, @bin, ledger: @ledger, criteria_ref: head)
+    refute_predicate status, :success?
+    refute_path_exists @trace
+    assert_equal before, File.read(@ledger)
+    assert_includes JSON.parse(output).fetch('reason'), 'does not build on'
+  end
+
   def test_a_ledger_keeps_one_random_id_across_rounds
     in_loop do |head|
       loop_round(head, findings: 0)
@@ -1564,17 +1603,75 @@ class LocalReviewCapRunnerTest < Minitest::Test
     Array(@results).each { |result| cleanup_artifacts(result) }
   end
 
-  def test_refuses_a_ninth_round_without_launching_the_reviewer
+  def test_reviews_a_ninth_commit_without_an_explicit_limit
     in_loop do |head|
-      8.times do |index|
+      7.times do |index|
         loop_round(head, findings: 0)
-        commit!(@root, "fix #{index}", 'Fix another defect')
-        head = git!(@root, 'rev-parse', 'HEAD').strip
+        head = fix_commit("fix #{index}")
       end
-      FileUtils.rm(@trace)
-      output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger)
-      assert_cap_refusal(output, status, 8)
+      loop_round(head, findings: 1)
+      review_last_repair(fix_commit)
     end
+  end
+
+  def review_last_repair(head)
+    record_fix(head)
+    assert_raises(Shaka::Error) { Shaka::LocalReviewComment.render(JSON.parse(File.read(@ledger))) }
+    loop_round(head, findings: 0)
+    ledger = JSON.parse(File.read(@ledger))
+    assert_equal 9, ledger.fetch('rounds').size
+    refute ledger.key?('local_max_rounds')
+    assert_includes Shaka::LocalReviewComment.render(ledger), "REVIEWED #{head}"
+  end
+
+  def test_wrong_base_cannot_impose_a_cap_on_the_next_review
+    in_loop { |head| assert_retry_after_rejection(head, head) { cap_settings_sha } }
+  end
+
+  def test_invalid_prompt_cannot_impose_a_cap_on_the_next_review
+    in_loop do |head|
+      assert_retry_after_rejection(head, @base) do
+        cap_settings_sha('review: {local_max_rounds: 1, replacement_prompt_file: []}')
+      end
+    end
+  end
+
+  def assert_retry_after_rejection(head, base)
+    loop_round(head, findings: 0)
+    before = File.read(@ledger)
+    capped = yield
+    FileUtils.rm(@trace)
+    refute_predicate run_review(@root, base, capped, @bin, ledger: @ledger, criteria_ref: capped).last, :success?
+    refute_path_exists @trace
+    assert_equal before, File.read(@ledger)
+    loop_round(capped, findings: 0)
+  end
+
+  def test_only_validated_settings_can_clear_a_recorded_cap
+    in_loop do
+      capped = cap_settings_sha
+      loop_round(capped, findings: 0, criteria_ref: capped)
+      FileUtils.rm(@trace)
+      assert_retained_cap(fix_commit, criteria_ref: nil)
+      ['review: {local_max_round: 1}', 'review: []', '{}', '[]', 'review: {}'].each do |settings|
+        assert_retained_cap(cap_settings_sha(settings))
+      end
+      review_after_removing_cap(@root)
+    end
+  end
+
+  def assert_retained_cap(head, criteria_ref: head)
+    output, _, status = run_review(@root, @base, head, @bin, ledger: @ledger, criteria_ref:)
+    assert_cap_refusal(output, status, 1)
+  end
+
+  def review_after_removing_cap(root)
+    bin = File.join(root, '.agents/shaka/bin')
+    FileUtils.mkdir_p(bin)
+    %w[setup validate test].each { |name| write_executable(bin, name, "#!/bin/sh\n") }
+    head = cap_settings_sha("version: 1\nmerge: {preference: ask}\nreview: {required: none}\n")
+    loop_round(head, findings: 0, settings_ref: head, repository: 'owner/repo')
+    refute JSON.parse(File.read(@ledger)).key?('local_max_rounds')
   end
 
   def test_trusted_cap_wins_over_candidate_settings_and_is_saved_for_publication
@@ -1599,16 +1696,6 @@ class LocalReviewCapRunnerTest < Minitest::Test
       output, _error, status = run_review(@root, @base, settings_sha, @bin, ledger: @ledger, criteria_ref: settings_sha)
       assert_cap_refusal(output, status, 1)
     end
-  end
-
-  def cap_settings_sha
-    path = File.join(@root, '.agents/shaka/config.yml')
-    FileUtils.mkdir_p(File.dirname(path))
-    File.write(path, "review:\n  local_max_rounds: 1\n")
-    git!(@root, 'add', '.')
-    git!(@root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
-         'commit', '--quiet', '-m', 'Set trusted round cap')
-    git!(@root, 'rev-parse', 'HEAD').strip
   end
 
   def assert_cap_refusal(output, status, cap)
@@ -1655,7 +1742,8 @@ module LocalReviewArguments
   def append_review_options(arguments, reviewer, options)
     default_effort = reviewer.downcase == 'codex' ? nil : 'medium'
     arguments.push('--effort', options.fetch(:effort, default_effort)) if options.fetch(:effort, default_effort)
-    %w[model criteria-ref description-file timeout-seconds ledger max-review-executions budget-reason].each do |key|
+    %w[model criteria-ref settings-ref repository description-file timeout-seconds ledger
+       max-review-executions budget-reason].each do |key|
       value = options[key.tr('-', '_').to_sym]
       arguments.push("--#{key}", value.to_s) if value
     end

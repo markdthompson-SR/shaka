@@ -356,23 +356,23 @@ leaves Routed model unknown whenever aggregate tokens span multiple entries, bec
 be assigned to one model's rate. The ledger stays private until you publish it.
 
 Use the class definitions in the fixed rules printed by `shaka review-prompt`.
-Repository editorial prompts do not replace those definitions. Handle each by class:
+Repository editorial prompts do not replace those definitions.
+
+Fix regressions even in unchanged callers. For a valid defect or risk outside
+the goal, including behavior the change neither alters nor worsens, record
+`decision_needed` with a follow-up option. If the maintainer widens scope, update
+the goal and fix it. If they choose the follow-up or accept the consequence,
+record `accepted` with their decision.
+
+Handle in-scope findings by class.
 
 | Class | In the loop |
 | --- | --- |
 | `defect` | Reproduce it where practical, fix it in the round's one repair commit, review again |
-| `risk` | Fix it when the fix is clearly correct; otherwise document it |
+| `risk` | Fix it when the fix is clearly correct. Otherwise assess the evidence and use the dispositions below |
 | `nit` | Document it for a later decision; never fixed in the loop |
 
-Keep each fix inside the goal file's scope; this rule applies before the table. A `defect` or
-`risk` stays out of the loop when
-fixing it would widen the change past that scope, such as accepting an input form the task does
-not need, or when it concerns behavior this change does not alter and does not make worse.
-Record it as `decision_needed`, offering a follow-up among the options. When the maintainer
-widens the scope, update the goal file and fix it in the loop; when they choose the follow-up or
-accept the consequence, record `accepted`.
-
-After a round with findings, record what became of each one:
+Record all findings together.
 
 ```bash
 shaka review record --ledger "$LEDGER" --content-file FINDINGS.json
@@ -399,7 +399,7 @@ Use these dispositions:
 | `open` | The agent still has a fix or assessment to complete | Open |
 | `decision_needed` | A consequential design choice needs the maintainer | Needs your decision |
 | `fixed` | A fix commit exists; publication waits for its review | Fixed, in history |
-| `dismissed` | Evidence disproves the finding; explain it in `note` | Dismissed, in history |
+| `dismissed` | Evidence disproves a defect or shows a risk needs no action. Explain in `note` | Dismissed, in history |
 | `accepted` | The maintainer explicitly accepts the consequence | Accepted, in history |
 | `documented` | Earlier records or optional nits | Unassessed for defects/risks; nits in history |
 
@@ -475,9 +475,33 @@ of that reviewer's findings became which finding. A solo report has no collation
 Once a batch is recorded, no reviewer can join it. A round whose start checks read a ledger that changed while it ran, other than by
 another reviewer of its commit, is refused; run it again.
 
-The trusted `review.local_max_rounds` (default 8) caps the commits reviewed in this ledger; several reviewers of one commit count once.
-`review run` refuses the next round with `failure_stage: round_cap` before launching a reviewer.
-The ledger records the cap used, and publication uses that value; a ledger with no recorded cap uses the shipped default.
+### Decide whether to continue
+
+Compare review history, repair diffs and test results. Continue with a specific
+behavior to verify. Stop once validation and review cover the current head and
+no substantive finding or decision remains. When a repair addresses an earlier
+batch, validate and review the fix before updating that batch to `fixed`.
+
+Apply the workflow's [checkpoint rule](post-implementation-validation.md) to
+stalled repairs, including related failures under new IDs. Simplify without
+losing the goal, review coverage or final checkpoint. Record deferred work and
+the next step on the existing issue or PR. File separately only for independently
+actionable work with filing authority.
+
+Decide routine changes yourself. Ask only about consequential tradeoffs and
+recommend a choice.
+
+### Check limits before launching reviewers
+
+Shaka sets no default round or spending limit. Check user, repository and external
+limits before starting a batch. If required coverage cannot fit, pause, keep the
+ledger and report the restriction and next check. Exhaustion alone calls for no
+question or request for more rounds.
+
+`review.local_max_rounds` counts distinct commits per ledger. To remove a recorded
+cap, use `--settings-ref` with the updated settings and `--repository OWNER/REPO`.
+Omitting the key with `--criteria-ref` alone retains the cap.
+
 For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
@@ -486,13 +510,13 @@ Each permitted review start consumes a slot even if its launch or report fails. 
 retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
 flags. Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.
-If the cap leaves an unfixed defect, stop before pushing and tell the user. Push only if they
-choose to. The comment shows a visible **Loop bound reached** section with unresolved defects,
-the rounds they appeared in, returned defects, and a ready task-reassessment prompt.
-If the cap prevents review of a last-round fix, stop before pushing and tell the user.
-Publication still refuses that fix because no later round reviewed it; reassess the task.
 
-Otherwise, settle open findings and obtain any needed maintainer decisions. Document optional nits.
+At either limit, `review run` refuses the excess start with `failure_stage: round_cap`.
+An authorized push with unresolved defects shows **Loop bound reached** and a
+reassessment prompt. Publication still refuses an unreviewed fix.
+
+### Publish the ledger
+
 In Explain, push and open or adopt the pull request. When carrying validation forward, confirm
 the live PR points to the pushed head. Then publish:
 

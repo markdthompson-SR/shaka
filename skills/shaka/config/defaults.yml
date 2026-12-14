@@ -5,7 +5,7 @@
 review:
   startup_check: true # Probe selected local reviewers before implementation; may consume quota.
   ci_review_wait: one # Wait for one configured hosted review report before merge.
-  local_max_rounds: 8 # Committed heads one local review ledger may review.
+  # local_max_rounds has no default. Set a positive integer to cap reviewed commits.
   local_review_count: 1 # Local reviewers run on each committed head; unused when provider_coverage lists providers.
   provider_coverage: [] # One local reviewer per listed provider, in place of local_review_count.
   # local_review_agents has no default. Name each entry by cli (claude, codex, grok, agy, openrouter, opencode);

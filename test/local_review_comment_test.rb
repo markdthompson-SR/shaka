@@ -356,6 +356,15 @@ class LocalReviewDispositionTest < Minitest::Test
     assert_equal 'current_head', result.fetch('basis')
   end
 
+  def test_no_implicit_cap_warning_after_eight_commits
+    rounds = Array.new(8) do |i|
+      head = i.to_s * 40
+      round(head, report: report(head, findings: 0), findings: [])
+    end
+    rounds << round(findings: [finding('F1', 'defect', 'open')])
+    refute_includes render('rounds' => rounds), 'Loop bound reached'
+  end
+
   def test_no_cap_warning_before_the_bound_or_after_all_defects_are_fixed
     refute_includes render(looped.merge('local_max_rounds' => 2)), 'Loop bound reached'
     content = { 'rounds' => [round(findings: [finding('F1', 'defect', 'documented')])] }

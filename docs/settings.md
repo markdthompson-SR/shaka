@@ -603,15 +603,25 @@ checks (`UNSTABLE`) for `none` and `one`; `all` requires `CLEAN`.
 
 ## `review.local_max_rounds`
 
-**Optional. Default: `8`.** A positive integer, validated by `shaka seam check`.
+**Optional. No default limit.** Set a positive integer to limit the number of distinct
+commits reviewed in one local review ledger. For example, `3` allows the initial commit
+and two revisions. All reviewers of a commit count together.
 
-This bounds the commits reviewed in one local review ledger. For example, `3` lets
-an initial review and two follow-up reviews run before the helper refuses another.
-With [`local_review_count`](#reviewlocal_review_count) above 1, all the reviewers of one
-commit together use one of these turns, so `3` with two reviewers allows six reviews
-across three commits.
-The runner reads the setting from the supplied trusted `--settings-ref` (or
-`--criteria-ref`). Without a reference, it uses the default of eight.
+If your settings already say `local_max_rounds: 8`, that limit still applies. Remove the
+key to let the agent decide when to continue without a round cap. Shaka sets no default
+spending limit. Your instructions and provider limits still apply.
+
+Older examples marked eight as the default. An existing review ledger can also
+record eight without showing whether you chose it. Shaka keeps that limit until
+it validates updated settings. If you have no settings yet, ask your agent to
+[configure the repository](configure-repository.md) without a round limit.
+To continue on the same ledger, have the agent use the updated `--settings-ref`.
+Omitting the key with `--criteria-ref` alone keeps the recorded limit.
+
+The agent compares findings with earlier repairs and names what another review should
+verify. If related failures keep returning, the agent uses the independent checkpoint
+to reconsider the approach. It can defer optional work and asks you about consequential
+tradeoffs. A repair still needs validation and review.
 
 If the cap leaves an unfixed defect, the agent stops before pushing and tells you.
 You can reassess the task, split it, or choose to push anyway. An authorized push

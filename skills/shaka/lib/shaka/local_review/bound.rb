@@ -9,16 +9,14 @@ module Shaka
   class LocalReviewBound
     def self.for_report(rounds, content, budget:)
       cap = RepositoryConfig::ReviewLimit.from(content)
-      new(rounds, cap, budget:, failed_starts: content['failed_review_starts'],
-                       known_cap: budget || content.key?('local_max_rounds'))
+      new(rounds, cap, budget:, failed_starts: content['failed_review_starts'])
     end
 
-    def initialize(rounds, max_rounds, budget: nil, failed_starts: nil, known_cap: true)
+    def initialize(rounds, max_rounds, budget: nil, failed_starts: nil)
       @rounds = rounds
       @max_rounds = max_rounds
       @budget = budget
       @failed_starts = failed_starts.is_a?(Integer) ? [failed_starts, 0].max : 0
-      @known_cap = known_cap
     end
 
     def lines
@@ -29,9 +27,8 @@ module Shaka
     end
 
     def progress
-      source = 'Using the shipped default since the report has no recorded cap. The ' unless @known_cap
       ["**Commits reviewed:** #{reviewed_commits} · **Reviewer starts:** #{start_count} (#{@rounds.size} completed)",
-       "**Cap outcome:** #{source}#{outcome}"]
+       "**Cap outcome:** #{outcome}"]
     end
 
     private
@@ -41,6 +38,8 @@ module Shaka
     def start_count = "at least #{@rounds.size + @failed_starts}"
 
     def outcome
+      return 'no round cap recorded.' unless @budget || @max_rounds
+
       if exhausted?
         "#{cap_label} was reached with #{defect_count}."
       elsif @budget
@@ -60,7 +59,9 @@ module Shaka
     end
 
     def exhausted?
-      @budget ? @budget.fetch('used') >= @budget.fetch('limit') : reviewed_commits >= @max_rounds
+      return @budget.fetch('used') >= @budget.fetch('limit') if @budget
+
+      @max_rounds && reviewed_commits >= @max_rounds
     end
 
     def cap_name = @budget ? 'task execution budget' : 'round cap'

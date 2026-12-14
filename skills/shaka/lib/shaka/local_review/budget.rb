@@ -52,8 +52,10 @@ module Shaka
 
     def limit = record.fetch('limit')
 
+    def exhausted? = record.fetch('used') >= limit
+
     def check_available!
-      return unless record.fetch('used') >= limit
+      return unless exhausted?
 
       raise LocalReviewLedger::RoundCap,
             "Task review execution budget (#{limit}) reached; reassess before reviewing."
@@ -86,12 +88,29 @@ module Shaka
   module LocalReviewLedgerBudget
     def max_rounds(default)
       stored = LocalReviewBudget.record_from(data, completed: rounds.size)
-      stored ? stored.fetch('limit') : default
+      return stored.fetch('limit') if stored
+
+      default == :recorded ? RepositoryConfig::ReviewLimit.from(data) : default
     end
 
     private
 
+    def with_round_limit(limit)
+      limit ? data.merge('local_max_rounds' => limit) : data.except('local_max_rounds')
+    end
+
+    # Both limits must survive refusal after setup, even with a recorded defect still open.
+    def check_limits!(base, head, max_rounds, budget)
+      if budget
+        save_task_budget(base, budget) if budget.exhausted?
+        budget.check_available!
+      elsif head != last_head
+        check_cap!(self.max_rounds(max_rounds))
+      end
+    end
+
     def check_cap!(max_rounds)
+      return unless max_rounds
       return if rounds.map { |round| round['head'] }.uniq.size < max_rounds
 
       write(data.merge('local_max_rounds' => max_rounds))
@@ -104,7 +123,9 @@ module Shaka
       return unless stored || selection
 
       check_budget_adoption!(base, stored, selection)
-      LocalReviewBudget.new(stored, completed: rounds.size, **(selection || {}))
+      budget = LocalReviewBudget.new(stored, completed: rounds.size, **(selection || {}))
+      budget.check_available! if budget.record == stored
+      budget
     end
 
     def check_budget_adoption!(base, stored, selection)

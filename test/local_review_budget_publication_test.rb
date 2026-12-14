@@ -87,19 +87,19 @@ class LocalReviewBudgetPublicationTest < Minitest::Test
     body = publish({ 'rounds' => [round] }).split('<details>').first
 
     assert_includes body, '**Reviewer starts:** at least 1 (1 completed)'
-    assert_includes body, 'The round cap (8 commits) has room'
+    assert_includes body, '**Cap outcome:** no round cap recorded.'
   end
 
-  def test_a_legacy_ledger_at_the_default_cap_reports_the_applied_limit
+  def test_a_recorded_cap_of_eight_reports_the_applied_limit
     defect = NIT.merge('class' => 'defect', 'disposition' => 'open')
     rounds = (1..8).map do |number|
       head = number.to_s * 40
       findings = number == 8 ? [defect] : []
       round(head, report: report(head, findings: findings.size), findings:)
     end
-    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }).render
+    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds, 'local_max_rounds' => 8 }).render
 
-    assert_includes body, 'The round cap (8 commits) was reached with 1 unresolved defect.'
+    assert_includes body, 'round cap (8 commits) was reached with 1 unresolved defect.'
     assert_includes body, '## Loop bound reached'
   end
 

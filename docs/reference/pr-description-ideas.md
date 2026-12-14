@@ -310,7 +310,7 @@ predates this work.
 - **A verifier kept from the writer's account:** factory's verifier ignores any
   narrative it receives. Shaka's reviewers receive the task's stated goal.
 - **Stop rules:** factory halts a run when gates fail twice on one item. In Shaka, two
-  repair rounds without convergence prompt a reassessment, and a cap limits reviewed
+  repair rounds without convergence prompt a reassessment, and an optional cap limits reviewed
   commits.
 
 ## Where Tan and Osmani agree and differ

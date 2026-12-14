@@ -97,6 +97,17 @@ class LocalReviewTriageTest < Minitest::Test
     assert_includes error.message, 'round cap (1)'
   end
 
+  def test_removing_a_cap_clears_the_publication_warning_without_resetting_history
+    first = round_entry(EARLIER, 'openai/codex', 0)
+    ledger.append!(base: BASE, round: first, max_rounds: 1)
+    append(HEAD, 'openai/codex', findings: 1)
+    record([NIT.merge('class' => 'defect', 'disposition' => 'open')])
+
+    content = JSON.parse(File.read(@path))
+    assert_equal([EARLIER, HEAD], content.fetch('rounds').map { |round| round.fetch('head') })
+    refute_includes render(content), 'Loop bound reached'
+  end
+
   def test_usage_is_recorded_for_each_reviewer
     append(EARLIER, 'openai/codex', findings: 0)
     append(EARLIER, 'anthropic/claude', findings: 0)
