@@ -116,6 +116,31 @@ or discard it, which sets `awaiting-answer`. If the walkthrough already covers t
 current commit, a PR awaiting merge or QA keeps its label, and the agent's message to you
 names the pending review.
 
+## Find agents that went quiet
+
+You start a few agents in the evening. By morning, one PR still says its agent is
+working, but the agent hasn't touched it for hours. Ask:
+
+```text
+/shaka find stalled agent PRs
+```
+
+Ask from a chat on your own machine. Claude Code cloud sessions can't run the GitHub
+query the check needs.
+
+The agent lists each open PR whose WIP Details says the agent is working, or that
+its session ended, but shows no sign of the agent for 2 hours, or 6 while checks
+run. For each one, it says when the agent was last seen, what it was doing, and
+what WIP Details recorded. It skips PRs from forks and PRs waiting on you, such as
+for an answer or a merge, and marks any PR where it can't be sure.
+
+To leave a note on each confirmed stall, add "and post alerts". Each stall gets
+one comment under your account. While the PR is open, the next check that posts
+alerts marks it cleared once the agent is active again or WIP Details records a
+deliberate wait, such as for your answer or merge. A check that can't be sure, or
+a PR whose WIP Details is gone, leaves the comment as it is. To pick a PR back up,
+[resume unfinished work](#resume-unfinished-work).
+
 ## Resume unfinished work
 
 To return to the original chat, open **🤙 Shaka details** in the PR description.

@@ -93,6 +93,9 @@ runtime:
     interval_seconds: 60
     timeout_seconds: 3600
     settle_seconds: 15
+  stalls: # shaka stalls --quiet-hours and --check-wait-hours.
+    quiet_hours: 2
+    check_wait_hours: 6 # Used while checks on the head are pending.
   instruction_tokens: # bin/report-instruction-growth --tokens: each CLI counts the startup text with its model.
     models:
       claude: claude-opus-5-5

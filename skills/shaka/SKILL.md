@@ -21,6 +21,7 @@ Once per chat, run the saved helper's `update-check`; relay its guidance for `av
 With no arguments, or with `doctor` alone, follow the [guided start](references/guided-start.md)
 and stop after its welcome or diagnostic. For a requested `retrospective` of coding sessions, PR timings, review findings, or unproven claims across
 merged PRs, follow the [retrospective procedure](references/retrospective.md) and stop at its findings.
+To find stalled agent PRs, follow the [stall check](references/stall-check.md) and stop after its report.
 To finish an open PR written without Shaka, such as `Finish PR_URL`, follow the
 [finish procedure](references/finish-pr.md) and stop after its hand-back.
 For a request to review documentation together, one topic at a time, follow the

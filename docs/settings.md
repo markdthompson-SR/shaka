@@ -48,7 +48,9 @@ Omitted optional values use Shaka's defaults, all listed in
 Internal runtime defaults under `runtime` in that file, including the `claude`, `codex`,
 and `agy` models for `bin/report-instruction-growth --tokens`
 ([instruction token counts](architecture.md#put-repeatable-checks-in-code)), are not
-repository settings and cannot be set in `.agents/shaka/config.yml`.
+repository settings and cannot be set in `.agents/shaka/config.yml`. For example, the
+[stall check](working-with-shaka.md#find-agents-that-went-quiet) waits 2 hours, or 6
+while checks run; ask for a different number of hours when you run it.
 An explicit task choice takes
 precedence where an option supports it, such as choosing Ask for one task.
 Each option below describes any such override. Individual settings govern

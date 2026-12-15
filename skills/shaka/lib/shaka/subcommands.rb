@@ -158,6 +158,10 @@ module Shaka
           require_relative 'reviewer'
           Reviewer
         end,
+        'stalls' => Subcommands.lazy do
+          require_relative 'stalls/command'
+          Stalls::Command
+        end,
         'ui-check' => Subcommands.lazy do
           require_relative 'ui_check'
           UiCheck
