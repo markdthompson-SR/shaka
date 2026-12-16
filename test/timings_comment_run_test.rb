@@ -273,3 +273,41 @@ class TimingsCommentRunLookupTest < Minitest::Test
     assert_nil run.linked_text
   end
 end
+
+# A timings comment that would pass GitHub's limit is rendered again without wait times.
+class TimingsCommentSizeTest < Minitest::Test
+  def session(id, hour)
+    { 'id' => id * 16, 'waits' => [["2026-10-18T#{hour}:00:00Z", "2026-10-18T#{hour}:05:00Z"]], 'between_turns' => [] }
+  end
+
+  def test_a_comment_past_the_limit_is_rendered_again_with_totals_only
+    timeline = { 'agent_time' => [session('b', '09'), session('a', '08')] }
+    bare = Shaka::AgentTime.hidden(timeline['agent_time'].map { |entry| entry.except('waits', 'between_turns') })
+
+    kept = with_renderer(padded(Shaka::TimingsComment::LIMIT - bare.length - 1)) do
+      Shaka::TimingsComment.fitted(timeline, 'UTC', &:length)
+    end
+
+    assert_equal bare, kept.lines.last
+  end
+
+  def test_the_whole_comment_body_is_measured
+    run = Shaka::TimingsComment::Run.allocate
+    run.instance_variable_set(:@identity, 'identity')
+
+    assert_operator run.send(:measured, 'text'), :>, 12 # the text and identity alone
+  end
+
+  private
+
+  def with_renderer(render)
+    original = Shaka::TimingsDetails.method(:comment)
+    Shaka::TimingsDetails.define_singleton_method(:comment, &render)
+    yield
+  ensure
+    Shaka::TimingsDetails.define_singleton_method(:comment, original)
+  end
+
+  # Stands in for the renderer: fixed text, then the hidden agent-time line last, as the comment ends.
+  def padded(size) = ->(given, _zone) { "#{'x' * size}\n#{Shaka::AgentTime.hidden(given['agent_time'])}" }
+end

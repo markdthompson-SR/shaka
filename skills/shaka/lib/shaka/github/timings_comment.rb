@@ -16,6 +16,17 @@ module Shaka
     TIMINGS_MARK = '<!-- shaka:timings -->'
     TIMINGS_PAGES = 20
     RENDERED = /^<!-- shaka:timings-rendered (\S+) -->$/
+    LIMIT = 65_536 # GitHub's limit on a comment body, in characters.
+
+    # Wait times are the optional part, so a comment that would pass GitHub's limit is rendered once more without
+    # them; every total stays. The block gives the length GitHub would receive for a text.
+    def self.fitted(timeline, time_zone)
+      full = TimingsDetails.comment(timeline, time_zone)
+      return full if full.nil? || yield(full) <= LIMIT
+
+      sessions = Array(timeline['agent_time']).map { |entry| entry.except(*AgentTime::INTERVALS) }
+      TimingsDetails.comment(timeline.merge('agent_time' => sessions), time_zone)
+    end
 
     def self.body(identity, text, rendered_at)
       "#{TIMINGS_MARK}\n#{identity}\n\n#{text.strip}\n\n<!-- shaka:timings-rendered #{rendered_at.utc.iso8601(3)} -->\n"
@@ -26,7 +37,9 @@ module Shaka
     # when the edit fails, the description keeps every timing instead. On a pull request's first update the
     # description keeps every timing and the comment is posted once that description is published and its labels
     # follow it, so a refused update posts nothing and the next update links the comment. Nothing is ever deleted:
-    # sessions posting at once all link the oldest from then on.
+    # sessions posting at once all link the oldest from then on. Wait times are the one exception: only the
+    # comment keeps when each wait on a person started and ended, so a description that keeps every timing has
+    # their totals alone.
     class Run
       NEWER = 'The timings comment already holds later timings, so this update keeps every timing in the description.'
       CHANGED = 'The timings comment changed while this update was preparing, so it is left alone.'
@@ -128,8 +141,10 @@ module Shaka
       def text(timeline, pull, time_zone)
         return if @preview || !TimingsDetails.public_method_defined?(:summary)
 
-        TimingsDetails.comment(AgentTime.attach(timeline, pull), time_zone)
+        TimingsComment.fitted(AgentTime.attach(timeline, pull), time_zone) { |text| measured(text) }
       end
+
+      def measured(text) = TimingsComment.body(@identity, text, @began || Time.now.utc).length
 
       def post
         usable(@github.post_timings_comment(body))

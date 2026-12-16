@@ -10,8 +10,9 @@ module Shaka
   # Where the agent's own time went in each chat session that updated this description: model time,
   # each kind of tool call, and time spent waiting on a person. Each session's latest totals are kept
   # in a hidden line, so an update from another session or machine adds to them. Only totals by fixed
-  # category are published; the session is named by a hash, and no command or prompt text is kept. The running
-  # session's totals arrive in the timeline from AgentTimeSession, so this module reads no transcript.
+  # category and the start and end of recent waits on a person are published; the session is named by a
+  # hash, and no command or prompt text is kept. The running session's totals arrive in the timeline
+  # from AgentTimeSession, so this module reads no transcript.
   module AgentTime
     HIDDEN = /^<!-- agent-time (\{.*\}) -->$/
     CATEGORIES = %w[validation review helper git_github shell files browser_mcp subagents other_tools].freeze
@@ -22,6 +23,13 @@ module Shaka
     MAX_SESSIONS = 10
     ID = /\A[0-9a-f]{16}\z/
     COUNTS = %w[active_ms model_ms waiting_ms between_turns_ms].freeze
+    # Start and end of each question to a person and each wait for their next message, in whole seconds. A session
+    # written before these were kept, by an older helper, or in a description without the timings comment lacks the
+    # keys, so its times are unknown; an empty list means none was recorded.
+    INTERVALS = %w[waits between_turns].freeze
+    # About 48 characters each; the newest are kept.
+    MAX_INTERVALS = 20
+    STAMP = /\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\z/
 
     module_function
 
@@ -41,15 +49,27 @@ module Shaka
     def from_text(texts)
       found = CarriedTimings.first_lines(texts, HIDDEN).flat_map { |line| sessions(line) }
       latest = largest(found)
-      found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| latest[entry['id']] }.last(MAX_SESSIONS)
+      found.reverse.uniq { |entry| entry['id'] }.reverse.map { |entry| with_waits(latest[entry['id']], found) }
+           .last(MAX_SESSIONS)
+    end
+
+    # A copy written without wait times, such as a description's while the timings comment could not be edited,
+    # takes them from the largest other copy of the session that has them, so they are never lost to it.
+    def with_waits(entry, found)
+      INTERVALS.reject { |key| entry.key?(key) }.reduce(entry) do |kept, key|
+        donor = found.select { |copy| copy['id'] == entry['id'] && copy.key?(key) }.max_by { |copy| total(copy) }
+        donor ? kept.merge(key => donor[key]) : kept
+      end
     end
 
     # Every total, tool times included, only grows; on a tie the later line wins.
     def largest(found)
       found.each_with_index.group_by { |entry, _| entry['id'] }.transform_values do |entries|
-        entries.max_by { |entry, index| [entry.values_at(*COUNTS).sum + entry['tools'].values.sum, index] }.first
+        entries.max_by { |entry, index| [total(entry), index] }.first
       end
     end
+
+    def total(entry) = entry.values_at(*COUNTS).sum + entry['tools'].values.sum
 
     def sessions(line)
       data = JSON.parse(line)
@@ -66,7 +86,35 @@ module Shaka
       tools = entry['tools'].is_a?(Hash) ? entry['tools'].slice(*CATEGORIES) : {}
       return unless counts.size == COUNTS.size && [*counts.values, *tools.values].all? { |value| count?(value) }
 
-      entry.slice('id', 'host').merge(counts, 'tools' => tools)
+      entry.slice('id', 'host').merge(counts, 'tools' => tools, **carried_intervals(entry))
+    end
+
+    # A malformed list is left out rather than dropping the session, so its totals still render.
+    def carried_intervals(entry)
+      INTERVALS.filter_map do |key|
+        list = entry[key]
+        valid = list.select { |pair| interval?(pair) } if list.is_a?(Array)
+        # An empty list means none was recorded, so a list whose every pair was malformed is left out instead.
+        [key, valid.sort.last(MAX_INTERVALS)] if valid && (valid.any? || list.empty?)
+      end.to_h
+    end
+
+    def interval?(pair)
+      pair.is_a?(Array) && pair.size == 2 && pair.all? { |stamp| stamp?(stamp) } && pair.first < pair.last
+    end
+
+    # Fixed width keeps each interval small; the round trip refuses a date such as February 30.
+    def stamp?(value)
+      value.is_a?(String) && STAMP.match?(value) && Time.iso8601(value).utc.iso8601 == value
+    rescue ArgumentError
+      false
+    end
+
+    # Whole-second UTC times for the newest intervals, in order. One that starts and ends in the same second is
+    # left out; its time still counts in the total.
+    def intervals(times)
+      times.map { |pair| pair.map { |time| time.getutc.iso8601 } }.select { |from, to| from < to }.sort
+           .last(MAX_INTERVALS)
     end
 
     # An id with an invalid encoding, as some JSON versions decode an unpaired surrogate, is dropped, not matched.

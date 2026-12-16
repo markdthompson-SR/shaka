@@ -20,13 +20,14 @@ splits the time by what the PR waited on:
   runs that overlap once. A check that runs during a labelled wait counts here, so
   that wait adds only its minutes without a check to the next part.
 - **Waiting on a person** adds the waits an attention label marked to the time the
-  agent's sessions report waiting for your answers in chat. The sessions record only a
-  total for those, so the line marks the share with `~`, except a share shown as `<1%`.
+  agent's sessions report waiting for your answers in chat. The line adds those chat totals
+  without placing them in time, so it marks the share with `~`, except a share shown as `<1%`.
 - **Agent** is the rest: the agent working between runs, plus anything no record covers.
 
 When Shaka cannot read or update the comment, the comment changes during the update, or another
 update already saved later timings there, the description keeps every timing under **Timings** below **Usage and cost**, as it did before the comment
-existed. If Shaka could not read the comment, that update shows only the timings the description and
+existed, except the start and end of each wait on you. A session's next update reads its chat again and
+puts those times back in the comment. If Shaka could not read the comment, that update shows only the timings the description and
 the updating machine hold, and the next update that reads the comment brings the rest back. When the description write is refused after Shaka has updated the comment, the
 comment shows the newer timings until the next update. A comment whose marker was removed
 earlier is no longer a timings comment, so the update posts a new one for the next update to link.
@@ -278,7 +279,12 @@ recorded task start, or the PR's first commit when no start was recorded. It wor
 for Claude Code, Codex, and Antigravity. If environment markers for more than one
 host are set, Shaka skips reading a fresh transcript and keeps eligible
 same-repository carried sessions. Only the totals reach the
-PR; commands, prompts, and output stay on your machine. A command started in
+PR, plus, in the timings comment, for each session, when its latest 20 waits on questions and 20 waits for your
+reply started and ended, to the second. Questions open at the same time count as one wait. A question
+with no recorded answer time, such as one still open or marked as failed, or a wait that starts
+and ends in the same second, counts only in the totals. When the comment would pass GitHub's length
+limit, that update drops every session's wait times; a session gets its own back only when it next
+updates the PR. Commands, prompts, and output stay on your machine. A command started in
 the background counts only the moment it took to start, so its time appears under
 measured steps instead. A command still running when the description updates counts
 up to the agent's last action, and one that started before the task start counts from the start. Each session keeps its latest totals, so a session that never

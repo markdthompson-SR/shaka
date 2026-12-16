@@ -63,18 +63,20 @@ module Shaka
     end
 
     def detail(comment = nil)
-      parts = comment ? [format(READ_ALL, comment)] : [*visible_parts, *hidden_parts]
+      parts = comment ? [format(READ_ALL, comment)] : [*visible_parts, *hidden_parts(waits: false)]
       { 'summary' => comment ? "#{SUMMARY} · in the timings comment" : summary, 'body' => parts.compact.join("\n\n") }
     end
 
     def visible_parts = visible(Array(@timeline['steps']), @timeline.fetch('dropped_steps', 0))
 
     # The hidden lines let the next update, from any session, keep these timings. They travel with the full
-    # timings: in the timings comment, or in the description while it keeps every timing.
-    def hidden_parts
+    # timings: in the timings comment, or in the description while it keeps every timing. Only the comment, with
+    # its own size budget, keeps when each wait on a person started and ended.
+    def hidden_parts(waits: true)
       steps = Array(@timeline['steps'])
+      sessions = Array(@timeline['agent_time']).map { |entry| waits ? entry : entry.except(*AgentTime::INTERVALS) }
       [TimelineSteps.hidden(steps, @timeline.fetch('dropped_steps', 0)), TaskTiming.hidden(@timeline),
-       AgentTime.hidden(Array(@timeline['agent_time']))].compact
+       AgentTime.hidden(sessions)].compact
     end
 
     def summary = "#{SUMMARY} · #{timeline_gap ? 'timeline unavailable' : totals(timing_rows)}"
@@ -160,7 +162,8 @@ module Shaka
     def duration(seconds) = RunSummary.elapsed(seconds)
 
     # Splits a pull request's time by what it waited on: local checks, a person, or the agent itself. The
-    # sessions report waits on a person's answers only as totals, so that share is marked as an estimate.
+    # split adds the sessions' waits on a person's answers as totals, without placing them in time, so that share
+    # is marked as an estimate.
     module TimeSplit
       module_function
 
@@ -255,7 +258,7 @@ module Shaka
       # A label GitHub dated after this machine rendered gives a reversed wait, which covers no time.
       def waits(rows) = rows.select { it[:wait] && it[:to] > it[:from] }.map { [it[:from], it[:to]] }
 
-      # The agent sessions' waits for a person in chat, on questions and between turns, reported only as totals.
+      # The agent sessions' waits for a person in chat, on questions and between turns, added as totals.
       def asked(timeline)
         Array(timeline['agent_time']).sum { it['waiting_ms'].to_i + it['between_turns_ms'].to_i } / 1000.0
       end

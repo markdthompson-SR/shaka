@@ -103,7 +103,7 @@ module Shaka
       extend_antigravity_turn(step.at) unless @ended
     end
 
-    def close_antigravity_open(at) = @open.each_key.to_a.each { |key| close_call(key, at) }
+    def close_antigravity_open(at) = @open.each_key.to_a.each { |key| close_call(key, at, inferred: true) }
 
     def extend_antigravity_turn(at)
       return if @since && at < @since

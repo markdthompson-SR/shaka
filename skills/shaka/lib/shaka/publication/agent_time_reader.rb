@@ -20,14 +20,17 @@ module Shaka
 
     Turn = Struct.new(:from, :to, :prompted)
 
-    attr_reader :turns
+    # Calls closed by a result not marked as an error are `finished_calls`, each counted from the task start
+    # at the earliest.
+    attr_reader :turns, :finished_calls
 
     def self.read(path, since: nil) = new(since).tap { |reader| reader.parse(path) }
 
     def initialize(since)
       @since = since
       @turns = []
-      @calls = []
+      @finished_calls = []
+      @inferred_calls = []
       @open = {}
     end
 
@@ -43,12 +46,11 @@ module Shaka
       self
     end
 
-    # Finished calls, and each call still running counted to the last record, in its category. A call that
-    # started before the task counts from the task start.
+    # Finished calls, calls whose end was inferred, and each call still running counted to the last record, in
+    # its category. A call that started before the task counts from the task start.
     def calls
-      last = @turns.last&.to
-      running = @open.values.filter_map { |started, category| [category, clip(started), last] if last }
-      @calls + running.select { |_category, from, to| to >= from }
+      running = @open.values.filter_map { |started, category| [category, clip(started), @turns.last.to] if @turns.any? }
+      @finished_calls + @inferred_calls + running.select { |_category, from, to| to >= from }
     end
 
     private
@@ -107,7 +109,7 @@ module Shaka
     def claude_block(block, at, message)
       case block['type']
       when 'tool_use' then open_call(block['id'], block['name'], hash(block['input'])['command'], at, message)
-      when 'tool_result' then close_call(block['tool_use_id'], at)
+      when 'tool_result' then close_call(block['tool_use_id'], at, inferred: block['is_error'] == true)
       end
     end
 
@@ -136,12 +138,13 @@ module Shaka
       @open[id] = [at, ToolCategory.call(name, command.is_a?(Array) ? command : command.to_s), message]
     end
 
-    def close_call(id, at)
+    # A call closed at a later record, or by a failure such as a session ending under it, has an inferred end.
+    def close_call(id, at, inferred: false)
       started, category = @open.delete(id)
       return unless started && at >= clip(started)
 
       cross(started)
-      @calls << [category, clip(started), at]
+      (inferred ? @inferred_calls : @finished_calls) << [category, clip(started), at]
     end
 
     # A call that ran across the task start, shown by its result or by still running at the end, puts the task

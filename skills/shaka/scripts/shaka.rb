@@ -253,7 +253,7 @@ def rendered_description(described, github, pull, workflow_version, options)
   settings = publication_settings(root, pull, options, github)
   warned(settings.privacy)
   guard_description(github, carried, pull)
-  timeline = description_timeline(options.fetch(:timeline), carried, github, pull, settings)
+  timeline = description_timeline(options, carried, github, pull, settings)
   rendered = render_description(carried, workflow_version, pull, settings, timeline, options, github)
   guard_description(github, carried, pull)
   [rendered, carried, usage_records, settings.verdict&.key?('kept_line'), timeline]
@@ -293,11 +293,12 @@ def kept_notes(notes, evidence, recommendation)
   notes
 end
 
-def description_timeline(timeline, carried, github, pull, settings)
-  timeline = Shaka::PullTimeline.with_decisions(timeline, carried)
+def description_timeline(options, carried, github, pull, settings)
+  timeline = Shaka::PullTimeline.with_decisions(options.fetch(:timeline), carried)
   timeline = Shaka::TimelineSteps.attach(timeline, github, pull)
   timeline = Shaka::TaskTiming.attach(timeline, carried, pull)
-  timeline = Shaka::AgentTimeSession.attach(timeline, pull)
+  timeline = Shaka::AgentTimeSession.for_preview(Shaka::AgentTimeSession.attach(timeline, pull),
+                                                 options[:rendering_preview_root])
   Shaka::ReadyTime.attach(timeline, github, settings.ready_gate)
 end
 
