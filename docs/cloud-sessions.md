@@ -1,10 +1,10 @@
 # Cloud sessions
 
-Run Shaka in a cloud agent, such as Claude Code on the web, to keep work going
-while your computer is off. A cloud agent can make changes and open a PR when it
-has the tools and repository access Shaka needs. If it cannot run a required
-review or check, it should report what remains and stop before calling the PR
-ready.
+Run Shaka in a cloud agent, such as Claude Code on the web or a Cursor cloud
+agent, to keep work going while your computer is off. A cloud agent can make
+changes and open a PR when it has the tools and repository access Shaka needs.
+If it cannot run a required review or check, it should report what remains and
+stop before calling the PR ready.
 
 Once a PR exists, you can [resume it locally](working-with-shaka.md#resume-unfinished-work).
 Before the first push, continue in the cloud chat and its checkout. See
@@ -98,21 +98,57 @@ to push the branch, stop it, and ask the local session to continue that branch:
 
 If it stopped before creating a branch, start the task again in a local session.
 
+## Cursor cloud agents
+
+A Cursor cloud VM does not ship Ruby or rbenv, so the Claude Code script above
+does not run there. Ask the agent:
+
+```text
+Install Ruby 3.4 with mise, then install Shaka for Cursor from the current main branch
+```
+
+To add the script yourself, put this in the environment setup:
+
+```bash
+#!/bin/bash
+set -euo pipefail
+curl -fsSL https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"
+mise install ruby@3.4
+export PATH="$(mise where ruby@3.4)/bin:$PATH"
+umask 022
+mkdir -p "$HOME/.local/share/shaka"
+if [ ! -d "$HOME/.local/share/shaka/source/.git" ]; then
+  git clone -q https://github.com/shakacode/shaka.git "$HOME/.local/share/shaka/source"
+fi
+"$HOME/.local/share/shaka/source/bin/install" --agent cursor
+```
+
+The clone is created only when that directory is missing. A saved environment
+keeps that revision until you edit the script, the same limit as
+[Claude Code on the web](#claude-code-on-the-web). The skill is linked for
+Cursor at `~/.cursor/skills/shaka`. Start a new chat and look for **Shaka**.
+
+Cursor signs in to GitHub as an app. After this install, continue with
+[Agents that sign in as a GitHub App](#agents-that-sign-in-as-a-github-app).
+
 ## Agents that sign in as a GitHub App
 
 Some cloud agents, such as Cursor's, reach GitHub with their app's installation
 token instead of your account. Every run of that app posts as the same bot
 account, such as `cursor[bot]`, so Shaka cannot tell its own comments from
 another run's. A Shaka command that needs to find its own comments stops with
-an error that explains this, naming the bot when GitHub reports it. A PR
-description or a walkthrough can still be written first. When a PR already has
-a walkthrough, the new one leaves it in place and lists the error among its
-results.
+an error that explains this, naming the bot when GitHub reports it. `description`
+and `walkthrough` look up those comments before they write, so neither is
+published from the cloud session. The checkpoint and handoff stop the same way.
 [Issue #971](https://github.com/shakacode/shaka/issues/971) tracks support for
 app tokens.
 
-To finish the work, make and validate the change in the cloud agent and push
-the branch. Then open the PR from a local session signed in as you.
+Make and validate the change in the cloud agent and push the branch. If
+`pr open` stops, look for a pull request on that branch before opening another;
+a lost answer can still have created it. When none exists, open the PR from a
+local session signed in as you, then publish the description, walkthrough, and
+checkpoint there.
 
 GitHub does not report what an installation token may write. For a repository
 on github.com, when GitHub GraphQL answers and the token reads
@@ -139,8 +175,8 @@ matches any check with that name.
 Before publishing a walkthrough someone asked for, Shaka records the request as a PR comment,
 and that comment cannot be posted from the cloud yet, so ask for walkthroughs from a local
 session for now ([#1085](https://github.com/shakacode/shaka/issues/1085) tracks it). When the
-walkthrough command runs in the cloud, it creates the walkthrough as a pending review, which
-only you can see. Shaka checks how GitHub stores it, reads the PR's commit once more, then
+walkthrough command runs in a cloud session signed in as you, it creates the walkthrough as a
+pending review, which only you can see. Shaka checks how GitHub stores it, reads the PR's commit once more, then
 submits it. If a check fails or the PR has moved to a newer commit by that last read, Shaka
 deletes the pending review and nothing is published; if GitHub refuses the deletion, the error
 names the review for you to delete on the PR. A check that fails after submission leaves the

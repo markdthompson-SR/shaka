@@ -238,6 +238,12 @@ To run Shaka in a cloud agent, such as Claude Code on the web, see
 See [Claude Code on the web](cloud-sessions.md#claude-code-on-the-web) for the
 setup script.
 
+### Cursor cloud agents
+
+See [Cursor cloud agents](cloud-sessions.md#cursor-cloud-agents) for the mise
+setup script. Cursor signs in as a GitHub App, so the description and
+checkpoint still need a local session.
+
 ## Give consent once
 
 Shaka may ask whether it can send your change to another provider for review.
