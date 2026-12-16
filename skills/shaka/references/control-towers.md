@@ -421,17 +421,21 @@ owner, and the RCT follows the result. In T3 Code, follow
 
 1. Read the live PR head and the Owner in its WIP Details. Ask the maintainer to
    confirm that this owner stopped or released the work and stays stopped, and
-   wait for that answer.
+   wait for that answer. When WIP Details is missing or its Owner shows no tag,
+   the tower cannot tell owners apart: after that confirmation, give the
+   maintainer the host's Shaka invocation with `take over PR_URL` for a fresh
+   chat, and stop.
 2. Give the maintainer a prompt to start in a fresh chat: the host's Shaka
    invocation with `take over PR_URL`, the released Owner, the live head, and the
-   merge preference (`ask` when unset). Include two instructions: immediately
+   merge preference (`ask` when unset). Include three instructions: immediately
    before publishing its WIP Details, reread the live note and stop without
-   claiming when its Owner differs from the released one; and stop for the
-   maintainer's merge decision, even under Auto.
-3. Ask the maintainer for the owner tag the new chat announces. Once live WIP
+   claiming when its Owner differs from the released one; after publishing, tell
+   the maintainer its owner tag; and stop for the maintainer's merge decision,
+   even under Auto.
+3. Ask the maintainer for the owner tag the new chat reported. Once live WIP
    Details shows that tag in Owner and the live head in Revision, report the new
-   Owner and follow the PR. Until then, or when a different tag appears, report
-   what is missing and keep coordinating.
+   Owner and follow the PR. Until then, or when a different or withheld tag
+   appears, report the takeover as unconfirmed and keep coordinating.
 
 ## Scan for attention only when asked
 

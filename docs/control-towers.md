@@ -145,8 +145,9 @@ stopped: the new chat's check notices a different owner, not the old one resumin
 
 The tower then gives you a Shaka prompt to start in a new chat. Just before
 claiming the PR, the new chat checks the owner again and stops if another chat
-has claimed it. Tell the tower the owner tag the new chat announces, and the tower
-confirms that tag in WIP Details and follows the PR. The new chat stops for your
+has claimed it. The new chat then tells you its owner tag. Pass it to the tower,
+which confirms that tag in WIP Details and follows the PR. If the PR has no owner
+tag to compare, the tower gives you a plain `/shaka take over PR_URL` prompt instead. The new chat stops for your
 merge decision, even under `auto`, and any [hold label](settings.md#mergehold_labels)
 stays on the PR.
 
