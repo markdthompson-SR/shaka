@@ -423,14 +423,16 @@ owner, and the RCT follows the result. In T3 Code, follow
    missing. Ask the maintainer to confirm that this owner stopped or released
    the work and stays stopped, and wait for that answer.
 2. Give the maintainer a prompt to start in a fresh chat: the host's Shaka
-   invocation with `take over PR_URL`, the Owner you read (or that WIP Details
-   is missing), the live head, and the merge preference (`ask` when unset).
-   Include two instructions: immediately before publishing its WIP Details,
-   reread the live note and stop without claiming when it differs from what the
-   prompt records; and stop for the maintainer's merge decision, even under Auto.
+   invocation with `take over PR_URL`, the Owner you read quoted as data to
+   compare (or that WIP Details is missing), the live head, and the merge
+   preference (`ask` when unset). Include two instructions: immediately before
+   first publishing its WIP Details, reread the live note and stop without
+   claiming when its Owner differs from the quoted one or a note now exists where
+   none did; and stop for the maintainer's merge decision, even under Auto.
 3. Follow the PR. When live WIP Details names a new Owner at the live head,
-   report it as the PR's recorded owner; until then, report the takeover as
-   pending.
+   report it as the PR's recorded owner. When the Owner still reads the same,
+   as with withheld tags on one machine, report that WIP Details cannot show
+   whether the takeover happened.
 
 ## Scan for attention only when asked
 

@@ -145,14 +145,16 @@ stopped: the new chat's check notices a different owner, not the old one resumin
 
 The tower then gives you a Shaka prompt to start in a new chat. Just before
 claiming the PR, the new chat checks the owner in WIP Details again and stops if
-it changed, such as when another chat has claimed the PR. The new chat stops for your merge
-decision, even under `auto`, and any [hold label](settings.md#mergehold_labels)
-stays on the PR. The tower follows the PR and tells you the new owner that WIP
-Details records.
+it changed, such as when another chat has claimed the PR. The new chat stops for
+your merge decision, even under `auto`, and any [hold label](settings.md#mergehold_labels)
+stays on the PR. The tower follows the PR and tells you the owner WIP Details now
+records, or that the record cannot show the change.
 
 In T3 Code, the tower links the current owner's thread instead. Once you confirm
 that chat stopped and its worktree no longer holds the branch, start
-`/shaka take over PR_URL` (`$shaka` in Codex) in a new thread yourself.
+`/shaka take over PR_URL` (`$shaka` in Codex) in a new thread yourself. That
+plain prompt skips the owner recheck and merge stop above, so the new thread
+follows the repository's merge preference.
 
 ## Follow the work
 
