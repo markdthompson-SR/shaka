@@ -13,6 +13,22 @@ require_relative '../task_qa'
 
 module Shaka
   class Finish
+    # Reads PR metadata via GraphQL directly instead of `gh pr view --json`, whose field allowlist
+    # lags behind GitHub's schema on older gh versions such as Ubuntu 24.04's gh 2.45.0.
+    PULL_QUERY = <<~GRAPHQL
+      query($owner: String!, $name: String!, $number: Int!) {
+        repository(owner: $owner, name: $name) {
+          pullRequest(number: $number) {
+            number url state headRefName headRefOid baseRefName baseRefOid
+            headRepository { name } headRepositoryOwner { login }
+            isCrossRepository isDraft body changedFiles
+            labels(first: 100) { nodes { name } }
+            closingIssuesReferences(first: 100) { nodes { number url } }
+          }
+        }
+      }
+    GRAPHQL
+
     # What a finish plan reads: the live PR, its head's hosted checks, the repository's default branch through gh,
     # and the merge base from the checkout.
     class Reads
@@ -23,13 +39,14 @@ module Shaka
       end
 
       def pull(number)
-        pull = gh_json(['gh', 'pr', 'view', number.to_s, '--repo', @repository, '--json', FIELDS.join(',')],
-                       "#{@repository}##{number}")
+        what = "#{@repository}##{number}"
+        response = gh_json(%w[gh api graphql --method POST --input -], what, stdin_data: pull_payload(number))
+        pull = extract_pull(response, what)
         # Later publication commands use the same gh host, so a PR from any other host stops the finish here.
         expected = "https://github.com/#{@repository}/pull/#{number}"
         raise Error, "GitHub returned #{pull['url']}, not #{expected}." unless pull['url'].to_s.casecmp?(expected)
 
-        pull
+        normalize_pull(pull)
       end
 
       # Nil when unreadable, which only makes the fixes report-only; the rest of the plan does not need it.
@@ -94,8 +111,46 @@ module Shaka
         end
       end
 
-      def gh_json(argv, what)
-        output, error, status = @runner.call(argv, stdin_data: '')
+      def pull_payload(number)
+        owner, name = @repository.split('/', 2)
+        JSON.generate(query: PULL_QUERY, variables: { owner:, name:, number: number.to_i })
+      end
+
+      def extract_pull(response, what)
+        raise Error, "Cannot read #{what}: GitHub returned an unexpected response." unless response.is_a?(Hash)
+
+        errors = graphql_errors(response)
+        raise Error, "Cannot read #{what}: #{errors}" if errors
+
+        pull = pull_node(response)
+        return pull if pull.is_a?(Hash)
+
+        raise Error, "Cannot read #{what}: GitHub did not return the pull request."
+      end
+
+      def pull_node(response)
+        data = response['data']
+        repo = data['repository'] if data.is_a?(Hash)
+        repo['pullRequest'] if repo.is_a?(Hash)
+      end
+
+      def graphql_errors(response)
+        errors = response['errors']
+        return if errors.nil? || errors == []
+
+        messages = Array(errors).filter_map { |entry| entry['message'] if entry.is_a?(Hash) }
+        messages.empty? ? 'GraphQL request failed.' : messages.join('; ')
+      end
+
+      def normalize_pull(pull)
+        pull.merge('labels' => connection_nodes(pull['labels']),
+                   'closingIssuesReferences' => connection_nodes(pull['closingIssuesReferences']))
+      end
+
+      def connection_nodes(value) = Array(value.is_a?(Hash) ? value['nodes'] : value).grep(Hash)
+
+      def gh_json(argv, what, stdin_data: '')
+        output, error, status = @runner.call(argv, stdin_data:)
         raise Error, "Cannot read #{what}: #{error.strip}" unless status.success?
 
         JSON.parse(output)

@@ -15,8 +15,6 @@ module Shaka
     # hosted checks a finish reports and rereads leave it out: it is neither a failure to fix nor a change.
     EVIDENCE_CONTEXT = 'shaka/evidence'
 
-    FIELDS = %w[number url state headRefName headRefOid baseRefName baseRefOid headRepository headRepositoryOwner
-                isCrossRepository isDraft labels body closingIssuesReferences changedFiles].freeze
     LABEL = 'ready-for-shaka'
     # A finish starts from another harness, so these stay unavailable instead of guessed.
     UNAVAILABLE = ['original request', 'task timing', "author's model, effort, and usage"].freeze

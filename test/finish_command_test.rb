@@ -14,7 +14,16 @@ require_relative 'settings_preview_fixture'
 module FinishCommandCapture
   NO_CHECKS = { 'check-runs' => { 'total_count' => 0, 'check_runs' => [] }, 'status' => { 'statuses' => [] } }.freeze
 
+  def self.graphql_pull(pull)
+    wrap = ->(value) { value.is_a?(Hash) && value.key?('nodes') ? value : { 'nodes' => Array(value) } }
+    wrapped = pull.merge('labels' => wrap.call(pull['labels']),
+                         'closingIssuesReferences' => wrap.call(pull['closingIssuesReferences']))
+    { 'data' => { 'repository' => { 'pullRequest' => wrapped } } }
+  end
+
   private
+
+  def graphql_pull(pull) = FinishCommandCapture.graphql_pull(pull)
 
   # Answers each gh call the finish makes; `checks` holds the check-runs and status pages for the head.
   def finish_runner(pull, file: 'app.rb', checks: NO_CHECKS)
@@ -26,7 +35,7 @@ module FinishCommandCapture
 
   def gh_answer(call, pull, file, checks)
     case call
-    when /\Apr / then pull
+    when 'api graphql' then graphql_pull(pull)
     when /\Arepo / then { 'defaultBranchRef' => { 'name' => 'main' } }
     when %r{/check-runs} then checks['check-runs']
     when %r{/status} then { 'sha' => pull['headRefOid'], 'total_count' => 0 }.merge(checks['status'])
@@ -96,7 +105,7 @@ class FinishCommandGitSafetyTest < Minitest::Test
     <<~SH
       #!/bin/sh
       case "$1$2" in
-        pr*) echo '#{JSON.generate(FinishTest::PULL.merge('isCrossRepository' => true))}' ;;
+        apigraphql) cat >/dev/null; echo '#{fork_pull_json}' ;;
         repo*) echo '{"defaultBranchRef":{"name":"main"}}' ;;
         *matching-refs*) echo '[{"ref":"refs/shaka/qa-required/7/decision","object":{"type":"commit","sha":"#{FinishTest::BASE}"}}]' ;;
         *files*) echo '[{"filename":"app.rb","status":"modified"}]' ;;
@@ -106,6 +115,10 @@ class FinishCommandGitSafetyTest < Minitest::Test
         *) exit 1 ;;
       esac
     SH
+  end
+
+  def fork_pull_json
+    JSON.generate(FinishCommandCapture.graphql_pull(FinishTest::PULL.merge('isCrossRepository' => true)))
   end
 end
 
@@ -170,13 +183,14 @@ class FinishCommandTest < Minitest::Test
 
   # GH_HOST can point gh at an Enterprise host with the same owner, repository, and number.
   def test_refuses_a_pr_from_another_host
-    enterprise = lambda do |_argv, stdin_data:|
-      [JSON.generate(PULL.merge('url' => 'https://ghe.example/acme/app/pull/7')), stdin_data, STATUS.new(0)]
+    enterprise = lambda do |_argv, **|
+      [JSON.generate(graphql_pull(PULL.merge('url' => 'https://ghe.example/acme/app/pull/7'))), '', STATUS.new(0)]
     end
 
     _output, status = capture { Shaka::Finish::Command.run(['acme/app', '7'], runner: enterprise) }
 
     assert_equal 1, status
+    assert_includes @stderr.string, 'https://ghe.example/acme/app/pull/7'
   end
 
   # The default branch matters only for pushing, so an unreadable one leaves a report-only plan.
@@ -217,7 +231,7 @@ class FinishCommandTest < Minitest::Test
   def trusted_gh
     <<~SH
       case "$1$2" in
-        pr*) echo '#{JSON.generate(PULL)}' ;;
+        apigraphql) cat >/dev/null; echo '#{JSON.generate(graphql_pull(PULL))}' ;;
         repo*) echo '{"defaultBranchRef":{"name":"main"}}' ;;
         *files*) echo '[{"filename":"app.rb","status":"modified"}]' ;;
         *matching-refs*) echo '[]' ;;
