@@ -42,7 +42,7 @@ review:
       model: gpt-6.2-sol
       effort: medium
     # Optional: provider_coverage never picks these, so they run only when a task names one.
-    # doctor warns about their missing setup only when ~/.agents/shaka/local-reviewers.yml lists them.
+    # doctor lists them as optional and does not warn when their local setup is missing.
     - cli: openrouter # DeepSeek. Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
       model: deepseek/deepseek-v4.1-flash
       effort: low
