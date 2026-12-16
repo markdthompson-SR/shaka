@@ -409,8 +409,8 @@ recorded in that session, ask the maintainer to answer there instead of relaying
 In Claude Code, when a delivery agent has stopped, as it does when the tower chat
 ends, recheck ownership and offer a chip that resumes its PR; that session becomes
 the owner. In Antigravity, direct the user back to the owning `conversation://<id>`
-chat so they can resume it there, and launch a replacement only after explicit
-ownership transfer.
+chat so they can resume it there. For a replacement, follow
+[take over an open PR](#take-over-an-open-pr).
 
 ## Take over an open PR
 
@@ -420,15 +420,18 @@ owner, and the RCT follows the result. In T3 Code, follow
 [start a delivery in T3 Code](#start-a-delivery-in-t3-code) instead.
 
 1. Read the live PR head and the Owner in its WIP Details. Ask the maintainer to
-   confirm that this owner stopped or released the work, and wait for that answer.
+   confirm that this owner stopped or released the work and stays stopped, and
+   wait for that answer.
 2. Give the maintainer a prompt to start in a fresh chat: the host's Shaka
    invocation with `take over PR_URL`, the released Owner, the live head, and the
-   merge preference (`ask` when unset). Include this instruction: immediately
-   before publishing its WIP Details, reread the live note, and stop without
-   claiming when its Owner differs from the released one.
-3. When the maintainer reports the chat started, read live WIP Details. Once a new
-   owner tag and the live head replace the released Owner, report the new Owner
-   and follow the PR. Until then, report what is missing and keep coordinating.
+   merge preference (`ask` when unset). Include two instructions: immediately
+   before publishing its WIP Details, reread the live note and stop without
+   claiming when its Owner differs from the released one; and stop for the
+   maintainer's merge decision, even under Auto.
+3. Ask the maintainer for the owner tag the new chat announces. Once live WIP
+   Details shows that tag in Owner and the live head in Revision, report the new
+   Owner and follow the PR. Until then, or when a different tag appears, report
+   what is missing and keep coordinating.
 
 ## Scan for attention only when asked
 
@@ -492,7 +495,8 @@ before starting Shaka.
 Finish useful existing work before admitting more.
 For each delivery, use the installed Shaka skill. Either own that bounded task
 here or continue through its existing owner; do not split closeout responsibility.
-Hand a requested takeover of an open PR to a fresh Shaka chat the maintainer starts.
+For a requested takeover of an open PR, follow "Take over an open PR" in Shaka's
+control-tower reference.
 Preserve the repository's commands, review requirements, and merge authority.
 Use isolated worktrees for independent writers and never duplicate a target.
 Keep real decisions visible and verify the final PR state before reporting done.

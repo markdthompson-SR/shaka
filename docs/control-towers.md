@@ -113,8 +113,8 @@ In Antigravity, when the checkout's `origin` remote and GitHub CLI default match
 the verified repository, the tower launches each approved delivery as its own
 tracked conversation and returns a clickable `conversation://` link alongside the
 PR link (otherwise it gives you the prepared `/shaka` prompt to start in a new
-chat). Each launched delivery works on its PR (opening a new PR or adopting an
-explicitly transferred one) and stops for your merge decision, even under `auto`.
+chat). Each launched delivery opens its own PR and stops for your merge decision,
+even under `auto`.
 Because Antigravity towers do not post into existing sibling chats, open a delivery
 chat via its `conversation://` link when it stops or needs your answer.
 
@@ -140,12 +140,19 @@ Take over PR #123 in a fresh Shaka chat. Keep Ask
 ```
 
 Each PR has one chat writing to it, so the tower first shows you the current owner
-from the PR's **WIP Details** and asks you to confirm it has stopped. It then gives
-you a Shaka prompt to start in a new chat. The new chat records itself as the
-owner and continues the work. If the old owner reappears before that claim, the
-new chat stops instead of racing it. The tower confirms the new owner and
-follows the PR. Your merge choice and any [hold label](settings.md#mergehold_labels)
-carry over, so a held PR stays held.
+from the PR's **WIP Details** and asks you to confirm it has stopped. Keep that chat
+stopped: the new chat's check notices a different owner, not the old one resuming.
+
+The tower then gives you a Shaka prompt to start in a new chat. Just before
+claiming the PR, the new chat checks the owner again and stops if another chat
+has claimed it. Tell the tower the owner tag the new chat announces, and the tower
+confirms that tag in WIP Details and follows the PR. The new chat stops for your
+merge decision, even under `auto`, and any [hold label](settings.md#mergehold_labels)
+stays on the PR.
+
+In T3 Code, the tower links the current owner's thread instead. Once you confirm
+that chat stopped and its worktree no longer holds the branch, start
+`/shaka take over PR_URL` (`$shaka` in Codex) in a new thread yourself.
 
 ## Follow the work
 
