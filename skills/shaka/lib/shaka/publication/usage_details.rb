@@ -65,6 +65,30 @@ module Shaka
     def self.metrics(region) = region.split(BOUNDARY, 2)[1]
   end
 
+  # Flags a total that does not count a fully priced implementation report.
+  module UsageImplementationGap
+    private
+
+    # Review spend alone must not read as the PR's total, so a total without a priced
+    # implementation report says so; a sum of nothing stays UNKNOWN, never $0. Shared
+    # planning may hold implementation work, but its roles are not read, so it is flagged too.
+    def estimate(rows, columns)
+      total = rows.summary&.delete_suffix(' estimated')
+      return 'UNKNOWN' unless total
+
+      implementation_counted?(columns) ? total : "#{total.delete_suffix('+')}+ (implementation cost UNKNOWN)"
+    end
+
+    # A report from before the table is listed below it and not counted in the total.
+    def implementation_counted?(columns)
+      implementation = columns.select { |column| column['contribution'] == 'implementation' }
+      earlier = earlier_reports.any? do |block|
+        UsageRecords.text_records(block).any? { |record| record['contribution'] == 'implementation' }
+      end
+      implementation.any? && implementation.all? { |column| UsageRows.priced?(column['usd']) } && !earlier
+    end
+  end
+
   # Renders the PR usage table so every host publishes the same rows and alignment.
   class UsageDetails
     # Hand-written notes are what made each host publish a different shape.
@@ -75,6 +99,7 @@ module Shaka
     end
 
     include UsageColumnCheck
+    include UsageImplementationGap
 
     SUMMARY = 'Usage and cost'
     GUIDE = '[Understand the columns and accounting rules](https://shaka.shakacode.com/docs/reference/usage-and-cost).'
@@ -91,10 +116,9 @@ module Shaka
 
     def detail(include_records: true)
       checked
-      fresh = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) }
-      rows = UsageRows.new(fresh + carried_columns, earlier: earlier_reports.any?)
-      { 'summary' => SUMMARY, 'body' => body(rows, include_records:),
-        'estimate' => rows.summary&.delete_suffix(' estimated') || 'UNKNOWN' }
+      columns = @records.flat_map { |entry| hosted(entry['columns'], entry['identity']) } + carried_columns
+      rows = UsageRows.new(columns, earlier: earlier_reports.any?)
+      { 'summary' => SUMMARY, 'body' => body(rows, include_records:), 'estimate' => estimate(rows, columns) }
     end
 
     private

@@ -16,7 +16,7 @@ class GitHubTest < Minitest::Test
   def test_api_passes_body_as_json_without_shell_interpolation
     body = 'Text with $(touch /tmp/unsafe), `commands`, "quotes", @files and é.'
     client(response({ 'ok' => true })).api('repos/owner/repo', method: 'POST', fields: { body: body })
-    assert_equal %w[gh api repos/owner/repo --method POST --input -], @calls.first.first
+    assert_equal %w[gh api repos/owner/repo --method POST --input - --include], @calls.first.first
     assert_equal({ 'body' => body }, JSON.parse(@calls.first.last))
   end
 

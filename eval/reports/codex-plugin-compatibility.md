@@ -1,6 +1,6 @@
 # Codex plugin compatibility trial
 
-Native installation and marketplace refresh work with Shaka's existing skill.
+The trial installed and refreshed Shaka's existing skill through the marketplace.
 An update removes the helper path an active Shaka chat saved. Keep this package
 experimental until helper lifetime, runtime selection, and installation identity
 have a compatible design. This PR records the trial; it does not enable a

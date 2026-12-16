@@ -40,9 +40,10 @@ class ReviewDepthWorkflowTest < Minitest::Test
   def test_other_heads_authors_and_hosted_reports_select_the_full_review
     [local_review(head: 'b' * 40),
      local_review(login: 'someone-else'),
-     local_review(body: "REVIEWED #{HEAD} BY anthropic/claude FINDINGS 0"),
+     local_review(body: "REVIEWED #{HEAD} BY claude MODEL claude-opus-5-5 PROVIDER anthropic FINDINGS 0"),
      local_review(key: 'walkthrough'),
-     { 'user' => { 'login' => 'claude[bot]' }, 'body' => "REVIEWED #{HEAD} BY anthropic/claude FINDINGS 0\n" }]
+     { 'user' => { 'login' => 'claude[bot]' },
+       'body' => "REVIEWED #{HEAD} BY claude MODEL claude-opus-5-5 PROVIDER anthropic FINDINGS 0\n" }]
       .each { |comment| assert_equal FULL, depth([comment]), comment.inspect }
   end
 
@@ -68,13 +69,14 @@ class ReviewDepthWorkflowTest < Minitest::Test
     assert_equal FULL, depth([local_review(body: misplaced)])
   end
 
+  # A comment Shaka renders today names its reviewers in the JSON marker; the fixture table covers the labeled line.
   def test_a_published_two_reviewer_comment_selects_the_shaka_pass
-    claude = round(HEAD, reviewer: 'anthropic/claude', report: report(HEAD, reviewer: 'anthropic/claude'))
-    part = Shaka::LocalReviewLoopComment.new({ 'rounds' => [round(HEAD), claude] }, subject: ->(_) { 'S' }).parts.first
-    comment = { 'user' => { 'login' => 'author' }, 'html_url' => REPORT_URL,
-                'body' => "<!-- shaka:reply:#{part.key} -->\n#{part.body}" }
+    assert_equal SHAKA, depth([published(round(HEAD), round(HEAD, reviewer: 'anthropic/claude',
+                                                                  report: report(HEAD, reviewer: 'anthropic/claude')))])
+  end
 
-    assert_equal SHAKA, depth([comment])
+  def test_a_published_comment_without_claude_runs_the_full_review
+    assert_equal FULL, depth([published(round(HEAD))])
   end
 
   def test_unreadable_comments_select_the_full_review
@@ -86,6 +88,12 @@ class ReviewDepthWorkflowTest < Minitest::Test
   end
 
   private
+
+  def published(*rounds)
+    part = Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }, subject: ->(_) { 'S' }).parts.first
+    { 'user' => { 'login' => 'author' }, 'html_url' => REPORT_URL,
+      'body' => "<!-- shaka:reply:#{part.key} -->\n#{part.body}" }
+  end
 
   def local_review(head: HEAD, login: 'author', key: 'local-review-loop-b45c4a9e2c80-77e4a72e9aa7', body: nil,
                    reviewers: 'openai/codex anthropic/claude')

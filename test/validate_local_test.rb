@@ -2,18 +2,21 @@
 
 require_relative 'test_helper'
 require 'fileutils'
+require 'json'
 require 'open3'
 require 'tmpdir'
 
-# Stand-ins for the tools validate-local calls; each logging stub records its arguments.
+# Scratch repository and stand-ins for the tools validate-local calls.
 module ValidateLocalStubs
+  SCRIPT = '.agents/shaka/bin/validate-local'
   # Keeps the developer's Git settings, such as signing or hooks, out of the scratch repository.
   GIT_ENV = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_NOSYSTEM' => '1' }.freeze
+  SOURCES = [SCRIPT, 'bin/docs-only-change'].freeze
 
   LOGGING_STUB = <<~SH
     #!/bin/sh
     printf '%s %s\n' "$(basename "$0")" "$*" >> "$STUB_LOG"
-    [ "$(basename "$0")" != "${STUB_FAIL:-}" ] || exit 1
+    [ "$(basename "$0")" != "${STUB_FAIL:-}" ] || exit 37
   SH
 
   # The tools validate-local calls. `bundle exec` runs the named tool, except that RuboCop only logs.
@@ -27,16 +30,17 @@ module ValidateLocalStubs
               [ "$1" = ruby ] && shift
               exec "$@"
             SH
-            'stubs/ruby' => "#!/bin/sh\nexec \"$@\"\n",
-            'stubs/mktemp' => "#!/bin/sh\nexec /usr/bin/mktemp \"$@\" \"$STUB_TMP/tmp.XXXXXX\"\n"
+            'stubs/ruby' => <<~SH,
+              #!/bin/sh
+              [ "$1" != --disable-rubyopt ] || exec "$STUB_REAL_RUBY" "$@"
+              exec "$@"
+            SH
+            'stubs/mktemp' => <<~SH
+              #!/bin/sh
+              if [ "${STUB_FAIL_MKTEMP:-}" = yes ]; then exit 39; fi
+              exec /usr/bin/mktemp "$@" "$STUB_TMP/tmp.XXXXXX"
+            SH
           ).freeze
-end
-
-# Runs .agents/shaka/bin/validate-local in a scratch repository whose tools are stubs that log
-# their arguments, so each test sees which checks the script chose and what they received.
-class ValidateLocalTest < Minitest::Test
-  SCRIPT = '.agents/shaka/bin/validate-local'
-  include ValidateLocalStubs
 
   def setup
     @root = Dir.mktmpdir('validate-local')
@@ -53,6 +57,28 @@ class ValidateLocalTest < Minitest::Test
   def teardown
     FileUtils.rm_rf([@root, @tmp])
   end
+
+  private
+
+  def phase_log = File.join(@tmp, 'phases.jsonl')
+
+  def stub_log = File.join(@root, 'stub.log')
+
+  def recorded_phases
+    entries = File.readlines(phase_log).map { |line| JSON.parse(line) }
+    entries.each { |entry| assert_operator entry.fetch('duration_ms'), :>=, 0 }
+    entries.map { |entry| entry.fetch('phase') }
+  end
+
+  def managed_phase_log
+    File.write(phase_log, '')
+    { 'SHAKA_PHASE_LOG' => phase_log, 'SHAKA_MANAGED_PHASE_LOG' => phase_log }
+  end
+end
+
+# Runs the validator against tools that log each check and its arguments.
+class ValidateLocalTest < Minitest::Test
+  include ValidateLocalStubs
 
   def test_a_ruby_change_runs_the_reachable_tests_and_lints_the_changed_files
     File.write(File.join(@root, 'lib/example.rb'), "x = 2\n")
@@ -73,8 +99,10 @@ class ValidateLocalTest < Minitest::Test
     File.write(File.join(@root, 'docs/guide.md'), "# Guide\n\nMore.\n")
     commit('Change docs')
 
-    assert_predicate validate_local.last, :success?
+    in_checkout_log = File.join(@root, 'phases.jsonl')
+    assert_predicate validate_local({ 'SHAKA_PHASE_LOG' => in_checkout_log }).last, :success?
     assert_equal "validate \n", log
+    refute_path_exists in_checkout_log
     assert_empty Dir.children(@tmp)
   end
 
@@ -83,11 +111,13 @@ class ValidateLocalTest < Minitest::Test
     File.write(File.join(@root, 'bin/docs-only-change'), "#!/bin/sh\nexit 0\n")
     commit('Misclassified change')
 
-    output, status = validate_local
+    environment = managed_phase_log.merge('STUB_FAIL_MKTEMP' => 'yes')
+    output, status = validate_local(environment, close_stderr: true)
 
-    refute_predicate status, :success?
+    assert_equal 2, status.exitstatus
     assert_includes output, 'trailing whitespace'
     assert_empty log
+    assert_equal ['whitespace'], recorded_phases
   end
 
   def test_untracked_whitespace_fails_and_empty_files_and_embedded_checkouts_do_not
@@ -116,17 +146,18 @@ class ValidateLocalTest < Minitest::Test
     File.write(File.join(@root, 'lib/example.rb'), "x = 2\n")
     commit('Change Ruby')
 
-    _output, status = validate_local('STUB_FAIL' => 'run-tests')
+    _output, status = validate_local(managed_phase_log.merge('STUB_FAIL' => 'run-tests'))
 
-    refute_predicate status, :success?
+    assert_equal 37, status.exitstatus
     refute_includes log, 'ruby-check'
+    assert_equal %w[whitespace whitespace docs-navigation tests], recorded_phases
   end
 
   private
 
   def install_scripts
     %w[.agents/shaka/bin bin/lefthook docs lib stubs].each { FileUtils.mkdir_p(File.join(@root, it)) }
-    [SCRIPT, 'bin/docs-only-change'].each { FileUtils.cp(File.expand_path("../#{it}", __dir__), File.join(@root, it)) }
+    SOURCES.each { FileUtils.cp(File.expand_path("../#{it}", __dir__), File.join(@root, it)) }
     File.write(File.join(@root, '.gitignore'), "stubs/\nstub.log\n")
     STUBS.each { |path, content| write_executable(path, content) }
   end
@@ -141,14 +172,16 @@ class ValidateLocalTest < Minitest::Test
     FileUtils.chmod(0o755, File.join(@root, path))
   end
 
-  def validate_local(environment = {})
+  def validate_local(environment = {}, close_stderr: false)
     File.write(stub_log, '')
     env = GIT_ENV.merge('BASH_ENV' => nil, 'SHAKA_BASE_REF' => @base, 'STUB_LOG' => stub_log, 'STUB_TMP' => @tmp,
+                        'STUB_REAL_RUBY' => RbConfig.ruby,
                         'PATH' => "#{File.join(@root, 'stubs')}:#{ENV.fetch('PATH')}")
-    Open3.capture2e(env.merge(environment), File.join(@root, SCRIPT), chdir: @root)
-  end
+    command = [env.merge(environment), File.join(@root, SCRIPT)]
+    return Open3.capture2(*command, chdir: @root, err: :close) if close_stderr
 
-  def stub_log = File.join(@root, 'stub.log')
+    Open3.capture2e(*command, chdir: @root)
+  end
 
   def log = File.read(stub_log)
 

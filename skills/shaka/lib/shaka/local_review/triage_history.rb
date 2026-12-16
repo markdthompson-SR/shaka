@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'time'
+require_relative '../review_attestation'
 require_relative 'assessments'
 require_relative 'fallback'
 
@@ -61,7 +62,7 @@ module Shaka
       raise Error, 'A solo reported_as must be a short finding number or label.' unless
         label.is_a?(String) && label.match?(LocalReviewLedgerBatch::LABEL)
 
-      [[rounds[batch.first].fetch('reviewer').downcase, label]]
+      [[ReviewAttestation.canonical(rounds[batch.first].fetch('reviewer')), label]]
     end
 
     def preserve_triage(round, mine, actor)

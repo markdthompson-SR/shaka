@@ -1,10 +1,9 @@
 # frozen_string_literal: true
 
-require 'cgi'
 require_relative 'triage'
 
 module Shaka
-  # One reviewed commit's collapsed evidence: its subject, coverage excerpts, and original reports.
+  # One reviewed commit's collapsed evidence: its subject, coverage summary, and original reports.
   class LocalReviewCommitSection
     def initialize(rounds, subject, links)
       @rounds = rounds
@@ -38,16 +37,9 @@ module Shaka
     def coverage_reports
       lines = @rounds.map do |round|
         value = round.value('coverage') || 'UNKNOWN; inspect the original report for limitations.'
-        reported = round.reported_coverage || 'UNKNOWN; inspect the original report for complete coverage limits.'
-        "- #{round.reviewer}: #{value}\n\n**Unverified report excerpt · #{round.reviewer}:**\n\n" \
-          "<pre>#{literal(reported)}</pre>"
+        "- #{round.reviewer}: #{value}"
       end
-      "**Review coverage:**\n\n" \
-        "Coverage excerpts may be incomplete or misidentified; inspect the original reports.\n\n#{lines.join("\n")}"
+      "**Review coverage:**\n\n#{lines.join("\n")}"
     end
-
-    # A pipe written as an entity displays the same, and keeps a table in the excerpt from
-    # reaching the rendering check as one GitHub failed to render.
-    def literal(text) = CGI.escapeHTML(text).gsub('|', '&#124;')
   end
 end

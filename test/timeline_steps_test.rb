@@ -4,6 +4,7 @@ require_relative 'test_helper'
 require 'json'
 require 'tmpdir'
 require 'shaka/publication/timeline_steps'
+require 'shaka/publication/agent_time'
 require_relative 'support/timeline_steps_fixture'
 
 # A pull request's measured steps come from this machine's call log and from the body's earlier updates.
@@ -16,6 +17,7 @@ class TimelineStepsTest < Minitest::Test
     steps = logged(validation, review, checkpoint)
 
     assert_equal(['evidence run', 'review run', 'post-implementation run'], steps.map { |step| step['command'] })
+    assert_equal([nil, HEAD[0, 12], HEAD[0, 12]], steps.map { |step| step['commit'] })
     assert_equal %w[gpt-6.1-sol medium m5], steps.last.values_at('model', 'effort', 'machine')
   end
 
@@ -34,7 +36,7 @@ class TimelineStepsTest < Minitest::Test
 
   def test_carried_steps_come_back_and_a_step_logged_again_appears_once
     fresh = logged(validation, review)
-    merged = Shaka::TimelineSteps.merge(Shaka::TimelineSteps.carried(body(fresh)), fresh)
+    merged = Shaka::TimelineSteps.merge(carried(body(fresh)), fresh)
 
     assert_equal fresh, merged
   end
@@ -65,16 +67,43 @@ class TimelineStepsTest < Minitest::Test
     good = logged(review).first
     bad = [good.merge('id' => 'x'), good.merge('command' => 'claim'), good.merge('duration_ms' => -1),
            good.merge('at' => 'yesterday'), good.merge('check' => 'validate'), 'text']
-    cleaned = good.merge('id' => 'f' * 16, 'model' => 'a | b', 'machine' => '<script>')
-    carried = Shaka::TimelineSteps.carried(body([*bad, cleaned]))
+    cleaned = good.merge('id' => 'f' * 16, 'commit' => 'main', 'model' => 'a | b', 'machine' => '<script>')
+    carried = carried(body([*bad, cleaned]))
 
-    assert_equal [good.merge('id' => 'f' * 16).except('machine')], carried
+    assert_equal [good.merge('id' => 'f' * 16).except('commit', 'machine')], carried
+  end
+
+  # Only a review or checkpoint keeps a commit, and only as 12 lowercase hex characters, so a number that
+  # looks the same cannot count as a second commit.
+  def test_a_carried_commit_must_be_an_abbreviated_sha_on_a_review_or_checkpoint
+    good, checked = logged(review, validation)
+    rows = [['1', 123_456_789_012], ['2', 'A' * 12]].map { |id, sha| good.merge('id' => id * 16, 'commit' => sha) }
+    carried = carried(body([good, *rows, checked.merge('commit' => 'a' * 12)]))
+
+    assert_equal({ HEAD[0, 12] => 1, nil => 3 }, commit_counts(carried))
+  end
+
+  # A step or session whose id has an invalid encoding is dropped instead of stopping the read.
+  def test_a_carried_row_with_an_invalidly_encoded_id_is_dropped
+    invalid = "\xFF#{'a' * 15}".force_encoding(Encoding::UTF_8)
+
+    assert_nil Shaka::TimelineSteps.checked(logged(review).first.merge('id' => invalid))
+    assert_nil Shaka::TimelineSteps.checked(logged(review).first.merge('machine' => invalid))
+    assert_nil Shaka::AgentTime.checked('id' => invalid, 'host' => 'Codex')
+  end
+
+  # Ruby's bundled JSON can decode an unpaired surrogate into an invalid string, which a regex raises on.
+  def test_a_carried_commit_with_an_invalid_encoding_is_dropped_and_the_row_kept
+    good = logged(review).first
+    invalid = "\xFF#{'a' * 11}".force_encoding(Encoding::UTF_8)
+
+    assert_equal good.except('commit'), Shaka::TimelineSteps.checked(good.merge('commit' => invalid))
   end
 
   def test_only_the_managed_region_is_read
     line = Shaka::TimelineSteps.hidden(logged(review))
-    assert_empty Shaka::TimelineSteps.carried("#{line}\n<!-- shaka:begin -->\n<!-- shaka:end -->\n")
-    assert_empty Shaka::TimelineSteps.carried(region('<!-- timeline-steps {oops} -->'))
+    assert_empty carried("#{line}\n<!-- shaka:begin -->\n<!-- shaka:end -->\n")
+    assert_empty carried(region('<!-- timeline-steps {oops} -->'))
     assert_equal [[], 0], Shaka::TimelineSteps.read(region('<!-- timeline-steps {"dropped":-2} -->'))
   end
 

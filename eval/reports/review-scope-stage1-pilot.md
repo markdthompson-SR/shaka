@@ -1,6 +1,6 @@
 # Full-diff or new-commits re-review: Stage 1 pilot
 
-A reader-facing summary is the [article](../../docs/articles/review-scope-pilot.md).
+See the [article](../../docs/articles/review-scope-pilot.md) for the pilot results and limits.
 
 *An AI agent ran this pilot and wrote this report: Claude Code running Claude Opus 5.5, on
 2026-11-17 (UTC). The reviewer runs and judge calls below are paid model calls on

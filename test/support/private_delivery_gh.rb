@@ -24,7 +24,7 @@ result = case ARGV.first
              puts ('<table></table>' * 10) + paragraphs.map { |block| "<p>#{block}</p>" }.join
              exit
            when 'user' then { 'login' => 'shaka-agent' }
-           when %r{/rules/branches/} then []
+           when %r{/rules/branches/}, %r{/issues/1/events}, %r{/git/matching-refs/shaka/qa-required/} then []
            when %r{/collaborators/([^/]+)/permission\z}
              { 'permission' => 'write', 'user' => { 'login' => Regexp.last_match(1) } }
            when %r{/comments}

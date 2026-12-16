@@ -33,9 +33,9 @@ class PackageTest < Minitest::Test
     package = Gem::Package.new(archive)
     assert_equal ['MIT'], package.spec.licenses
     package.extract_files(File.join(@directory, 'unpacked'))
-    license = File.join(@directory, 'unpacked', 'LICENSE')
-    assert File.file?(license), 'The distributed gem must include its license'
-    assert_equal File.read(File.join(ROOT, 'LICENSE')), File.read(license)
+    %w[LICENSE skills/shaka/THIRD_PARTY_NOTICES].each do |path|
+      assert_equal File.read(File.join(ROOT, path)), File.read(File.join(@directory, 'unpacked', path))
+    end
   end
 
   def test_built_gem_contains_agent_guides_and_excludes_public_documentation

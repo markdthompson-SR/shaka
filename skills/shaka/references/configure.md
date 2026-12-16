@@ -33,7 +33,7 @@ that setting.
 Run the saved helper:
 
 ```text
-shaka prompt show (review|checkpoint|opening) --root DIR --ref SHA [--head REV --base REV] [--reviewer PROVIDER/FAMILY]
+shaka prompt show (review|checkpoint|opening) --root DIR --ref SHA [--head REV --base REV] [--reviewer ID]
 ```
 
 - Pass the verified default-branch commit that `seam check --ref` used. The command reads
@@ -42,7 +42,8 @@ shaka prompt show (review|checkpoint|opening) --root DIR --ref SHA [--head REV -
 - Add `--head` and `--base` when the user asks about a specific change. A nested
   `AGENTS.md` reaches a reviewer only when the change touches its directory. Without a
   change, the output shows the root file and lists each nested one with its directory.
-- For `review`, the output uses the first configured reviewer unless you pass `--reviewer`.
+- For `review`, the output uses the first configured reviewer unless you pass `--reviewer CLI[/MODEL]`;
+  for `checkpoint`, pass `--reviewer PROVIDER/FAMILY`, as `checkpoint.reviewer` spells it.
   Reviewers can differ in source lookup and in a per-reviewer `replacement_prompt_file`.
 - To preview an uncommitted settings edit, pass `--local` in place of `--ref`. Every
   section is then labeled an untrusted draft. Tell the user a draft grants nothing and

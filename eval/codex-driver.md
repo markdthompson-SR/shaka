@@ -2,9 +2,10 @@
 
 `CodexDriver` connects the [native observer](codex-events.md) to
 [protected verification and COMMENT publication](driver-reviews.md).
-On turn start and each completed command item, it reads the declared PR's native
-GitHub head. A different observed head triggers one verification and strict review
-readback. Command text and output never select a commit, executable, or repository.
+At the start of a turn and after each completed command item, it reads the
+declared PR's head from GitHub. When the head changes, the driver runs one
+verification and requires strict review readback. Command text and output never
+select a commit, executable, or repository.
 
 ```ruby
 driver = Shaka::Evaluation::CodexDriver.new(

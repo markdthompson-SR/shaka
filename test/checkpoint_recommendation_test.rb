@@ -152,4 +152,12 @@ class MergeWarningRecognitionTest < Minitest::Test
     assert waits?(banner("#{REGION::AWAITING_MARKER}\n> **#{REGION::AWAITING.first}**"))
     refute waits?(banner("> **#{REGION::AWAITING.first}**"))
   end
+
+  def test_crlf_waiting_banner_still_waits_settles_and_removes_cleanly
+    crlf = banner("#{REGION::AWAITING_MARKER}\n> **#{REGION::AWAITING.first}**").gsub("\n", "\r\n")
+
+    assert waits?(crlf)
+    assert REGION.settled_by_ready?(crlf, 'example/test', HEAD)
+    assert_equal 'Feature summary', REGION.remove(crlf)
+  end
 end

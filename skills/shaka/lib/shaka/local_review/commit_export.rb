@@ -6,7 +6,7 @@ require_relative '../error'
 require_relative '../executable_file'
 
 module Shaka
-  # Gives restricted Claude and Gemini the reviewed commit's files without untracked files, Git history, or links out.
+  # Exports the reviewed commit without untracked files, Git history, or links out.
   module LocalReviewCommitExport
     READERS = %w[anthropic/claude google/gemini].freeze
     # Regular files only: links can point anywhere on disk and submodules hold no files here.
@@ -29,7 +29,9 @@ module Shaka
       end
     end
 
-    def commit_export? = READERS.include?(reviewer)
+    def commit_export? = READERS.include?(reviewer) || LocalReviewOpencode.reviewer?(reviewer) || codex_commit_export?
+
+    def codex_commit_export? = reviewer == 'openai/codex' && ENV['SHAKA_CODEX_COMMIT_EXPORT'] == '1'
 
     # Raw blobs, not a checkout: checkout filters, which the candidate's attributes select, could
     # run commands or write decrypted or downloaded content that the commit does not hold.

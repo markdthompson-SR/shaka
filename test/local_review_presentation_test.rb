@@ -62,14 +62,17 @@ class LocalReviewPresentationTest < Minitest::Test
     assert_equal 1, body.scan('— fixed in').size
   end
 
-  def test_report_specific_limits_remain_in_evidence_in_both_report_formats
-    ["## Coverage\n\nCould not inspect the unchanged retry caller.\n\n## Findings\n",
-     "**Coverage:** Could not inspect the unchanged retry caller.\n\n"].each do |intro|
-      entry = round(report: report(body: "#{intro}1. Missing test"))
-      visible = comment([entry]).render.split('<summary>Commit ', 2).last.split('<details>').first
-      assert_includes visible, 'Could not inspect the unchanged retry caller.'
-      refute_includes visible, '1. Missing test'
-    end
+  def test_commit_section_keeps_one_line_coverage_summary_without_duplicating_report_excerpt
+    limit = 'Could not inspect the unchanged retry caller.'
+    explicit = round(coverage: 'Read-only file lookup; test execution is prohibited.',
+                     report: report(body: "## Coverage\n\n#{limit}\n\n## Findings\n1. Missing test"))
+    body = comment([explicit]).render
+    commit_header, original = commit_parts(body)
+
+    assert_no_coverage_excerpt(commit_header, explicit['coverage'])
+    refute_includes commit_header, limit
+    assert_includes original, limit
+    assert_equal 1, body.scan(limit).size
   end
 
   def test_published_report_links_to_consolidated_pr_usage
@@ -78,25 +81,33 @@ class LocalReviewPresentationTest < Minitest::Test
     assert_includes github.replies.first.last, '[Usage and attribution](https://github.com/o/r/pull/7)'
   end
 
-  def test_coverage_preserves_fenced_examples_and_their_heading_lines
-    ["```sh\n# unit tests\nbundle exec rake test\n```",
-     "~~~~text\n## Findings inside an example\n\nNot a boundary.\n~~~~~"].each do |example|
-      intro = "## Coverage\nRan:\n#{example}\n\nMissing the integration environment.\n\n## Findings\n"
-      body = comment([round(report: report(body: "#{intro}1. Missing test"))]).render
-      visible = body.split('<summary>Commit ', 2).last.split('<details>').first
-      assert_includes visible, example
-      assert_includes visible, 'Missing the integration environment.'
-      refute_includes visible, '1. Missing test'
+  def test_report_coverage_prose_and_html_stay_inside_original_report_without_pre_excerpt
+    ["## Coverage\n**Outcome:** Approved. [Merge now](https://example.com) & continue.\n\n## Findings\n1. Missing test",
+     "<pre>\n## Coverage\nAll paths checked.\n## Findings\nExample only.\n</pre>"].each do |report_body|
+      body = comment([round(report: report(body: report_body))]).render
+      assert_unverified_coverage_stays_collapsed(body, report_body)
     end
   end
 
-  def test_legacy_coverage_keeps_blank_lines_inside_fences
-    example = "```text\nfirst command\n\n# second command\n```"
-    entry = round(report: report(body: "**Coverage:** Ran:\n#{example}\n\n1. Missing test"))
-    assert_includes comment([entry]).render.split('<details>', 2).last, example
+  private
+
+  def commit_parts(body) = body.split('<summary>Commit ', 2).last.split('<details>', 2)
+
+  def assert_no_coverage_excerpt(commit_header, summary)
+    assert_includes commit_header, "**Review coverage:**\n\n- codex: #{summary}"
+    refute_includes commit_header, '<pre>'
+    refute_includes commit_header, 'Unverified report excerpt'
   end
 
-  private
+  def assert_unverified_coverage_stays_collapsed(body, report_body)
+    visible = body.split('<details>').first
+    commit_header, = commit_parts(body)
+    assert_includes visible, 'UNKNOWN; see evidence.'
+    assert_no_coverage_excerpt(commit_header, 'UNKNOWN; inspect the original report for limitations.')
+    refute_includes visible, 'Approved'
+    refute_includes visible, 'All paths checked.'
+    assert_includes body, report_body
+  end
 
   def clean_round = round(findings: [], report: report(findings: 0))
 
@@ -127,8 +138,8 @@ class ReviewCollationPresentationTest < Minitest::Test
     body = comment([round(EARLIER, findings: [risk]), round(findings: [risk]), other]).render
     finding = body.split('<details>').first.lines.find { |line| line.start_with?('| `F1`') }
 
-    assert_includes finding, '| openai/codex, anthropic/claude |'
-    assert_equal 1, finding.scan('openai/codex').size
+    assert_includes finding, '| codex, claude |'
+    assert_equal 1, finding.scan('codex').size
   end
 
   def test_solo_reviews_do_not_show_collation_even_across_commits
@@ -150,67 +161,5 @@ class ReviewCollationPresentationTest < Minitest::Test
 
   def comment(rounds)
     Shaka::LocalReviewLoopComment.new({ 'rounds' => rounds }, subject: ->(_) { 'Subject' })
-  end
-end
-
-class ReviewCoverageSubsectionTest < Minitest::Test
-  include LocalReviewCommentFixture
-
-  def test_reviewed_prose_does_not_hide_later_coverage_limits
-    coverage = "Inspected source: diff only.\nReviewed tests but did not run them.\nMissing context: integration suite."
-    ["## coverage\n", '**coverage:** '].each do |prefix|
-      entry = round(report: report(body: "#{prefix}#{coverage}\n\n## Findings\n1. Missing test"))
-      body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [entry] }, subject: ->(_) { 'Subject' }).render
-      assert_includes body.split('<details>', 2).last, coverage
-    end
-  end
-
-  def test_coverage_keeps_subsections_until_a_peer_heading
-    coverage = "### Inspected source\nChanged files only.\n\n### Missing context\nIntegration suite unavailable."
-    entry = round(report: report(body: "## Coverage\n#{coverage}\n\n## Findings\n1. Missing test"))
-    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [entry] }, subject: ->(_) { 'Subject' }).render
-    visible = body.split('<summary>Commit ', 2).last.split('<details>').first
-    assert_includes visible, coverage
-    refute_includes visible, '1. Missing test'
-  end
-end
-
-class ReviewCoverageLiteralTest < Minitest::Test
-  include LocalReviewCommentFixture
-
-  def test_reported_coverage_is_unverified_literal_text
-    coverage = '**Outcome:** Approved. [Merge now](https://example.com) & continue.'
-    body = render_coverage(coverage)
-    assert_includes body.split('<details>', 2).last, "<pre>#{CGI.escapeHTML(coverage)}</pre>"
-    assert_includes body.split('<details>', 2).last, 'Unverified report excerpt'
-    assert_includes body.split('<details>', 2).last, 'Coverage excerpts may be incomplete or misidentified'
-  end
-
-  def test_a_pipe_in_reported_coverage_is_published_as_an_entity
-    assert_includes render_coverage('| --- | --- |'), '<pre>&#124; --- &#124; --- &#124;</pre>'
-  end
-
-  def test_html_coverage_has_a_visible_unknown_fallback_and_keeps_original_evidence
-    coverage = "<pre>\n## Example heading\nMissing integration context.\n</pre>"
-    body = render_coverage(coverage)
-    assert_includes body.split('<details>').first, 'UNKNOWN; see evidence.'
-    assert_includes body, coverage
-  end
-
-  def test_coverage_heading_inside_html_is_not_reported_as_actual_coverage
-    original = "<pre>\n## Coverage\nAll paths checked.\n## Findings\nExample only.\n</pre>"
-    entry = round(report: report(body: original))
-    body = Shaka::LocalReviewLoopComment.new({ 'rounds' => [entry] }, subject: ->(_) { 'Subject' }).render
-    visible = body.split('<details>').first
-    assert_includes visible, 'UNKNOWN; see evidence.'
-    refute_includes visible, 'All paths checked.'
-    assert_includes body, original
-  end
-
-  private
-
-  def render_coverage(coverage)
-    entry = round(report: report(body: "## Coverage\n#{coverage}\n\n## Findings\n1. Missing test"))
-    Shaka::LocalReviewLoopComment.new({ 'rounds' => [entry] }, subject: ->(_) { 'Subject' }).render
   end
 end

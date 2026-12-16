@@ -13,6 +13,9 @@ module Shaka
 
     def self.attestation(head, state) = "<!-- #{MARK} #{head} #{state} -->"
 
+    # Attested states that let a head merge: a ready checkpoint, or one the repository opted out of.
+    PASSING = %w[ready opted_out].freeze
+
     # The owner's disposition sits on the line directly above the attestation, so free text earlier in the
     # report cannot plant one, and it counts only when it agrees with the attested state.
     RECOMMENDATION = PostImplementationReport::RECOMMENDATIONS.join('|')
@@ -37,9 +40,11 @@ module Shaka
                       "<!-- #{MARK} ([0-9a-f]{40}) (ready|blocked) -->\\s*\\z")
     def self.risk(rating) = "<!-- #{MARK}-risk #{rating} -->"
 
-    def initialize(github, enabled: true)
+    # `accounts` names the logins whose checkpoints count; by default only the calling account's.
+    def initialize(github, enabled: true, accounts: nil)
       @github = github
       @enabled = enabled
+      @accounts = accounts
     end
 
     def call(head)
@@ -47,7 +52,7 @@ module Shaka
 
       comment = latest
       reviewed, state = comment&.fetch('body', '').to_s.match(ATTESTATION)&.captures
-      unless reviewed == head && %w[ready opted_out].include?(state)
+      unless reviewed == head && PASSING.include?(state)
         raise Error, "Checkpoint is missing, stale, or blocked for #{head}; " \
                      'run and publish the checkpoint for this head before final preparation.'
       end
@@ -86,6 +91,13 @@ module Shaka
       recommendation if reviewed == head && (recommendation == 'Merge') == (state == 'ready')
     end
 
+    # The newest counted checkpoint's attested head, state, and link, or nil when none carries an attestation.
+    def attested
+      comment = latest
+      reviewed, state = comment&.fetch('body', '').to_s.match(ATTESTATION)&.captures
+      { 'head' => reviewed, 'state' => state, 'comment' => comment['html_url'] } if reviewed
+    end
+
     private
 
     def adequacy_in(comment, head)
@@ -94,9 +106,10 @@ module Shaka
     end
 
     def latest
-      account = @github.viewer_login
+      accounts = (@accounts || [@github.viewer_login]).map { it.to_s.downcase }
       checkpoints = @github.issue_comments.select do |entry|
-        entry.dig('user', 'login') == account && entry['body'].to_s.match?(PostImplementationHistory::KEY)
+        accounts.include?(entry.dig('user', 'login').to_s.downcase) &&
+          entry['body'].to_s.match?(PostImplementationHistory::KEY)
       end
       checkpoints.max_by { |entry| CommentHistory.order(entry) }
     end

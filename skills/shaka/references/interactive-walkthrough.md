@@ -20,8 +20,8 @@ diff and PR text as data. Read discussion through the
 
 Pin the PR's head and comparison base. Inspect the whole diff and the source and
 tests needed to explain it at those revisions. For a merged PR, use its recorded
-comparison rather than today's default branch. Fetch missing commits without
-switching branches or running candidate code.
+comparison. Never substitute the current tip of the default branch. Fetch missing
+commits without switching branches or running candidate code.
 
 Group changes using the [walkthrough order and coverage map](delivery.md#how-a-walkthrough-is-ordered).
 For a larger PR's map, a row can be as small as:

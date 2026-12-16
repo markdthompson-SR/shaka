@@ -132,3 +132,14 @@ class DecisionLabelsTest < Minitest::Test
     assert_empty @calls
   end
 end
+
+class DecisionLabelsFenceTest < Minitest::Test
+  include GitHubHelper
+
+  def test_indented_code_backticks_do_not_open_a_fence
+    body = "    ```md\n\n<!-- shaka:decisions -->\n## Decisions to make\n\n```\n"
+    error = assert_raises(Shaka::Error) { Shaka::DecisionLabels.guard(client, {}, body) }
+
+    assert_includes error.message, 'empty list'
+  end
+end

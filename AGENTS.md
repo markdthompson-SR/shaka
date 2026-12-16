@@ -67,6 +67,11 @@ is the reusable default.
 
 ## Skill architecture and review
 
+- Before the first edit to agent instructions (`AGENTS.md`, `skills/**/*.md`,
+  `skills/shaka/config/workflow.yml`, `.agents/shaka/instructions/*.md`, or
+  prompts embedded in code), apply the `writing-for-agents` skill, record it in
+  the description's `skills_used`, and follow
+  [Editing skill instructions](contributing/development.md#editing-skill-instructions).
 - Keep agent instructions to non-obvious decisions, constraints, and routing.
   Evidence interpretation, scope, and human acceptance require agent judgment.
 - Load conditional procedures only when their condition applies. Moving text
@@ -179,7 +184,8 @@ breaks it, and say which reason applies.
 
 Before acting on this repository's Shaka settings:
 
-- Confirm the repository with `gh repo view --json owner,visibility,defaultBranchRef`.
+- Confirm the repository with `gh repo view --json owner,visibility,defaultBranchRef`. Where
+  GitHub refuses GraphQL, use the trusted installed `shaka repo view OWNER/REPO` instead.
 - Resolve the default branch to its current commit, `SHA`. Load and validate
   `.agents/shaka/config.yml` with the trusted installed `shaka seam check --root . --ref SHA`
   command. Without `--ref`, the command grants no policy or merge authority.
@@ -199,8 +205,9 @@ Explain necessary larger changes; split independent work instead of hiding size.
 Required evidence is the PR's current commit, actual validation results, and review.
 For local evidence on the head you push, run `validate_local`, which runs the tests the change
 can reach and RuboCop on the changed files. A documentation-only change runs only the tests that
-name a changed page, locally and on hosted CI; otherwise `test/support/changed_tests.rb` chooses
-the tests, running the whole suite for a change it cannot map. A change to RuboCop's settings
+name a changed page, locally and on hosted CI. For other local changes,
+`test/support/changed_tests.rb` selects affected tests, including tests that name a changed root
+`AGENTS.md`. It runs the whole suite for a change it cannot map. A change to RuboCop's settings
 or gems lints every file. Run the full `validate` locally only when the trusted settings lack
 `validate_local` or the workflow asks for it. The required hosted `validate` check runs the
 full suite on code changes and gates merge. When a check fails, fix it and review the new head.

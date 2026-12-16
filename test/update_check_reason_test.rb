@@ -87,10 +87,12 @@ class UpdateCheckReasonTest < Minitest::Test
     uninstalled = { 'kind' => 'uninstalled' }
     copy = check('ahead', source: uninstalled, registered: '/registered/scripts/shaka')
     assert_equal %w[uninstalled unregistered_copy], copy.values_at('status', 'reason')
-    assert_includes copy.fetch('guidance'), 'Run /registered/scripts/shaka update-check'
+    assert_includes copy.fetch('guidance'),
+                    '#install-with-the-skills-cli; otherwise run /registered/scripts/shaka update-check'
     alone = check('ahead', source: uninstalled)
     assert_nil alone['reason']
-    assert_includes alone.fetch('guidance'), 'not a registered installation; install Shaka through'
+    assert_includes alone.fetch('guidance'),
+                    'manual-installation.md#install-with-the-skills-cli; otherwise install Shaka'
     assert_empty @calls
   end
 

@@ -129,7 +129,8 @@ selected paths have clean Git status, the file bytes and executable modes match
 world-writable. Windows reports no execute bit, so there the execute modes are not compared.
 A Git-clean checkout with converted line endings can therefore record a development
 installation. On Windows the installer's own clones set `core.autocrlf=false` and `core.eol=lf`, which keep
-stored line endings unless an attribute sets eol=crlf or a filter rewrites the files.
+stored line endings unless an attribute sets eol=crlf or a filter rewrites the files. Elsewhere the
+installer refuses to check Shaka out, or to merge an update, while `core.autocrlf` is true.
 Development installations record a base
 revision when available and a content hash.
 Doctor reports the identity recorded at install time; it does not recheck the
@@ -150,8 +151,9 @@ unlink "$HOME/.agents/skills/shaka"
 ```
 
 Use the appropriate directory for other environments. If the installation includes tower skills,
-inspect and remove their links too: `mct` and `rct`, `mct-claude` and `rct-claude`,
-or `mct-antigravity` and `rct-antigravity`.
+inspect and remove their links too. The tower pairs are `mct` and `rct`,
+`mct-claude` and `rct-claude`, `mct-antigravity` and `rct-antigravity`,
+and `mct-t3` and `rct-t3`.
 Preserve unrelated files. Removing skill links leaves repositories and PRs intact.
 After every Shaka link in that skills directory is removed and no install is
 running, remove its `.shaka-install.lock` file too.
@@ -195,6 +197,11 @@ Install into `~/.claude/skills`. To confirm discovery, have the user start
 `claude` in their repository and invoke `/shaka`. Claude Code uses its configured
 permission mode. Shaka has no Claude Code launcher. Keep the trusted
 installation outside the project and any writable `--add-dir` path.
+
+When the user asks for Shaka's Claude Code stop hook, add the `Stop` entry from
+[the stop hook guide](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#keep-claude-code-from-stopping-with-pr-work-owed)
+to `~/.claude/settings.json`, preserving existing settings and hooks, and have the
+user start a new chat.
 
 The desktop app can also use `mct-claude` and `rct-claude`. Install them with
 `--with-claude-towers` and follow [control-tower setup](control-towers.md).

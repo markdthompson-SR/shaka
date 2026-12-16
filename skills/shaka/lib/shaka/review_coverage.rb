@@ -3,6 +3,7 @@
 require_relative 'error'
 require_relative 'defaults'
 require_relative 'publication/text'
+require_relative 'review_attestation'
 require_relative 'reviewer_selection'
 
 module Shaka
@@ -37,13 +38,14 @@ module Shaka
     def self.setting(review, key) = review.fetch(key) { Defaults.fetch('review', key) }
 
     # How far the reviewers of the final commit fall short of `count`, or nil when they do not.
-    # With coverage, only a reviewer from a listed provider covers it. Configuration refuses a
-    # repeated reviewer, so a reviewer with several results counts once.
+    # With coverage, only a reviewer from a listed provider covers it. A reviewer with several results
+    # counts once; two models on one CLI are two reviewers.
     def self.shortfall(review, reviewers)
       providers = names(setting(review, KEY))
       missing = uncovered(providers, reviewers)
       configured = count(review)
-      completed = providers.empty? ? reviewers.map(&:downcase).uniq.size : configured - missing.size
+      distinct = reviewers.map { ReviewAttestation.canonical(it) }.uniq.size
+      completed = providers.empty? ? distinct : configured - missing.size
       { 'configured' => configured, 'completed' => completed, 'missing' => missing } if completed < configured
     end
 
@@ -130,7 +132,8 @@ module Shaka
       "no local review of this commit from `#{name}` (#{reason || 'reason not recorded'})."
     end
 
-    def self.provider(id) = id.split('/').first.downcase
+    # A reviewer in any recorded form; a string naming no known reviewer keeps its first part.
+    def self.provider(id) = (ReviewAttestation.stored(id)&.provider || id.to_s.split('/').first).to_s.downcase
     private_class_method :providers!, :name?, :uncovered, :listed_reasons, :reason, :listed, :reasons, :gap_text,
                          :provider
   end

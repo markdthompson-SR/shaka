@@ -10,9 +10,10 @@ The offline command accepts two JSON arrays of [version 1 records](schemas/READM
 eval/bin/shaka-eval check-comparison PRIVATE_BASELINE.json PRIVATE_CANDIDATE.json --axis skill
 ```
 
-It returns `eligible`, `provisional`, or `refused`. Only `eligible` exits zero.
-This checks fingerprint attribution; it does not score quality, calculate confidence,
-or declare a release clean. The `diff`, `run`, and release-gate commands remain unbuilt.
+The command checks fingerprint attribution and returns `eligible`,
+`provisional`, or `refused`. Only `eligible` exits zero. Quality scoring,
+confidence, and release readiness require other evidence. The `diff`, `run`,
+and release-gate commands remain unbuilt.
 
 [ADR D2](../internal/adr/0001-eval-and-release-gating.md#d2-a-fingerprint-on-every-run-and-a-diff-only-across-matching-fingerprints)
 defines the `skill`, `model`, `provider`, `effort`, and `tier` axes. Only those

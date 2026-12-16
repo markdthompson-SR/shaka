@@ -19,7 +19,8 @@ class PostImplementationPacketTest < Minitest::Test
 
       assert_predicate status, :success?, result.inspect
       packet = reviewer_packet(root)
-      assert_equal [%w[summary intent verification audience repair_history], INTENT], [packet.keys, packet['intent']]
+      assert_equal [%w[summary intent verification skills_used audience repair_history], INTENT, []],
+                   [packet.keys, packet['intent'], packet['skills_used']]
       assert_includes checkpoint_trace(root).fetch('prompt'), 'verification_adequacy'
     end
   end

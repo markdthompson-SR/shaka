@@ -1,25 +1,37 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
-require 'shaka/post_implementation/risk'
+require 'shaka/publication/risk_review'
 require 'shaka/repository_config'
 
 class PostImplementationRiskTest < Minitest::Test
   RISK = Shaka::PostImplementationRisk
+  REVIEW = Shaka::RiskReview
   AREAS = Shaka::RepositoryConfig::HighRiskAreasSchema.effective(nil)
   MEDIUM = Shaka::RepositoryConfig::MediumRiskAreasSchema.effective(nil)
 
   def test_a_high_risk_area_raises_any_rating_to_high
-    assessment = RISK.assess('low', AREAS, ['app/models/user.rb', 'db/migrate/20260101_add_index.rb'])
+    paths = %w[app/models/user.rb db/migrate/20260101_add_index.rb .github/workflows/ci.yml]
+    assessment = RISK.assess('low', AREAS, paths)
     assert_equal 'high', assessment['level']
-    assert_equal [{ 'area' => 'database', 'path' => 'db/migrate/20260101_add_index.rb' }], assessment['areas_hit']
-    assert_includes RISK.section(assessment, ['Adds an index.']), "raised from the reviewer's low by `database`"
+    rating = REVIEW.checkpoint_rating(assessment, ['Adds an index.'])
+    assert_includes rating, '`db/migrate/20260101_add_index.rb` matches the `database` high-risk rule.'
+    refute_includes rating, '`.github/workflows/ci.yml`'
+    assert_includes rating, 'The reviewer rated this low.'
   end
 
   def test_a_file_name_cannot_end_its_code_span
     hostile = "db/migrate/x` [click](https://example.invalid) `\n@someone.rb"
-    section = RISK.section(RISK.assess('low', AREAS, [hostile]), ['Adds a migration.'])
-    assert_includes section, '(`db/migrate/x? [click](https://example.invalid) ??@someone.rb`)'
+    section = REVIEW.checkpoint_rating(RISK.assess('low', AREAS, [hostile]), ['Adds a migration.'])
+    assert_includes section, '`db/migrate/x? [click](https://example.invalid) ??@someone.rb` matches'
+  end
+
+  def test_settings_safeguard_explains_high_even_if_a_configured_rule_also_matches
+    path = '.agents/shaka/config.yml'
+    rated = RISK.assess('low', { 'shaka' => [path] }, [path])
+    explanation = REVIEW.checkpoint_rating(rated, ['Edits release and settings code.'])
+    refute_includes explanation, 'matches the `shaka` high-risk rule.'
+    assert_includes explanation, '`.agents/shaka/config.yml` changes Shaka settings.'
   end
 
   def test_default_areas_cover_persistence_infrastructure_and_ci
@@ -45,8 +57,8 @@ class PostImplementationRiskTest < Minitest::Test
     raised = RISK.assess('low', AREAS, %w[lib/fix.rb AGENTS.md], MEDIUM)
     assert_equal 'medium', raised['level']
     assert_equal [{ 'area' => 'agent_instructions', 'path' => 'AGENTS.md' }], raised['medium_areas_hit']
-    assert_includes RISK.section(raised, ['Edits instructions.']),
-                    "raised from the reviewer's low by `agent_instructions`"
+    assert_includes REVIEW.checkpoint_rating(raised, ['Edits instructions.']),
+                    '`AGENTS.md` matches the `agent_instructions` medium-risk rule.'
     assert_equal 'high', RISK.assess('high', AREAS, %w[AGENTS.md], MEDIUM)['level']
     assert_equal 'high', RISK.assess('low', AREAS, %w[AGENTS.md db/migrate/1_x.rb], MEDIUM)['level']
     assert_equal 'low', RISK.assess('low', AREAS, %w[README.md], MEDIUM)['level']
@@ -64,10 +76,12 @@ class PostImplementationRiskTest < Minitest::Test
   def test_the_rating_stands_outside_high_risk_areas
     assessment = RISK.assess('medium', AREAS, ['app/models/user.rb', 'README.md'])
     assert_equal %w[medium medium], assessment.values_at('rating', 'level')
-    section = RISK.section(assessment, ['Changes a shared model.'])
-    assert_includes section, 'meant for a person to merge after a skim'
-    assert_includes section, '- Changes a shared model.'
-    assert_includes section, '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating; a person merges'
+    rating = REVIEW.checkpoint_rating(assessment, ['Changes a shared model.'])
+    assert_includes rating, "**Risk:** Medium.\n- Changes a shared model."
+    refute_includes rating, '<details>'
+    guidance = REVIEW.checkpoint_guidance(assessment)
+    assert_includes guidance, '<summary>Risk definition</summary>'
+    refute_includes guidance, 'Changes a shared model.'
   end
 
   def test_unreadable_changed_files_count_as_unread
@@ -85,7 +99,7 @@ class PostImplementationRiskTest < Minitest::Test
     assert_equal 'high', RISK.assess('unknown', AREAS, ['README.md'])['level']
     unread = RISK.assess('low', AREAS, nil)
     assert_equal 'high', unread['level']
-    assert_includes RISK.section(unread, ['Docs only.']), 'high-risk areas were not checked'
+    assert_includes REVIEW.checkpoint_rating(unread, ['Docs only.']), 'high-risk areas were not checked'
   end
 
   def test_a_repository_list_replaces_an_area_and_an_empty_list_turns_it_off
@@ -100,6 +114,16 @@ class PostImplementationRiskTest < Minitest::Test
       error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::HighRiskAreasSchema.new(areas).validate }
       assert_includes error.message, message
     end
+  end
+end
+
+class PostImplementationRiskPreviewTest < Minitest::Test
+  def test_an_older_assessment_can_explain_a_settings_hit_without_claiming_where_the_rule_came_from
+    hit = { 'area' => 'shaka', 'path' => '.agents/shaka/config.yml' }
+    rated = { 'level' => 'high', 'rating' => 'low', 'areas_hit' => [hit], 'paths_read' => true }
+    explanation = Shaka::RiskReview.checkpoint_rating(rated, ['Edits settings.'])
+    assert_includes explanation, 'Shaka always rates settings changes high.'
+    refute_includes explanation, 'matches the `shaka` high-risk rule.'
   end
 end
 

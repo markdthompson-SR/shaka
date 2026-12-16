@@ -24,8 +24,9 @@ module Shaka
       module_function
 
       def run(context, tree, path:, arguments:)
-        (outcome, timing), reported = PhaseLog.with_file do |log|
-          command = command(context, { 'PATH' => path, PhaseLog::VARIABLE => log }, arguments)
+        (outcome, timing), reported = PhaseLog.with_file(root: context.fetch(:root)) do |log|
+          environment = { 'PATH' => path, PhaseLog::VARIABLE => log, PhaseLog::MANAGED_VARIABLE => log }
+          command = command(context, environment, arguments)
           TrustedCommand.around(context, tree) do |root, watched|
             MachineFacts.measure { CallLog.measure { TreeWatch.new(command, root:, tree: watched).run } }
           end

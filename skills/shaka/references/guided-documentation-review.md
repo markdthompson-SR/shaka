@@ -62,6 +62,7 @@ headings:
 - When a later change or related proposal matters, verify its own revision and status.
   Say what was true at the reviewed revision and what changed later. Never present a
   proposal as shipped, or current behavior as the reviewed behavior.
+  To name the PR that introduced a behavior, verify and link the diff that added it.
 - Flag confusing choices, duplicate rules, mismatched terms, and agent execution detail
   in a human guide. Recommend one authoritative location with pointers to it.
 - Report a mismatch between the document and the implementation separately from an

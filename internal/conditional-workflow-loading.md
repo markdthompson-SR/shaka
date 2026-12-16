@@ -80,7 +80,7 @@ install its other skills or hooks.
 - [Rule-copy checking](https://github.com/DietrichGebert/ponytail/blob/84740e3d344b69b4a133201fa519eb37a62a2b2a/scripts/check-rule-copies.js)
   checks compact host copies and selected invariants between the core and
   compact rules. Shaka already has a validated renderer, link tests, and an
-  enforcement manifest. Reuse those rather than introducing copied host rules.
+  enforcement manifest. Reuse those and keep one copy of the rules for all hosts.
 - The tree also contains host adapters, lifecycle hooks, mode state, a regex
   codebase map, tests, and benchmarks. Those support Ponytail's integrations;
   this extraction demonstrates no need to import them. Upstream tests and

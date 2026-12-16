@@ -45,7 +45,7 @@ class CliDescriptionSettingsMissingTest < Minitest::Test
     write_fake_commands(dir)
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
-    _output, error, status = Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir },
+    _output, error, status = Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir },
                                             *COMMAND, 'description', 'owner/repo', '1',
                                             '--root', root, '--content-file', content)
     assert_predicate status, :success?, error

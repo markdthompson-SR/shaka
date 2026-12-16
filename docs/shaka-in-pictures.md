@@ -1,7 +1,7 @@
 # Shaka in pictures
 
-Build a small website with a button that counts clicks. Practice asking for a
-change, checking the result, requesting a revision, and accepting the finished work.
+Build a small website with a button that counts clicks. Ask for the change,
+check the result, request a revision, and accept the finished work.
 
 You need a GitHub account and a coding agent that can edit files and run commands,
 such as Claude Code, Codex, or Cursor.

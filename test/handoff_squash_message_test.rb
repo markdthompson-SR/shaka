@@ -48,6 +48,16 @@ class HandoffSquashMessageTest < Minitest::Test
     assert_includes result['status'], "squash message #{HEAD[0, 7]}"
   end
 
+  def test_a_pending_review_cannot_hide_pending_qa_from_a_merge_wait
+    pending_review = { 'id' => 9, 'state' => 'PENDING', 'user' => { 'login' => 'shaka-agent' } }
+    result = awaiting_merge(reviews: [walkthrough(HEAD), pending_review], required_labels: ['qa-approved'],
+                            comments: [squash_comment(HEAD)])
+
+    assert_equal ['qa-approved'], result.fetch('requiredLabelsPending')
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(owed?(result, 'attention --state qa'))
+  end
+
   def test_a_merge_wait_names_the_issues_the_merge_closes
     assert_includes awaiting_merge(closes: [839, 840])['status'], 'closes #839, #840'
     assert_includes awaiting_merge['status'], 'closes no issues'
@@ -187,5 +197,27 @@ class HandoffMergeQueueTest < Minitest::Test
     result = handoff(labels: ['awaiting-merge-approval'], queue: false)
 
     assert(result['owed'].any? { |item| item.include?('squash commit message') })
+  end
+
+  def test_rest_without_queue_evidence_owes_confirmation
+    result = handoff(labels: ['awaiting-merge-approval'],
+                     snapshot_details: { 'readOver' => 'rest', 'unknownFields' => ['isMergeQueueEnabled'] })
+
+    assert_match(/Confirm the merge method and commit message in GitHub/, result.fetch('owed').join)
+  end
+
+  def test_rest_with_a_known_non_queue_base_still_owes_the_message
+    result = handoff(labels: ['awaiting-merge-approval'], queue: false, snapshot_details: { 'readOver' => 'rest' })
+
+    assert(result.fetch('owed').any? { |item| item.include?('squash commit message') })
+  end
+
+  def test_optional_manual_confirmation_can_use_current_squash_message_evidence
+    body = HandoffSquashMessageTest::Poster.new.render(HEAD)
+    result = handoff(labels: ['awaiting-merge-approval'], comments: [comment(1, body)],
+                     snapshot_details: { 'readOver' => 'rest', 'unknownFields' => ['isMergeQueueEnabled'] })
+
+    assert_empty result.fetch('owed')
+    assert_match(/Confirm the merge method in GitHub/, result.fetch('notes').join)
   end
 end

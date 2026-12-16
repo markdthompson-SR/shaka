@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../review_attestation'
+
 module Shaka
   # Format checks for references and times; availability is checked against the ledger separately.
   module LocalReviewAssessmentReferences
@@ -24,8 +26,8 @@ module Shaka
 
       self.class.sha!(value['head'], 'recommendation head')
       %w[reviewer reported_as].each { |key| PublicationText.single_line(value[key], "recommendation #{key}") }
-      raise Error, 'Assessment recommendation reviewer must be a lowercase provider/family.' unless
-        value['reviewer'].match?(%r{\A[a-z0-9_-]+/[a-z0-9_-]+\z})
+      raise Error, "Assessment recommendation reviewer must be #{ReviewAttestation::VALUE}." unless
+        ReviewAttestation.stored(value['reviewer'])
     end
 
     def list!(value, field)

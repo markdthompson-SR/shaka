@@ -4,11 +4,10 @@ require 'cgi'
 require 'digest'
 require_relative '../error'
 require_relative '../publication/publication'
-require_relative '../reviewer_selection'
+
 require_relative '../reviewer_settings'
 require_relative 'evidence'
 require_relative 'fallback'
-require_relative 'coverage'
 require_relative 'finding'
 require_relative 'summary'
 require_relative 'bound'
@@ -27,7 +26,6 @@ module Shaka
     KEY = 'local-adversarial-review'
     TITLE = '# Local Adversarial Review'
     COLUMNS = %w[Round Commit Reviewer Findings Tokens Cost].freeze
-    CLOSING = LocalReviewEvidence::CLOSING
     LOCAL_PATH = LocalReviewFallback::LOCAL_PATH
     def self.render(content) = new(content).render
 
@@ -44,7 +42,7 @@ module Shaka
       @rounds = build_rounds(PublicationText.list(content['rounds'], 'rounds'))
       @fallback = content['fallback']
       @task_budget = LocalReviewBudget.record_from(content, completed: @rounds.size)
-      @max_rounds = RepositoryConfig::ReviewLimit.from(content)
+      @bound = LocalReviewBound.for_report(@rounds, content, budget: @task_budget)
       @assessment_view = LocalReviewAssessmentView.new(content, links: @links)
     end
 
@@ -53,7 +51,7 @@ module Shaka
     def render
       blocks = [TITLE, table, *LocalReviewSummary.new(@rounds).lines, *fallback_notice, *settings_notice,
                 *LocalReviewBudget.notice(@task_budget, completed: @rounds.size),
-                *LocalReviewBound.new(@rounds, @max_rounds, budget: @task_budget).lines,
+                *@bound.lines,
                 *LocalReviewTriage.section(@rounds, @links),
                 *round_details,
                 @rounds.last.attestation]
@@ -142,8 +140,9 @@ module Shaka
         @head = spec['head'].to_s
         raise Error, "Round #{number} head must be a full commit SHA." unless @head.match?(LocalReviewEvidence::SHA)
 
-        # Parsed as `merge` parses it, so a comment merge would ignore is never published.
-        @reviewer = ReviewerSelection.parse(field('reviewer')).values.map(&:downcase).join('/')
+        # Read as `merge` reads a closing line, so a comment merge would ignore is never published.
+        @reviewer = ReviewAttestation.stored(@spec['reviewer']) or
+          raise Error, "Round #{number} reviewer must name a reviewer as #{ReviewAttestation::VALUE} or its fields."
         @report = read_report
         @findings = LocalReviewFinding.list(spec['findings'], "round #{number} finding")
         check_count!
@@ -152,21 +151,25 @@ module Shaka
       # The reviewer cell leads with the identity the attestation names; `review reply` reads it back.
       # Line breaks keep each setting whole when GitHub narrows the column.
       def cells(links)
-        effort, = @report.match(CLOSING).captures
+        effort, = ReviewAttestation.closing(@report)
         [@number.to_s, links.commit(@head), "#{@reviewer}<br>model #{optional('model')}<br>effort #{effort}",
          finding_count, usage_record ? LocalReviewUsage.tokens(usage_record) : optional('tokens'), cost]
       end
 
       # The attested count, then what became of those findings, such as `2 (1 fixed, 1 documented)`.
-      def finding_count = @report.match(CLOSING)[2] + outcome
+      def finding_count = ReviewAttestation.closing(@report)[1] + outcome
 
       def usage_record = @spec['usage_record']
+
+      def commands = @spec['commands']
+
+      def review_policy = @spec['review_policy']
 
       # A supplied single-line value, or nil when the round leaves it out.
       def value(name) = (field(name) unless @spec[name].nil? || @spec[name].to_s.strip.empty?)
 
       def summary
-        effort, findings = @report.match(CLOSING).captures
+        effort, findings = ReviewAttestation.closing(@report)
         noun = findings == '1' ? 'finding' : 'findings'
         PublicationText.summary_text("Round #{@number} · #{@head[0, 7]} · #{@reviewer}#{label} · " \
                                      "effort #{effort} · #{findings} #{noun}", 'round summary')
@@ -179,10 +182,7 @@ module Shaka
         "<details>\n<summary>#{summary}</summary>\n\n#{@report.strip}\n\n#{after}</details>"
       end
 
-      # Lift only explicitly labeled report coverage; free-form older reports remain UNKNOWN.
-      def reported_coverage = LocalReviewCoverage.new(@report).text
-
-      def attestation = @report.strip.lines.last.strip
+      def attestation = ReviewAttestation.read(@report).line
 
       # The report as every Shaka comment publishes it, verbatim inside its disclosure.
       def published_report = @report.strip
@@ -207,7 +207,7 @@ module Shaka
       end
 
       def setting_summaries
-        ReviewerSettings.notices(@reviewer, model: notice_model, effort: notice_effort)
+        ReviewerSettings.notices(ReviewAttestation.family(@reviewer), model: notice_model, effort: notice_effort)
                         .map { |notice| notice.fetch('summary') }
       end
 
@@ -215,7 +215,7 @@ module Shaka
 
       # Every finding the report counts needs its disposition before the comment can go out.
       def check_count!
-        counted = @report.match(CLOSING)[2].to_i
+        counted = ReviewAttestation.closing(@report)[1].to_i
         return if @findings.size == counted
 
         raise Error, "Round #{@number}'s report counts #{counted} findings; #{@findings.size} were recorded."
@@ -254,7 +254,7 @@ module Shaka
       def notice_effort = configured('effort') || attested_effort
 
       def attested_effort
-        effort, = @report.match(CLOSING).captures
+        effort, = ReviewAttestation.closing(@report)
         effort == 'UNKNOWN' ? nil : effort
       end
 
@@ -263,7 +263,7 @@ module Shaka
         text = File.read(path, encoding: 'UTF-8')
         raise Error, "Round #{@number} report is not UTF-8." unless text.valid_encoding?
         unless LocalReviewEvidence.valid?(text, head: @head, reviewer: @reviewer)
-          raise Error, "Round #{@number} report does not close with REVIEWED #{@head} BY #{@reviewer}."
+          raise Error, "Round #{@number} report does not close with #{ReviewAttestation.opening(@head, @reviewer)}."
         end
 
         text

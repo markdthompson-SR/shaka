@@ -3,6 +3,7 @@
 require_relative 'error'
 require_relative 'merge_target'
 require_relative 'merge_submission'
+require_relative 'merge_queue_commit'
 require_relative 'ci_review_wait'
 require_relative 'required_checks'
 require_relative 'merge_review_evidence'
@@ -22,11 +23,10 @@ module Shaka
     # MergeRiskGate that sends PRs above merge.auto_merge_max_risk back to the user, the MergeHold
     # that stops a merge, whether the agent merges under Auto, where every head check must pass
     # and the merge is labeled, and the MergeBaseFailures Auto may merge past.
-    attr_writer :empty_checks_confirmed_head, :risk_gate, :hold, :auto, :base_failures
+    attr_writer :empty_checks_confirmed_head, :risk_gate, :hold, :required_label_policy, :auto, :base_failures
     # The WalkthroughDue that says whether this PR owes a walkthrough when none is named.
-    attr_writer :walkthrough_due
     # The MergeApprovalLabel that stands for the Auto choice under Ask, or nil when the user chose.
-    attr_writer :label_approval
+    attr_writer :walkthrough_due, :label_approval
 
     # `review` takes MergeReviewEvidence's technical settings and final product checkpoint.
     def initialize(github, ci_review_wait: nil, seam_wait: nil, review: {}, seam_required_checks: nil)
@@ -34,19 +34,19 @@ module Shaka
       @seam_required_checks = seam_required_checks
       @ci_review_wait = CiReviewWait.effective(seam: seam_wait, override: ci_review_wait)
       @review_evidence = MergeReviewEvidence.new(github, **review)
-      @submission = MergeSubmission.new(github)
     end
 
     # `squash_message` is a SquashMessage, or nil for the repository's squash default.
     def call(head:, base:, walkthrough: nil, limits: MergeLimits.new, squash_message: nil)
       @target = MergeTarget.required!(head, base, limits, @risk_gate, @hold)
       initial = approved_snapshot
+      @submission = MergeSubmission.new(@github)
       @submission.message = squash_message
       @head = head
-      verify_snapshot(initial, head, @target)
+      verify_snapshot(initial, @target)
       gate = verify_gate
       evidence = verify_reviews(head, base, walkthrough, gate).merge(excused_checks(gate, head))
-      merged = submit(initial, approved_snapshot(initial), head)
+      merged = submit(initial, head)
       AutoMergedLabel.new(@github, enabled: @auto).mark(merged).merge(evidence, base_failure_evidence)
     end
 
@@ -64,20 +64,79 @@ module Shaka
       @github.snapshot.tap { |fresh| @label_approval.present!(fresh) }
     end
 
-    def approval_evidence = @approval ? { 'merge_approval' => @approval } : {}
+    def submit(initial, head)
+      return reconcile_queued_replay(initial, approved_snapshot(initial), head) if initial['isInMergeQueue']
 
-    def submit(initial, current, head)
-      return reconcile_queued_replay(initial, current, head) if initial['isInMergeQueue']
+      @submission.call(head, queue: initial.fetch('isMergeQueueEnabled')) { submission_snapshot(initial) }
+                 .merge({ 'merge_approval' => @approval }.compact)
+    end
 
-      verify_snapshot(current, head)
-      @target.unchanged!(initial, current, @github)
-      @review_evidence.final_check(head)
-      # Under Auto no person looked at the findings, so open ones stop it however late they were published.
+    def submission_snapshot(initial)
+      current = approved_snapshot(initial)
+      verify_submission_target(initial, current)
+      return current if current['isInMergeQueue']
+
+      verify_final_review(@head)
+      recheck_auto_gates
+      current = prepare_queue(current)
+      current['isInMergeQueue'] || !@required_label_policy ? current : verify_after_qa_lookup(current)
+    end
+
+    def verify_after_qa_lookup(current)
+      # A QA decision recorded during the queue settings, review, or check reads also applies.
+      labels = @required_label_policy.call
+      return verify_qa_submission(labels, current) if labels
+
+      # Keep consent and review before the last check pass, then observe any activation during those reads.
+      current = approved_snapshot(current).tap { |fresh| verify_submission_target(current, fresh) }
+      verify_final_review(@head) if @auto
+      verify_gate if @auto || @seam_required_checks&.any?
+      labels = @required_label_policy.call
+      labels ? verify_qa_submission(labels, current) : final_unflagged_snapshot(current)
+    end
+
+    def final_unflagged_snapshot(current)
+      @submission.unflagged_policy = @required_label_policy
+      # The last QA lookup can outlast the review read before the required checks.
       MergeWaitReview.new(@github).refuse_open_findings! if @auto
-      # Base failures let Auto accept UNSTABLE, which no longer shows a check that failed since the
-      # first read, and the label lookup takes time, so in either case every check is read again last.
-      verify_gate if @auto && (@base_failures || @label_approval)
-      @submission.call(current, head).merge(approval_evidence)
+      @github.snapshot.tap do |fresh|
+        @label_approval&.present!(fresh) unless current['isInMergeQueue']
+        verify_snapshot(fresh, final: true)
+      end
+    end
+
+    def prepare_queue(current)
+      prepared = MergeQueueCommit.prepare(@github, current)
+      return current if prepared.equal?(current)
+
+      @label_approval&.present!(prepared)
+      verify_submission_target(current, prepared)
+      prepared
+    end
+
+    def verify_submission_target(initial, current)
+      verify_snapshot(current)
+      @target.unchanged!(initial, current, @github)
+    end
+
+    def verify_final_review(head)
+      @review_evidence.final_check(head)
+      # A person has not seen the findings in Auto, so open findings stop submission.
+      MergeWaitReview.new(@github).refuse_open_findings! if @auto
+    end
+
+    def verify_qa_submission(labels, current)
+      prepared = current
+      fresh = labels.verify_and_refresh!(current, consent: @label_approval) do
+        verify_final_review(@head) if @auto
+        verify_gate
+        prepared = prepare_queue(current)
+      end
+      MergeWaitReview.new(@github).refuse_open_findings! if @auto
+      verify_snapshot(fresh, final: true)
+      return fresh if fresh['isInMergeQueue'] || !prepared['isInMergeQueue']
+
+      raise Error, 'PR left the merge queue while verifying required labels; retry only after a meaningful change'
     end
 
     # The walkthrough explains the change; the attestation records that a separate review ran.
@@ -90,76 +149,8 @@ module Shaka
     end
 
     def reconcile_queued_replay(initial, current, head)
-      unless current['state'] == 'MERGED'
-        verify_snapshot(current, head)
-        @target.unchanged!(initial, current, @github)
-      end
-
+      verify_submission_target(initial, current) unless current['state'] == 'MERGED'
       @submission.reconcile_queued(initial, current, head)
-    end
-
-    def verify_snapshot(pull, head, target = nil)
-      verify_identity(pull, head)
-      target&.validated!(pull, @github)
-      verify_submission_mode(pull)
-      verify_native_state(pull)
-    end
-
-    def verify_identity(pull, head)
-      raise Error, 'PR head changed; refresh verification and walkthrough' unless pull['headRefOid'] == head
-      raise Error, 'PR must be open and not a draft; mark a draft ready for review with `gh pr ready` first' unless
-        pull['state'] == 'OPEN' && pull['isDraft'] == false
-
-      verify_pull_fields(pull)
-    end
-
-    def verify_pull_fields(pull)
-      raise Error, 'GitHub PR identity is missing' unless pull['id'].is_a?(String) && !pull['id'].empty?
-      raise Error, 'GitHub PR base is missing' unless pull['baseRefName'].is_a?(String) && !pull['baseRefName'].empty?
-    end
-
-    def verify_submission_mode(pull)
-      queue_enabled = pull['isMergeQueueEnabled']
-      in_queue = pull['isInMergeQueue']
-      verify_queue_state(pull, queue_enabled, in_queue)
-      return if in_queue
-      return if pull.key?('autoMergeRequest') && pull['autoMergeRequest'].nil?
-
-      raise Error, 'Existing or unknown delayed auto-merge blocks immediate merge'
-    end
-
-    def verify_queue_state(pull, queue_enabled, in_queue)
-      booleans = [true, false]
-      raise Error, 'Merge queue state is unknown' unless booleans.include?(queue_enabled) && booleans.include?(in_queue)
-      raise Error, 'Merge queue state is inconsistent' if in_queue && !queue_enabled
-
-      verify_queue_entry_absence(pull) unless in_queue
-    end
-
-    def verify_queue_entry_absence(pull)
-      return if pull.key?('mergeQueueEntry') && pull['mergeQueueEntry'].nil?
-
-      raise Error, 'Merge queue state is inconsistent'
-    end
-
-    def verify_native_state(pull)
-      unless pull['isInMergeQueue']
-        verify_merge_state(pull, CiReviewWait.allowed_merge_states(merge_state_wait, pull['isMergeQueueEnabled']))
-      end
-
-      verify_review_state(pull)
-    end
-
-    def verify_merge_state(pull, allowed)
-      return if allowed.include?(pull['mergeStateStatus'])
-
-      raise Error, "GitHub merge state is not #{allowed.join(' or ')}: #{pull['mergeStateStatus'].inspect}"
-    end
-
-    def verify_review_state(pull)
-      return if pull.key?('reviewDecision') && [nil, 'APPROVED'].include?(pull['reviewDecision'])
-
-      raise Error, 'Required reviews are not satisfied or their state is unknown'
     end
   end
 end

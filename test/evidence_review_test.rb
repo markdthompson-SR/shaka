@@ -6,8 +6,9 @@ class EvidenceReviewTest < Minitest::Test
   include EvidenceFixture
 
   def test_review_check_records_committed_content_and_settings
-    with_checkout do |root, ref|
+    with_checkout('review' => review_policy('local_review_count' => 2)) do |root, ref|
       result = review_check(root, ref)
+      assert_equal({ 'local_review_count' => 2, 'provider_coverage' => [] }, result.fetch('review_policy'))
       assert_equal git(root, 'rev-parse', "#{ref}^{tree}"), result.fetch('tested_tree')
       assert_equal 'observed_at_review_check', result.fetch('settings_basis')
       refute result.fetch('review_provisional')
@@ -28,11 +29,12 @@ class EvidenceReviewTest < Minitest::Test
   end
 
   def test_review_run_records_execution_time_settings_and_committed_tree
-    with_checkout do |root, ref|
+    with_checkout('review' => review_policy('local_review_count' => 2)) do |root, ref|
       assert_nil Shaka::Evidence::Review.start({ root:, criteria_ref: ref }, action: 'run')
-      options = { root:, settings_ref: ref, repository: 'shakacode/shaka', reviewer: 'openai/codex' }
+      options = { root:, settings_ref: ref, repository: 'shakacode/shaka', reviewer: 'codex' }
       capture = Shaka::Evidence::Review.start(options, action: 'run')
-      result = capture.finish('status' => 'completed', 'head' => ref, 'reviewer' => 'openai/codex')
+      assert_equal({ 'local_review_count' => 2, 'provider_coverage' => [] }, options.fetch(:review_policy))
+      result = capture.finish('status' => 'completed', 'head' => ref, 'reviewer' => 'codex')
       assert_equal 'observed_during_review', result.fetch('settings_basis')
       refute result.fetch('review_provisional')
       assert_equal 'bound', bind(root, ref, ref, result).fetch('status')

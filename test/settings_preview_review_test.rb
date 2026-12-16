@@ -13,7 +13,7 @@ class SettingsPreviewReviewTest < Minitest::Test
       fake_codex(bin, head)
       Shaka::Configuration::SettingsPreview.new(root:).start(head)
       ledger = File.join(bin, 'ledger.json')
-      output, error, status = run_review(root, base, head, bin, '--ledger', ledger)
+      output, error, status = run_review(root, base, head, bin, '--ledger', ledger, '--reviewer', 'codex/preview-model')
       assert_predicate status, :success?, "#{output} #{error}"
       assert_equal 20, JSON.parse(File.read(ledger))['local_max_rounds']
       assert_preview_inputs(root, JSON.parse(output))
@@ -45,7 +45,8 @@ class SettingsPreviewReviewTest < Minitest::Test
       #!/usr/bin/env ruby
       require 'json'
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate(prompt: STDIN.read, args: ARGV))
-      File.write(ARGV.fetch(ARGV.index('-o') + 1), "REVIEWED #{head} BY openai/codex EFFORT UNKNOWN FINDINGS 0\n")
+      File.write(ARGV.fetch(ARGV.index('-o') + 1),
+                 "REVIEWED #{head} BY codex MODEL preview-model PROVIDER openai EFFORT UNKNOWN FINDINGS 0\n")
     RUBY
   end
 end

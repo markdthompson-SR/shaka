@@ -7,11 +7,13 @@ require_relative 'support/release_publish_fixture'
 class ReleasePublishExistingReleaseTest < Minitest::Test
   include ReleasePublishFixture
 
+  UNTESTED = ShakaRelease::Approval::SKIPPED_COMPARISON
+
   def test_a_draft_or_unreadable_release_is_refused_before_publishing
     File.write(state('draft'), '')
     write_release([], 'Unrelated notes')
     assert_refused 'lacks the approved notes; delete it'
-    write_release([], "Fixes things.\n")
+    write_release([], "Fixes things.\n\n#{UNTESTED}\n")
     assert_refused 'is a draft with the approved notes; publish or delete it'
     File.write(state('gh_fails'), '')
     assert_refused 'Cannot read the GitHub release'
@@ -38,7 +40,7 @@ class ReleasePublishExistingReleaseTest < Minitest::Test
     @approval = write_approval('1.2.0', notes_text: "Fixes things.\r\nAnd more.\r\n")
     push_annotated_tag(@commit)
     File.write(state('registry'), Digest::SHA256.file(@gem).hexdigest)
-    ["Fixes things.\r\nAnd more.\r\n", "Fixes things.\nAnd more.\n"].each do |body|
+    ["Fixes things.\r\nAnd more.\r\n\r\n#{UNTESTED}\r\n", "Fixes things.\nAnd more.\n\n#{UNTESTED}\n"].each do |body|
       write_release([], body)
       assert_empty publish
     end
@@ -51,7 +53,7 @@ class ReleasePublishExistingReleaseTest < Minitest::Test
     @approval = write_approval('1.2.0', gate: { 'status' => 'skipped' })
     push_annotated_tag(@commit)
     File.write(state('registry'), Digest::SHA256.file(@gem).hexdigest)
-    "Fixes things.\n\n#{ShakaRelease::Approval::SKIPPED_GATE}"
+    "Fixes things.\n\n#{ShakaRelease::Approval::SKIPPED_GATE}\n\n#{UNTESTED}"
   end
 
   def write_release(args, body) = File.write(state('release'), JSON.generate('args' => args, 'body' => body))

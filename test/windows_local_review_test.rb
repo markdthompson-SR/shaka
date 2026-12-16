@@ -227,7 +227,7 @@ class WindowsReviewLifecycleTest < Minitest::Test
     environment = ENV.slice('HOME', 'TMPDIR')
     ENV['HOME'] = home
     ENV['TMPDIR'] = root
-    command = %W[run --root #{root} --base #{head} --head #{head} --reviewer openai/codex
+    command = %W[run --root #{root} --base #{head} --head #{head} --reviewer codex
                  --ledger #{ledger} --model gpt-6.2-sol --effort medium]
     output, = capture_io { assert_equal 1, Shaka::LocalReview.run(command) }
     JSON.parse(output)
@@ -296,7 +296,7 @@ class WindowsReviewCompletionTest < Minitest::Test
   end
 
   def completed_review_command(head, relative)
-    %W[run --root . --base #{head} --head #{head} --criteria-ref #{head} --reviewer openai/codex
+    %W[run --root . --base #{head} --head #{head} --criteria-ref #{head} --reviewer codex
        --description-file #{relative}/goal.md --ledger #{relative}/ledger.json]
   end
 
@@ -391,7 +391,7 @@ class WindowsReviewSettingsDirectoryTest < Minitest::Test
     Dir.chdir(invocation) do
       skip 'requires realpath to resolve the link before the parent' unless File.realpath('linked/..') == root
 
-      command = %W[run --root linked/.. --base #{head} --head #{'a' * 40} --reviewer openai/codex]
+      command = %W[run --root linked/.. --base #{head} --head #{'a' * 40} --reviewer codex]
       output, = capture_io { assert_equal 1, Shaka::LocalReview.run(command) }
       assert_includes JSON.parse(output).fetch('reason'), "Checkout HEAD is #{head}"
     end
@@ -407,7 +407,7 @@ class WindowsReviewSettingsDirectoryTest < Minitest::Test
   end
 
   def review_command(head, reference)
-    %W[run --root . --base #{head} --head #{'a' * 40} #{reference} #{head} --reviewer openai/codex]
+    %W[run --root . --base #{head} --head #{'a' * 40} #{reference} #{head} --reviewer codex]
   end
 
   def probes_from_checkout(root, command)

@@ -21,25 +21,37 @@ module Shaka
                 'A maintainer decides whether to close or replace it.'].freeze
     INCOMPLETE = ['⛔ Do not merge yet: the final review did not finish.',
                   'The agent fixes what stopped the review and runs it again.'].freeze
+    REVIEWER_REJECTED = 'The reviewer concluded Do not merge; see the report.'
 
     module_function
 
-    # The heading and default next step for a blocked checkpoint publication. Either the reviewer or the owner
-    # recommending against the PR leaves closing or replacing it to a maintainer.
+    # The heading and default next step for a blocked checkpoint publication. An owner disposition chooses the
+    # heading when present; a Do not merge disposition, or verdict without one, leaves closing to a maintainer.
     def wording(publication)
       return AWAITING if waiting?(publication)
       return INCOMPLETE if publication.state == 'not_completed'
 
-      [publication.disposition, publication.conclusion].include?('Do not merge') ? REJECTED : BLOCKED
+      (publication.disposition || publication.conclusion) == 'Do not merge' ? REJECTED : BLOCKED
     end
 
     # The warning for a blocked checkpoint publication, quoting its reason; report and commit are rendered links.
     def render(publication, report:, commit:)
       heading, step = wording(publication)
       marker = "#{AWAITING_MARKER}\n" if waiting?(publication)
-      "#{OPEN}\n#{marker}> **#{heading}**\n>\n#{quote(publication.summary)}\n>\n> #{next_step(publication, step)}\n" \
-        ">\n> [Review report](#{report}) · Head #{commit}. " \
-        "This PR stays a draft until a new review clears this warning.\n#{CLOSE}\n\n"
+      paragraphs = ["> **#{heading}**", quote(publication.summary), *reviewer_note(publication, heading),
+                    "> #{next_step(publication, step)}", footer(report:, commit:)]
+      "#{OPEN}\n#{marker}#{paragraphs.join("\n>\n")}\n#{CLOSE}\n\n"
+    end
+
+    def reviewer_note(publication, heading)
+      return [] unless heading == BLOCKED.first && publication.conclusion == 'Do not merge'
+
+      ["> #{REVIEWER_REJECTED}"]
+    end
+
+    def footer(report:, commit:)
+      "> [Review report](#{report}) · Head #{commit}. " \
+        'This PR stays a draft until a new review clears this warning.'
     end
 
     # The owner's own next step is more specific than the fixed one. A waiting warning keeps only its request for
@@ -75,7 +87,7 @@ module Shaka
 
     # Whether the warning for this head waits on the maintainer; only its generated first line counts.
     def awaiting?(body, repository, current)
-      warning = split(body).first
+      warning = split(body).first.gsub("\r\n", "\n")
       starts = ["#{OPEN}\n#{AWAITING_MARKER}\n", "#{OPEN}\n> **#{LEGACY_AWAITING}**\n"]
       starts.any? { |start| warning.start_with?(start) } && head(body, repository) == current
     end
@@ -99,7 +111,7 @@ module Shaka
       validate(body)
       prefix, rest = body.split(OPEN, 2)
       warning, suffix = rest.split(CLOSE, 2)
-      ["#{OPEN}#{warning}#{CLOSE}\n\n", "#{prefix}#{suffix.delete_prefix("\n\n")}"]
+      ["#{OPEN}#{warning}#{CLOSE}\n\n", "#{prefix}#{suffix.delete_prefix("\r\n\r\n").delete_prefix("\n\n")}"]
     end
 
     def validate(body)

@@ -26,7 +26,7 @@ module Shaka
     end
 
     def attach(timeline, content, pull, now: Time.now.utc)
-      saved = TimelineSteps.same_repository?(pull) ? read(pull['body'], now) : {}
+      saved = TimelineSteps.same_repository?(pull) ? carried_from(pull, now) : {}
       saved.delete('task_started_at') if after_opening?(saved['task_started_at'], timeline)
       started = start(content['task_started_at'], saved, timeline, now) || usage_start(content, timeline, now)
       first = first_validation(timeline, saved, now)
@@ -67,10 +67,17 @@ module Shaka
       [previous, *times].compact.min
     end
 
-    def read(body, now)
-      region = Publishing.managed_region(body).to_s
-      metrics = UsageEstimate.metrics(region)
-      records = (metrics ? timing_details(metrics) : region).scan(MARKER)
+    # The timings comment and the description can both carry a marker, as CarriedTimings says; the earliest of each
+    # time stands.
+    def carried_from(pull, now)
+      saved = [from_text(CarriedTimings.comment(pull).to_s, now), read(pull['body'], now)]
+      FIELDS.to_h { |key| [key, saved.filter_map { |times| times[key] }.min] }.compact
+    end
+
+    def read(body, now) = from_text(CarriedTimings.description(body), now)
+
+    def from_text(text, now)
+      records = text.scan(MARKER)
       line = records.first.first if records.one?
       data = line ? JSON.parse(line) : {}
       return {} unless data.is_a?(Hash)
@@ -78,13 +85,6 @@ module Shaka
       FIELDS.to_h { |key| [key, timestamp(data[key], now)] }.compact
     rescue JSON::ParserError
       {}
-    end
-
-    def timing_details(metrics)
-      summary = %r{^<summary>Timings · [^\r\n]+</summary>\r?\n}
-      generated = metrics.scan(%r{#{summary}\r?\n(?=<!-- shaka:stats )(.*?)^</details>}m)
-      sections = generated.empty? ? metrics.scan(%r{#{summary}(.*?)^</details>}m) : generated
-      sections.one? ? sections.first.first : ''
     end
 
     def timestamp(value, now)

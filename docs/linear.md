@@ -1,9 +1,9 @@
 # Start a Shaka task from Linear
 
-Open a Linear issue in Codex CLI with the issue and project already selected.
+Open a Linear issue in Codex CLI with the project already selected. The
+integration opens Terminal with your usual Codex account and model settings.
 You need macOS, the Linear desktop app, Codex CLI, and a
-[source installation of Shaka](manual-installation.md). The integration opens
-Terminal and keeps your usual Codex account and model settings.
+[source installation of Shaka](manual-installation.md).
 
 ## Configure Linear
 

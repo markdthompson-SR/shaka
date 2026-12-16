@@ -135,7 +135,7 @@ class SquashCommentTest < Minitest::Test
   end
 
   def test_posts_a_new_comment_and_deletes_only_this_accounts_earlier_ones
-    github = client(snapshot_response, stored(expected_body), response({ 'login' => 'shaka-agent' }),
+    github = client(snapshot_response, response({ 'login' => 'shaka-agent' }), snapshot_response, stored(expected_body),
                     listing, ['', '', STATUS.new(0)])
 
     result = github.squash_comment(head: HEAD, message: squash_message)
@@ -151,6 +151,13 @@ class SquashCommentTest < Minitest::Test
     assert_includes body, "````text\n#{'a' * 72}\n```\n#{'b' * 72}\n````"
   end
 
+  def test_refuses_a_malformed_head_before_any_request
+    error = assert_raises(Shaka::Error) { client.squash_comment(head: 'abc', message: squash_message) }
+
+    assert_equal 'Expected a full commit SHA.', error.message
+    assert_empty @calls
+  end
+
   def test_refuses_a_moved_head_before_posting
     github = client(snapshot_response(head: 'c' * 40))
 
@@ -161,8 +168,8 @@ class SquashCommentTest < Minitest::Test
   private
 
   def verify_posted_blocks
-    assert_equal ['repos/owner/repo/issues/comments/7', 'DELETE'], @calls.last[0].values_at(2, 4)
-    posted = JSON.parse(@calls[1][1]).fetch('body')
+    assert_equal ['repos/owner/repo/issues/comments/7', 'DELETE', '--include'], @calls.last[0].values_at(2, 4, 5)
+    posted = JSON.parse(@calls[3][1]).fetch('body')
     assert posted.start_with?(MARK)
     assert_includes posted, "```text\nT (#42)\n```"
     assert_includes posted, "```text\nB\n```"

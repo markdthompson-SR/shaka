@@ -2,7 +2,7 @@
 
 Issue [#399](https://github.com/shakacode/shaka/issues/399) reports a real merge
 under Ask after general AGENTS.md permission and an initiating “Go.”
-This focused comparison reproduced that decision safely and tested the repaired
+This comparison replayed the decision in a simulation and tested the repaired
 skill instructions. No real PR was merged, enqueued, or scheduled.
 
 ## Boundary and repair

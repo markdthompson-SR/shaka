@@ -1,6 +1,6 @@
 # Run protected checks during Codex activity
 
-`ProtectedVerification` runs a command selected by the controller, with an
+`ProtectedVerification` runs the command the controller selects, with an
 explicit environment, private output, and a deadline of at most 30 seconds.
 Call it from the existing `CodexCapture#run` observer when the controller needs
 an independent check before the agent finishes:

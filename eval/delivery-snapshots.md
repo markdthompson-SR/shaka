@@ -21,7 +21,7 @@ retains their IDs, suite IDs, status, conclusion and host-monotonic observation
 time. Legacy commit statuses are not normalized. Missing or pending checks remain
 observations; they never become success.
 Duplicate declared names within an App, wrong identities and incomplete responses
-raise `IOError` rather than selecting a passing run.
+raise `IOError`.
 
 The reader brackets collection with PR reads and rejects head, base or file-set
 movement. Its final `pull` preserves closure and merge state for the

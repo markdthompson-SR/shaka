@@ -1,8 +1,8 @@
 # Retain Codex native events
 
 `CodexEvents` retains private observations from one `codex exec --json`
-invocation. The protected controller feeds each stdout JSONL record as it arrives,
-then calls `finish` after EOF and reaping its owned process.
+invocation. The protected controller feeds each stdout JSONL record as it
+arrives. After EOF, reap the process and call `finish`.
 
 ```ruby
 require_relative 'lib/shaka/evaluation/codex_events'

@@ -5,12 +5,10 @@ description: Establish the current Antigravity conversation as the Shaka Master 
 
 # Master Control Tower
 
-Set up the current Antigravity 2.0 conversation as the Master Control Tower (MCT)
-for this installation, and keep the repository towers it coordinates discoverable.
-Invoke `/mct-antigravity` with no arguments. This setup request authorizes
-stamping this conversation's title, pin state, and tag below. It does not authorize
-backlog implementation, new delivery conversations, scheduled work, or merge
-authority in any repository.
+Use `/mct-antigravity` with no arguments to set up the current Antigravity 2.0
+conversation as the Master Control Tower (MCT). Setup authorizes stamping its
+title, pin state, and tag. Backlog implementation, new delivery conversations,
+scheduled work, and merges require separate authority.
 
 **Trusted source.** Before running any helper, resolve this installed skill and its
 sibling `shaka` skill to their real paths outside every candidate checkout. If

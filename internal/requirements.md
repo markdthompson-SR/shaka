@@ -73,10 +73,12 @@ must cite that evidence before claiming the pilot's real-use acceptance.
   evidenced unavailable. A fresh session of the implementation model is valid;
   a failed CLI still leaves a fresh host context as an option. `shaka review run`
   checks CLI execution and its report; `shaka review check` labels a fresh host report
-  or records a missing review with a nonzero result. Report missing reviewer setup only
-  for reviewers selection can pick without a task naming them; a machine reviewer list
-  narrows that to the reviewers it names plus covered providers, and fills a model or
-  effort the repository leaves unset. Record each
+  or records a missing review with a nonzero result. `shaka doctor` reports missing
+  setup for every reviewer selection can pick without a task naming them; during a task,
+  the agent reports it once per session, only when the round falls short. A machine
+  reviewer list fills a model or effort the repository leaves unset, and adds fallback
+  reviewers: entries no repository entry matches, including other models of a listed CLI,
+  used only when the repository's reviewers cannot fill the round. Record each
   reviewer and revision in chat and the PR. See [review](../skills/shaka/references/review.md#choose-a-local-reviewer).
 - **R20 — Show what reviewers receive.** On request, show the code review, checkpoint,
   or opening check prompt as its runner assembles it, each part labeled built-in,
@@ -315,9 +317,10 @@ Shaka procedure as [optional operating roles](../docs/control-towers.md). The fo
 `$rct` setup skill establishes one repository tower and registers it with an
 existing master; it adds no coordination service or multi-repository owner. The
 `/mct-claude` and `/rct-claude` skills establish the same two roles on Claude Code
-desktop under the same limits, deriving the tower set from the host's live session list rather than
-from any new file, database, or scheduler. Each delivery
-retains one owner and the same repository gates. This does not restore predecessor fleet
+desktop under the same limits. They use the host's live sessions and verify
+recorded setup before recognizing a tower. They add no registry file, database,
+or scheduler.
+Each delivery retains one owner and the same repository gates. This does not restore predecessor fleet
 machinery; claim adoption only after a real tower-to-delivery trial.
 
 Rollback: remove the verified skill link. Preserve unrelated installations and user files. See

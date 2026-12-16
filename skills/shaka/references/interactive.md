@@ -12,16 +12,17 @@ proof once at the end. Intake and Plan run as the workflow says.
 
 ## Iterate on a draft PR
 
-1. Implement the first version. Run quick checks only: the trusted `validate_local`
-   command when the seam names one; otherwise the tests for the changed files and the
-   linter on them. Commit.
+1. Implement the first version. For quick checks, run the trusted `validate_local` command
+   when the seam names one. Otherwise run the affected tests and linter. Commit.
 2. Read the diff for credentials and run `shaka evidence guard` as the workflow says
    before every push. Push with `branch push --root DIR` and open the PR as a draft with
-   `gh pr create --draft --body ''`.
+   `pr open OWNER/REPO --head BRANCH --base BASE --title TITLE --draft`.
 3. Publish `description` without validation or review results, with `wip`, and with one
-   `decisions` item asking whether the direction is right. Report which quick checks ran.
-4. Stop for the person's answer. For each round of feedback, change the code, run the
-   quick checks, push, and publish `description` again with the next question. Read
+   `decisions` item asking whether the direction is right. If the task requires QA, run
+   `record-qa OWNER/REPO NUMBER --head SHA` before writing the description. Report which quick checks ran.
+4. Stop for the person's answer. For each round of feedback, update the draft and run
+   the quick checks. Push and publish
+   `description` again with the next question. Read
    completed hosted reviews through `comments` and bring material findings to the person.
 
 While the PR is a draft, skip the local review, full validation, `evidence verify`, the
@@ -33,8 +34,10 @@ quick check reports `behind_base` or a conflict blocks the work.
 ## Prove it once
 
 When the person says the PR is ready, update the branch from the base and run the
-workflow from Verify onward on that head: full validation, the local review loop,
-`evidence verify`, the walkthrough, the checkpoint, and the merge handoff. Run `gh pr ready`
+workflow from Verify onward on that head, including the applicable validation
+and evidence steps, review, walkthrough, checkpoint, and merge handoff. Use
+Verify's normal validation commands for the first Verify pass. Keep quick
+checks as draft evidence. Run `gh pr ready`
 before pushing the reviewed head, not after: hosted reviewers that skip drafts can let the
 draft push's run cancel the ready one.
 Interactive mode never shortens those steps or changes merge preference or authority.

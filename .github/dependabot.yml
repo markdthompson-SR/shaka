@@ -1,10 +1,19 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /skills/shaka/config
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 5
     groups:
+      # The Claude review workflow and its shipped template must stay identical.
+      shipped-review-actions:
+        group-by: dependency-name
+        patterns:
+          - "actions/checkout"
+          - "anthropics/claude-code-action"
       # CodeQL fails unless init and analyze run the same release.
       codeql-action:
         patterns:
@@ -12,4 +21,5 @@ updates:
   - package-ecosystem: bundler
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    open-pull-requests-limit: 5

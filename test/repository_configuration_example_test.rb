@@ -7,6 +7,7 @@ require 'shaka/repository_config'
 require 'shaka/local_review/runner'
 require 'shaka/post_implementation/risk'
 require 'shaka/seam/private_setup'
+require 'shaka/stalls/command'
 require_relative '../lib/instruction_tokens'
 
 # The repository contract doubles as the browsable example of shipped defaults.
@@ -20,6 +21,8 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   def setup
     config = Shaka::RepositoryConfig.load(root: ROOT)
     @example = YAML.safe_load_file(File.join(ROOT, config.config_path))
+    # The example stays commented so older Shaka installations can read this team's settings.
+    @example.fetch('merge')['required_labels'] ||= config.merge.fetch('required_labels')
     minimal = { 'version' => 1, 'review' => { 'required' => 'none' }, 'merge' => { 'preference' => 'ask' } }
     @defaults = Shaka::RepositoryConfig.load(root: ROOT, source: YAML.dump(minimal),
                                              available_commands: config.commands.values).to_h
@@ -75,6 +78,22 @@ class RepositoryConfigurationExampleTest < Minitest::Test
       assert_equal seconds, options.fetch(:timeout_seconds), reviewer
       assert_equal seconds, timeouts.fetch(reviewer) { timeouts.fetch('default') }, reviewer
     end
+    assert_opencode_deadline(timeouts)
+  end
+
+  # OpenCode's key starts with its model's company, so every company shares the `opencode` deadline.
+  def assert_opencode_deadline(timeouts)
+    options = { reviewer: 'openai/opencode' }
+    Shaka::LocalReviewRunner.new(options).send(:validate_timeout!)
+    assert_equal [600, 600], [options.fetch(:timeout_seconds), timeouts.fetch('opencode')]
+  end
+
+  # docs/working-with-shaka.md promises these thresholds.
+  def test_stall_thresholds_applied_outside_repository_config
+    options = Shaka::Stalls::Command.parse([])
+
+    assert_equal [2, 6], options.values_at(:quiet_hours, :check_wait_hours)
+    assert_equal({ 'quiet_hours' => 2, 'check_wait_hours' => 6 }, Shaka::Defaults.fetch('runtime', 'stalls'))
   end
 
   def test_instruction_token_defaults_applied_outside_repository_config
@@ -149,5 +168,24 @@ class RepositoryConfigurationExampleMediumAreasTest < Minitest::Test
     reference = Shaka::PostImplementationRisk.assess('low', config.high_risk_areas, ['docs/reference/pr-record.md'],
                                                      config.medium_risk_areas)
     assert_equal 'low', reference['level']
+  end
+end
+
+class RepositoryConfigRequiredLabelsTest < Minitest::Test
+  def test_rejects_conflicting_and_padded_required_labels
+    ['Hold', 'Awaiting-QA', 'Merge-Approved', 'Ready-for-Shaka', ' qa-approved'].each do |label|
+      policy = { 'preference' => 'ask', 'required_labels' => [label] }
+      error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::MergeSchema.new(policy).validate }
+      assert_includes error.message, label.inspect
+    end
+  end
+
+  def test_an_existing_qa_named_hold_survives_when_required_labels_are_disabled
+    policy = { 'preference' => 'ask', 'hold_labels' => ['awaiting-qa'] }
+    Shaka::RepositoryConfig::MergeSchema.new(policy).validate
+    enabled = policy.merge('required_labels' => ['qa-approved'])
+
+    error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig::MergeSchema.new(enabled).validate }
+    assert_includes error.message, 'conflicts with the required-label status awaiting-qa'
   end
 end

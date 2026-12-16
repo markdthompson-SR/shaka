@@ -9,8 +9,8 @@ class LocalReviewStatusTest < Minitest::Test
     entries = [finding('open'), finding('decision_needed', note: 'Choose retries or manual recovery.')]
     body = presentation(entries)
     assert_includes body.split('<details>').first, '| Finding | Status | Reported by |'
-    assert_includes body, '| Open | openai/codex |'
-    assert_includes body, '| Needs your decision | openai/codex |'
+    assert_includes body, '| Open | codex |'
+    assert_includes body, '| Needs your decision | codex |'
   end
 
   def test_explicit_closed_findings_leave_the_visible_table_but_keep_the_evidence

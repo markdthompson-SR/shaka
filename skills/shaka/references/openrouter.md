@@ -1,10 +1,10 @@
 # OpenRouter reviews and recorded charges
 
-Load this reference only for `deepseek/openrouter` review execution or OpenRouter usage evidence.
+Load this reference only for `openrouter` review execution or OpenRouter usage evidence.
 
 ## Review execution
 
-Use `deepseek/openrouter` with the explicit `deepseek/deepseek-v4.1-flash` model.
+Use the `openrouter` reviewer with the explicit `deepseek/deepseek-v4.1-flash` model.
 Set `OPENROUTER_API_KEY` in the invoking process; Shaka never prints the key.
 The existing trusted reviewer configuration can name this opt-in adapter; do not
 change another user's configured reviewers automatically. The exact model and
@@ -21,10 +21,12 @@ provider and privacy policies authorize every possible recipient.
 
 ```sh
 shaka review run --root DIR --base BASE_SHA --head HEAD_SHA \
-  --reviewer deepseek/openrouter --model deepseek/deepseek-v4.1-flash --effort low \
+  --reviewer openrouter/deepseek/deepseek-v4.1-flash --effort low \
   --criteria-ref TRUSTED_SHA --settings-ref TRUSTED_SHA --repository OWNER/REPO \
   --ledger OUTSIDE_CHECKOUT.json
 ```
+
+Run a fallback without `--model` or `--effort`, as [local invocation](local-review.md) says.
 
 The request supplies the normal review prompt, diff, trusted criteria and prior
 findings, with no tools. It cannot read unchanged source or run tests. Its report

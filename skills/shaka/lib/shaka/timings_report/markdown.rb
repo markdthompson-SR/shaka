@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../merged_pulls'
 require_relative '../publication/run_summary'
 
 module Shaka
@@ -30,9 +31,7 @@ module Shaka
         " #{count} kept only their latest steps, so their step totals are low." if count.positive?
       end
 
-      def truncated(report)
-        " The search stopped at the --limit of #{report['limit']}; raise it to include more." if report['truncated']
-      end
+      def truncated(report) = MergedPulls.truncation_note(report)
 
       def buckets(buckets)
         return 'No merged pull request in this range carried timings.' if buckets.empty?

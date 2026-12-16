@@ -17,35 +17,35 @@ class PublicationSettingsSummaryTest < Minitest::Test
 
   def test_committed_settings_get_one_row_per_operation_instead_of_a_table_of_settings
     body = settings_block(current: snapshot, validation: [snapshot(command: 'validate')],
-                          review: [snapshot(reviewer: 'openai/codex')])
+                          review: [snapshot(reviewer: 'codex')])
     assert_includes body, "| Validation | #{COMMITTED} | validate |"
-    assert_includes body, "| Review | #{COMMITTED} | openai/codex |"
+    assert_includes body, "| Review | #{COMMITTED} | codex |"
     refute_includes body, '<details>'
     refute_includes body, '| merge.preference |'
   end
 
   def test_each_reviewer_gets_its_own_row
-    reviews = [snapshot(reviewer: 'openai/codex'), snapshot(reviewer: 'anthropic/claude', effort: 'medium')]
+    reviews = [snapshot(reviewer: 'codex'), snapshot(reviewer: 'claude', effort: 'medium')]
     body = settings_block(current: snapshot, validation: [snapshot(command: 'validate')], review: reviews)
-    assert_includes body, "| Review | #{COMMITTED} | openai/codex |"
-    assert_includes body, "| Review | #{COMMITTED} | anthropic/claude, medium effort |"
+    assert_includes body, "| Review | #{COMMITTED} | codex |"
+    assert_includes body, "| Review | #{COMMITTED} | claude, medium effort |"
   end
 
   def test_results_that_recorded_the_same_settings_still_get_a_row_each
-    reviews = [snapshot(reviewer: 'openai/codex')] * 2
+    reviews = [snapshot(reviewer: 'codex')] * 2
     body = settings_block(current: snapshot, validation: [snapshot(command: 'validate')], review: reviews)
-    assert_equal 2, body.scan("| Review | #{COMMITTED} | openai/codex |").size
+    assert_equal 2, body.scan("| Review | #{COMMITTED} | codex |").size
   end
 
   def test_a_result_recorded_at_another_settings_revision_shows_that_revision
     earlier = snapshot(ref: 'b' * 40, command: 'validate')
-    body = settings_block(current: snapshot, validation: [earlier], review: [snapshot(reviewer: 'openai/codex')])
+    body = settings_block(current: snapshot, validation: [earlier], review: [snapshot(reviewer: 'codex')])
     assert_includes body, '| Validation | Repository settings from commit `bbbbbbb` | validate |'
     assert_includes body, "Current settings: #{COMMITTED}"
   end
 
   def test_a_result_that_recorded_no_settings_reads_unknown
-    body = settings_block(current: snapshot, validation: [nil], review: [snapshot(reviewer: 'openai/codex')])
+    body = settings_block(current: snapshot, validation: [nil], review: [snapshot(reviewer: 'codex')])
     assert_includes body, '| Validation | UNKNOWN | UNKNOWN |'
   end
 

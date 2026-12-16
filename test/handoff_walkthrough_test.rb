@@ -80,4 +80,12 @@ class HandoffWalkthroughTest < Minitest::Test
     assert_includes result['status'], 'awaiting-merge-approval'
     assert_includes result['notes'], Shaka::PendingReview::MESSAGE
   end
+
+  def test_an_unsubmitted_review_leaves_a_verified_qa_wait_in_place
+    result = handoff(labels: ['awaiting-qa'], reviews: [walkthrough(HEAD), PENDING], required_labels: ['qa-approved'])
+
+    assert_empty result.fetch('owed')
+    assert_equal ['qa-approved'], result.fetch('requiredLabelsPending')
+    assert_includes result.fetch('notes'), Shaka::PendingReview::MESSAGE
+  end
 end

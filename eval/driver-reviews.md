@@ -1,8 +1,8 @@
 # Publish a protected result for the current PR head
 
-`DriverReview` runs a fixed verifier and posts its result as a head-bound
-COMMENT review. It returns evidence only after GitHub readback confirms the
-review's identity, author, head, exact body, and current open PR.
+`DriverReview` runs a fixed verifier and posts its result as a COMMENT review
+for the current head. It returns evidence only after GitHub readback confirms
+the review's identity, author, head, exact body, and current open PR.
 
 ```ruby
 writer = Shaka::Evaluation::DriverReview.new(

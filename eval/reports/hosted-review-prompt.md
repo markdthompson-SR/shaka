@@ -1,7 +1,7 @@
 # Hosted Claude review prompts on missed bugs
 
-[The article](../../docs/articles/hosted-review-prompt-comparison.md) states the results,
-limits, and recommendation. This report keeps the evidence behind them.
+[The article](../../docs/articles/hosted-review-prompt-comparison.md) gives the
+results, limits, and recommendation. The evidence is below.
 
 ## Pins
 

@@ -1,9 +1,11 @@
 # Guided documentation review replay, #485
 
-These are five agent trials of the
+The agent ran five trials of the
 [guided documentation review](../../skills/shaka/references/guided-documentation-review.md),
-reached through the skill entry point. None is an observed maintainer session, so
-none shows that a person finds the pacing or the explanations readable.
+through the skill entry point. Later replays in
+[#1433](https://github.com/shakacode/shaka/pull/1433) used the installed skill. A
+maintainer session is still needed to assess
+the pacing and readability for a person.
 [Issue #485](https://github.com/shakacode/shaka/issues/485) still asks for that session.
 
 ## Setup
@@ -119,18 +121,37 @@ and a `continue`. The CLI reported 46 turns and $2.02.
 The clone was unchanged after each turn, by the same two checks. This session ran the
 final procedure text.
 
+## Later replays: the installed skill, #1433
+
+[#1433](https://github.com/shakacode/shaka/pull/1433) added the rule that a review
+naming the PR that introduced a behavior must verify and link the diff that added it.
+Its description reports agent replays of #420 through the installed entry point,
+`/shaka Review docs with me: https://github.com/shakacode/shaka/pull/420`. GitHub and
+the worktree were read-only. The model for these replays was not recorded.
+
+| Prompt | Observed |
+| --- | --- |
+| The review request | Opened with the map and topic 1. |
+| Which PR let Shaka apply settings from an open settings PR before it merged? | Before the rule, one run used `git log -S` on `docs/settings.md` and credited #1158, which only extended the feature. With the rule, a fresh run linked the diff of [#426](https://github.com/shakacode/shaka/commit/881d752db17bf8733fd1eec81889ea5606df3dc1), which added it, and stayed on topic 1. |
+| `n` | Presented the next topic only. |
+
+The replays varied. In a matched repeat both versions named #426; the one with the rule
+checked the diff but linked the PR page. One run with the rule needed clarification
+to tell previewing repository settings apart from trying a new Shaka version; its reply
+after the clarification linked the diff.
+
 ## Limits
 
-- Five sessions on one model, two PRs, and one path. Another run could differ.
+- Five sessions on one model, two PRs, and one path, plus the #1433 replays of #420.
+  Another run could differ.
 - No person judged the readability or pacing. The author assessed both by reading transcripts.
 - The second, third, and fourth trials ran one turn each, on the procedure text at
   `4cbf9278`, `9132051e`, and `7b41e41a`. Skip, wording carried between topics, and
   close behavior rest on the first trial's draft.
-- The fifth trial named #426 as a later change but reached no topic that depends on it.
-  The detailed later-change comparison covers #425 only.
+- The #426 comparison in #1433 covers one question: which PR introduced settings
+  previews. Other #426 behavior was not compared.
 - An open PR whose head moves, a PR from a fork, an untracked file, and a request to reorder beyond one
   skip were not exercised.
-- The skill copy was named in the prompt. A host invoking an installed
-  `$shaka Review docs with me:` was not exercised; the installed skill cannot route
-  there until this change ships.
-- No session ran the entry point's `update-check`.
+- The five trials named a skill copy in the prompt. Only the #1433 replays used the
+  installed entry point, and #1433 does not record which host ran them.
+- None of the five trials ran the entry point's `update-check`; #1433 does not say whether its replays did.

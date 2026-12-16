@@ -29,6 +29,19 @@ module Shaka
     # nil when the PR's base has no merge queue, so the caller keeps the prepared message.
     def self.for(github, pull) = (new(read(github)) if pull['isMergeQueueEnabled'] == true)
 
+    # An existing entry needs no write. A new enqueue also rechecks the defaults at submission.
+    def self.prepare(github, pull)
+      return pull unless pull['isMergeQueueEnabled']
+
+      refuse_copying!(github)
+      pull
+    rescue Error
+      fresh = github.snapshot
+      raise unless fresh['isInMergeQueue'] == true
+
+      fresh
+    end
+
     # A queue that copies the PR description would commit Shaka's sections and WIP Details, so
     # Shaka adds no PR to one. Unread defaults might copy it too. The maintainer chose a fixed
     # refusal over a setting (shakacode/shaka#824); a repository that wants its descriptions in

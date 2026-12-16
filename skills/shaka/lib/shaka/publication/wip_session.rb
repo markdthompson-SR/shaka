@@ -3,6 +3,7 @@
 require_relative '../error'
 require_relative '../doctor/machine_alias'
 require_relative '../hosts/codex_wake'
+require_relative '../hosts/t3_code'
 
 module Shaka
   # Field-by-field comparison of a supplied WIP value with the calling session.
@@ -19,7 +20,7 @@ module Shaka
 
       label = host_label
       return carried('host', published, 'host') unless label
-      return 'available' if published == label || published.start_with?("#{label} ")
+      return 'available' if published == label || (!@t3_code && published.start_with?("#{label} "))
 
       refuse(host_refusal(published, label))
     end
@@ -36,9 +37,15 @@ module Shaka
       refuse(WipSession.legacy_antigravity_message) if WipSession.legacy_antigravity_link?(published)
       return withheld('chat link', published) if withheld?('thread')
 
-      refuse(WipSession.unsupported_antigravity_message) if host_label == 'Antigravity' && published != 'UNKNOWN'
+      refuse(unsupported_thread_message) if published != 'UNKNOWN' && host_without_locator?
 
       compare_thread(published, thread_observation)
+    end
+
+    def unsupported_thread_message
+      return 'WIP chat link is unavailable in T3 Code. Publish UNKNOWN.' if @t3_code
+
+      WipSession.unsupported_antigravity_message
     end
 
     def compare_alias(published, observed)
@@ -162,10 +169,13 @@ module Shaka
       'WIP chat link is not supported in an Antigravity session. Publish UNKNOWN instead.'
     end
 
+    T3_MARKERS = %w[T3CODE_THREAD_ID T3CODE_DESKTOP_HOST_SCOPE T3CODE_CLI_PATH T3_ACP_MCP_ENDPOINT].freeze
+
     def initialize(owner, thread, session)
       @owner = owner
       @thread = thread
       @environment = session[:environment] || {}
+      @t3_code = t3_code_active?(@environment)
       @previous = session[:previous] || {}
       @host_name = session[:host_name] || Doctor::MachineAlias.system_name
       @disclosure = disclosure(session[:disclosure])
@@ -192,8 +202,10 @@ module Shaka
     end
 
     def retired_thread?(value)
-      host_label == 'Antigravity' || self.class.legacy_antigravity_link?(value)
+      host_without_locator? || self.class.legacy_antigravity_link?(value)
     end
+
+    def host_without_locator? = @t3_code || host_label == 'Antigravity'
 
     def same_owner?
       tag = current('tag')
@@ -207,9 +219,18 @@ module Shaka
     end
 
     def host_label
+      return 'T3 Code' if @t3_code
+
       names = HOSTS.filter_map { |variable, label| label unless @environment[variable].to_s.empty? }
       names << 'Pi' if @environment['PI_CODING_AGENT'] == 'true'
       names.first if names.one?
+    end
+
+    # RenderingPreview strips require_relative when previewing this file on an older install without Shaka::T3Code.
+    def t3_code_active?(environment)
+      return T3Code.active?(environment) if defined?(T3Code)
+
+      T3_MARKERS.any? { |key| !environment[key].to_s.empty? }
     end
 
     def thread_observation

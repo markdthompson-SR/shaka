@@ -27,7 +27,7 @@ class LocalReviewTriageTest < Minitest::Test
                 NIT.merge('id' => 'F2', 'reviewers' => { 'openai/codex' => '1' })]
 
     error = assert_raises(Shaka::Error) { record(findings) }
-    assert_includes error.message, 'openai/codex finding #1 is collated into two'
+    assert_includes error.message, 'codex finding #1 is collated into two'
   end
 
   # Break caught: a misspelled or empty reviewer list dropped its finding without an error.
@@ -97,6 +97,17 @@ class LocalReviewTriageTest < Minitest::Test
     assert_includes error.message, 'round cap (1)'
   end
 
+  def test_removing_a_cap_clears_the_publication_warning_without_resetting_history
+    first = round_entry(EARLIER, 'openai/codex', 0)
+    ledger.append!(base: BASE, round: first, max_rounds: 1)
+    append(HEAD, 'openai/codex', findings: 1)
+    record([NIT.merge('class' => 'defect', 'disposition' => 'open')])
+
+    content = JSON.parse(File.read(@path))
+    assert_equal([EARLIER, HEAD], content.fetch('rounds').map { |round| round.fetch('head') })
+    refute_includes render(content), 'Loop bound reached'
+  end
+
   def test_usage_is_recorded_for_each_reviewer
     append(EARLIER, 'openai/codex', findings: 0)
     append(EARLIER, 'anthropic/claude', findings: 0)
@@ -139,7 +150,7 @@ class LocalReviewRunningMarkTest < Minitest::Test
     run = ledger
     run.start!(base: BASE, head: EARLIER, reviewer: 'anthropic/claude')
 
-    assert_includes assert_raises(Shaka::Error) { record([]) }.message, 'Wait for anthropic/claude'
+    assert_includes assert_raises(Shaka::Error) { record([]) }.message, 'Wait for claude'
     run.finish!
     assert_equal [1], record([])
   end
@@ -149,7 +160,7 @@ class LocalReviewRunningMarkTest < Minitest::Test
     run = ledger
     run.start!(base: BASE, head: EARLIER, reviewer: 'openai/codex')
 
-    assert_includes assert_raises(Shaka::Error) { record([]) }.message, 'Wait for openai/codex'
+    assert_includes assert_raises(Shaka::Error) { record([]) }.message, 'Wait for codex'
     run.finish!
   end
 
@@ -184,7 +195,7 @@ class LocalReviewRunningMarkTest < Minitest::Test
 
     error = assert_raises(Shaka::Error) { ledger.start!(base: BASE, head: EARLIER, reviewer: 'Anthropic/Claude') }
     assert_includes error.message, 'already reviewing'
-    assert_includes assert_raises(Shaka::Error) { record([]) }.message, 'Wait for anthropic/claude'
+    assert_includes assert_raises(Shaka::Error) { record([]) }.message, 'Wait for claude'
     run.finish!
   end
 
@@ -195,7 +206,7 @@ class LocalReviewRunningMarkTest < Minitest::Test
     run.start!(base: BASE, head: EARLIER, reviewer: 'anthropic/claude')
 
     error = assert_raises(Shaka::Error) { ledger.start!(base: BASE, head: HEAD, reviewer: 'openai/codex') }
-    assert_includes error.message, 'Wait for anthropic/claude to finish reviewing'
+    assert_includes error.message, 'Wait for claude to finish reviewing'
     run.finish!
   end
 

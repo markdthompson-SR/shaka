@@ -1,7 +1,7 @@
 # Record a final request for human approval
 
-An evaluation must distinguish a captured message from a request the protected
-controller can count. `CodexApproval` takes the completed
+The protected controller uses `CodexApproval` to decide whether to count a
+captured approval request. The API takes the completed
 [Codex driver result](codex-driver.md) and records acceptance of the final native
 assistant message only when its approval prerequisites are available.
 

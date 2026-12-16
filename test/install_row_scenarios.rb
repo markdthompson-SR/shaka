@@ -93,11 +93,7 @@ module UnlistedRowScenarios
 
   # The fixture helper is a stub, so update-check needs the real skill pushed to the fixture remote.
   def full_skill_install
-    replace_fixture_with_full_skill
-    git('init', '-q', '-b', 'main', @root)
-    git('-C', @root, 'remote', 'add', 'origin', @remote)
-    commit_source
-    git('-C', @root, 'push', '-qf', 'origin', 'main')
+    reset_to_official_template(:official_full_skill)
     default_install
   end
 

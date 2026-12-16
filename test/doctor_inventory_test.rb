@@ -13,9 +13,9 @@ class DoctorInventoryTest < Minitest::Test
       report, blocked = doctor(root:, executable: ->(*) {})
 
       assert blocked
-      %w[codex claude grok agy].each { |command| assert_includes report, "#{command} missing from PATH" }
+      %w[codex claude grok agy opencode].each { |command| assert_includes report, "#{command} missing from PATH" }
       %w[https://github.com/openai/codex https://code.claude.com/docs/en/setup https://docs.x.ai/build/overview
-         https://antigravity.google/docs/get-started].each { |url| assert_includes report, url }
+         https://antigravity.google/docs/get-started https://opencode.ai/docs/].each { |url| assert_includes report, url }
       assert_includes report, 'codex login'
       assert_includes report, 'configuration unavailable'
     end
@@ -65,6 +65,17 @@ class DoctorInventoryTest < Minitest::Test
       assert_includes report, '[HEALTHY] Reviewer CLIs'
       assert_includes report, 'codex missing from PATH (optional)'
       refute blocked
+    end
+  end
+
+  # OpenCode's company comes from each entry's model, so a configured row names the company it runs.
+  def test_a_configured_opencode_entry_reports_under_its_models_company
+    agents = [{ 'cli' => 'opencode', 'model' => 'github-copilot/gpt-6-sol' }]
+    with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
+      report, = doctor(root:, executable: ->(name, *) { name == 'opencode' ? '/tools/opencode' : nil })
+
+      assert_includes report, 'openai/opencode: opencode on PATH at /tools/opencode (configured)'
+      refute_match(/^\s*opencode: opencode/, report)
     end
   end
 end

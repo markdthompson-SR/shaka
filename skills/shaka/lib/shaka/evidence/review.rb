@@ -4,7 +4,8 @@ require 'open3'
 require_relative '../workflow_version'
 require_relative '../local_review/path_guard'
 require_relative '../configuration/machine_reviewers'
-require_relative '../reviewer_selection'
+require_relative '../review_attestation'
+require_relative '../review_coverage'
 require_relative 'candidate_tree'
 require_relative 'inputs'
 require_relative 'result'
@@ -20,12 +21,10 @@ module Shaka
         raise Error, "--repository is required with --settings-ref. #{usage}" unless options[:repository]
         raise Error, "--root is required with --settings-ref. #{usage}" unless options[:root]
 
-        ref = reviewed_ref(options, action)
+        align_refs!(options) if action == 'run'
         root = safe_root(options[:root])
-        new(root:, ref:, repository: options[:repository], action:, options:).tap do |capture|
-          capture.capture_before
-          # A ledger round records it, so a settings change can permit a review of the same commit.
-          options[:ledger_settings] = capture.ledger_settings
+        new(root:, ref: options[:settings_ref], repository: options[:repository], action:, options:).tap do |capture|
+          options.merge!(capture.capture_before)
         end
       end
 
@@ -36,11 +35,6 @@ module Shaka
         ENV['PATH'] =
           LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: directory, drop_candidate: true)
         directory
-      end
-
-      def self.reviewed_ref(options, action)
-        align_refs!(options) if action == 'run'
-        options[:settings_ref]
       end
 
       def self.align_refs!(options)
@@ -64,35 +58,41 @@ module Shaka
       # The model and effort this machine fills in for the reviewer, by the rule the run applies.
       # Evidence checks replay these recorded values instead of reading another machine's list.
       def machine_values(review)
-        # The runner reads the identity through the same parser, so padding cannot split the two.
-        reviewer = @task_overrides['reviewer'] && ReviewerSelection.parse(@task_overrides['reviewer']).values.join('/')
-        machine = reviewer && Configuration::MachineReviewers.load(home: Dir.home)
+        reviewer = task_reviewer
+        machine = reviewer && Configuration::MachineReviewers.for_checkout(@root)
         return {} unless machine
 
-        applied = machine.fill(reviewer_entry(review, reviewer), reviewer).reject { |key, _| @task_overrides.key?(key) }
-        applied.transform_keys { |key| "machine_#{key}" }
+        applied(machine, review, reviewer).transform_keys { |key| "machine_#{key}" }
       end
 
-      def reviewer_entry(review, reviewer)
-        Array(review&.fetch('local_review_agents', nil)).grep(Hash).find do |entry|
-          entry.values_at(*ReviewerSelection::IDENTITY).join('/').downcase == reviewer
-        end
+      # A fresh host report ran no CLI, so a check records no fallback's values.
+      def applied(machine, review, reviewer)
+        machine.values_for(review&.fetch('local_review_agents', nil), reviewer,
+                           model: @task_overrides['model'], covered: machine.class.covered(review),
+                           fallback: @action == 'run')
+               .reject { |key, _| @task_overrides.key?(key) }
       end
 
-      # The ledger's identity of the settings that make earlier review evidence superseded: the
-      # components `evidence verify` compares, without this reviewer's own choices, so every
-      # reviewer of a commit under the same settings shares it.
-      attr_reader :ledger_settings
+      # The runner parses --reviewer the same way, so the two pick the same entry; a value it refuses fills nothing.
+      def task_reviewer
+        value = @task_overrides['reviewer']
+        value && ReviewAttestation.parse(value)
+      rescue Error
+        nil
+      end
 
       def capture_before
         @candidate_before = CandidateTree.capture(root: @root)
         @dirty_before = dirty?
-        config, shared = Inputs.capture(root: @root, ref: @ref, repository: @repository)
-        @task_overrides.merge!(machine_values(config.to_h['review']))
-        _config, @settings_before, @source_kind, @public_settings =
-          Inputs.capture(root: @root, ref: @ref, repository: @repository, task_overrides: @task_overrides)
-        @ledger_settings = Configuration::FingerprintCanonical.digest('ledger-settings',
-                                                                      shared['components'].except('source'))
+        source = Inputs.resolve_source(@root, @ref)
+        inputs = { root: @root, ref: @ref, repository: @repository, source: }
+        config, shared = Inputs.capture(**inputs)
+        @task_overrides.merge!(machine_values(config.review))
+        _, @settings_before, @source_kind, @public_settings = Inputs.capture(**inputs, task_overrides: @task_overrides)
+        raise Error, 'Review settings changed during setup. Retry the review.' unless
+          Configuration::SettingsPreview.ref(root: @root) == source[1][:preview_ref]
+
+        ledger_options(config, shared)
       end
 
       def finish(result)
@@ -109,8 +109,19 @@ module Shaka
 
       private
 
+      # Rounds on one commit share a settings identity and a snapshot of configured coverage.
+      def ledger_options(config, shared)
+        review = config.review
+        @review_policy = { ReviewCoverage::KEY => ReviewCoverage.setting(review, ReviewCoverage::KEY),
+                           ReviewCoverage::COUNT => ReviewCoverage.count(review) }
+        components = shared['components'].except('source')
+        { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings', components),
+          review_policy: @review_policy, validated_config: config }
+      end
+
       def result_fields(candidate_after, settings_after, commit_tree, changed)
-        { 'public_settings' => @public_settings, 'kind' => 'review', 'tested_tree' => commit_tree,
+        { 'public_settings' => @public_settings, 'review_policy' => @review_policy,
+          'kind' => 'review', 'tested_tree' => commit_tree,
           'settings' => @settings_before,
           'candidate_tree_before' => @candidate_before, 'candidate_tree_after' => candidate_after,
           'settings_after' => settings_after, 'inputs_changed' => changed,

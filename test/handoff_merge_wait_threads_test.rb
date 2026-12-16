@@ -9,13 +9,21 @@ class HandoffMergeWaitThreadsTest < Minitest::Test
 
   MERGE = ['awaiting-merge-approval'].freeze
 
-  def withdraws?(result) = result['owed'].any? { |item| item.include?('`attention --state none`') }
+  def withdraws?(result) = result['owed'].any? { |item| item.include?('`attention --state none --root DIR --ref SHA`') }
 
   def test_an_unanswered_thread_owes_withdrawing_the_merge_wait
     result = handoff(labels: MERGE, threads: [thread('T1', replies: ['reviewer'])])
 
     assert_includes result['owed'], 'Reply on review threads waiting for an answer: T1.'
     assert withdraws?(result)
+  end
+
+  def test_qa_feedback_owes_withdrawing_the_wait_with_trusted_settings
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'],
+                     threads: [thread('T1', replies: ['reviewer'])])
+
+    assert withdraws?(result)
+    assert(result['owed'].any? { |item| item.include?('awaiting-qa is set') })
   end
 
   def test_answered_threads_leave_the_merge_wait_alone

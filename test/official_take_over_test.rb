@@ -50,10 +50,17 @@ class OfficialTakeOverTest < Minitest::Test
     assert_links_point_at(@root)
   end
 
-  def test_take_over_without_another_owner_refuses
-    output, status = invoke('--directory', @second, '--take-over')
+  def test_take_over_without_an_owner_explains_how_to_complete_a_fresh_install
+    options = ['--directory', @second, '--repository', @remote, '--skills-dir', @skills_dir]
+    output, status = invoke(*options, '--take-over')
     refute_predicate status, :success?
     assert_includes output, 'No other registered checkout owns the Shaka links'
+    assert_match(/Next:.*without --take-over/, output)
+    refute_path_exists @second
+
+    recovery, result = invoke(*options)
+    assert_predicate result, :success?, recovery
+    assert_equal File.join(File.realpath(@second), 'skills/shaka'), File.realpath(@destination)
   end
 
   def test_take_over_rejects_maintenance_and_host_selection

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../review_attestation'
 require_relative 'assessment'
 require_relative 'bundle'
 
@@ -72,7 +73,7 @@ module Shaka
     def recommendation_available?(entry, rounds)
       ref = entry.recommendation
       rounds.any? do |round|
-        round['head'] == ref['head'] && round['reviewer'].casecmp?(ref['reviewer']) &&
+        round['head'] == ref['head'] && ReviewAttestation.matches?(round['reviewer'], ref['reviewer']) &&
           round.fetch('findings', []).any? do |finding|
             finding['id'] == entry.finding && finding['reported_as'] == ref['reported_as']
           end

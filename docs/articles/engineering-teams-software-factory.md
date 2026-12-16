@@ -4,7 +4,7 @@ Steve Yegge’s agents overwhelmed his players with features, his accountant wit
 
 The more work you hand to agents, the more decisions someone has to make. Which changes are worth doing? Who reviews them? Who decides when they’re ready to ship? A factory that handles those questions across engineering and operations will naturally grow around the company that runs it.
 
-There’s a smaller problem most engineering teams can solve first. When I give an agent a task, I want a pull request I can make a decision on without reopening the chat and reconstructing what happened.
+When I give an agent a task, I want to decide what to do from the pull request. I shouldn't have to reopen the chat to reconstruct what happened.
 
 ## The work between “I fixed it” and “ready to merge”
 

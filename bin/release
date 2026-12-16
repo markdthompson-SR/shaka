@@ -8,6 +8,7 @@ require_relative '../lib/shaka_release/publish'
 
 USAGE = <<~TEXT
   Usage: bin/release prepare --shaka PATH --out DIR (--behavior-records FILE... | --skip-behavior-gate)
+                             (--comparison URL | --skip-candidate-comparison)
          bin/release publish --approval FILE [--dry-run]
 TEXT
 
@@ -25,6 +26,12 @@ parser = OptionParser.new do |cli|
     cli.on('--skip-behavior-gate', 'Publish without the behavior gate and say so in the notes') do
       options[:skip_behavior_gate] = true
     end
+    cli.on('--comparison URL', 'Link to notes comparing this vX.Y.Z.rc.N candidate with the last release') do |link|
+      options[:comparison] = link
+    end
+    cli.on('--skip-candidate-comparison', 'Release main without a candidate test and say so in the notes') do
+      options[:skip_candidate_comparison] = true
+    end
   when 'publish'
     cli.on('--approval FILE', 'The approval.json that prepare wrote') { options[:approval] = it }
     cli.on('--dry-run', 'Report what is published and what remains, and change nothing') { options[:dry_run] = true }
@@ -38,6 +45,8 @@ begin
     abort parser.to_s unless options[:shaka] && options[:out]
     approval = ShakaRelease::Prepare.new(root: Dir.pwd, **options).run
     puts JSON.pretty_generate(approval)
+    notes = approval.dig('candidate_comparison', 'evidence')
+    puts "\nRead the comparison notes before approving: #{notes}" if notes
     puts "\nAsk for approval of this commit and these digests, then run:"
     puts "bin/release publish --approval #{File.join(File.dirname(approval.fetch('gem')), 'approval.json').shellescape}"
   when 'publish'

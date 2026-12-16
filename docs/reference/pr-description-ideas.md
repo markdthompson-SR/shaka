@@ -5,11 +5,11 @@
 recounted the numbers. Codex and a fresh Claude session reviewed it before
 publication. Idea 6 was updated on 2026-11-04 (UTC), after Shaka added a readback.*
 
-A Shaka pull request (PR) description has two jobs. It shows what the PR is trying
-to do, and it shows that the verification is adequate for that goal
+A Shaka pull request (PR) description explains the goal and shows how the
+verification supports it
 ([#421 plan](https://github.com/shakacode/shaka/issues/421#issuecomment-6205960445)).
-This page records where the ideas for those jobs came from, what Shaka built, and
-how each held up. For how Shaka works with those sources today, read
+Each example traces an idea to its source and shows how Shaka used it. For
+Shaka's current use of those ideas, read
 [the analysis](../articles/shaka-with-pstack-and-agent-skills.md).
 
 ![Before and after. #543, merged 2026-10-15, shows a summary, a checkpoint status, and a free-form table of areas and results; nothing states the problem, what was left out, or what went untested. #974, merged 2026-10-29, shows a recommendation with links, a summary, an Intent block with Why, Task, Root cause, Safe because, Review effort 2 of 5 with its floor, and Scope, then Verification with a Shaka-written validation and review line and a Setup gaps line saying 1 of 2 configured reviewers completed. Its checks and Not verified line are folded under Evidence and limitations. A note says #984 later found the Setup gaps line wrong: both reviewers ran, and the agent passed one result. Tags name Tan as the source for Intent, and Osmani as the source for the review floor and validation line, by the orchestrating session's account.](../img/pr-description-before-after.svg)
@@ -310,7 +310,7 @@ predates this work.
 - **A verifier kept from the writer's account:** factory's verifier ignores any
   narrative it receives. Shaka's reviewers receive the task's stated goal.
 - **Stop rules:** factory halts a run when gates fail twice on one item. In Shaka, two
-  repair rounds without convergence prompt a reassessment, and a cap limits reviewed
+  repair rounds without convergence prompt a reassessment, and an optional cap limits reviewed
   commits.
 
 ## Where Tan and Osmani agree and differ

@@ -1,7 +1,10 @@
 # 0005: Which local reviewers a machine is expected to run
 
 Status: accepted on 2026-10-26. Decision 1 shipped in #917; decisions 2 and 3 ship with
-the machine reviewer list.
+the machine reviewer list. Decision 2's matching rule was amended for
+[issue #1562](https://github.com/shakacode/shaka/issues/1562), and
+[issue #1565](https://github.com/shakacode/shaka/issues/1565) superseded decision 2's
+no-new-reviewers and notice-narrowing bounds; see the amendments below.
 Date: 2026-10-25. Tracks [issue #882](https://github.com/shakacode/shaka/issues/882).
 
 ## Context
@@ -167,3 +170,42 @@ The maintainer approved both decisions on 2026-10-26, as two PRs in order:
 
 1. Decision 1, which fixes the reported symptom in this repository.
 2. Decision 2, with machine `model` and `effort`, after decision 1 merges.
+
+## Amendment: match by CLI and model (#1562)
+
+Settled with the maintainer on 2026-12-09 in
+[issue #1562](https://github.com/shakacode/shaka/issues/1562#issuecomment-7572349616).
+It replaces decision 2's first bullet:
+
+- A machine entry names its reviewer by `cli` or by `provider` and `model_family`, as
+  repository entries do since #1557. It matches a repository entry for the same CLI unless
+  both name a model and the models differ, compared without case. Several entries may
+  share a CLI with different models; the first match in the file applies, and the same CLI
+  and model twice makes the file malformed. A model the task names counts as the
+  repository's for matching, so a machine entry for one model never lends its effort to
+  a run of another. Doctor's notices, its unused-entry note, the
+  startup probe, the review runner, and review evidence all use this one rule
+  (`MachineReviewers#match`).
+- Machine values get no special hiding. Reviewer models, effort, and providers are not
+  private, so the published review shows the effort that ran and the model its usage
+  reports, as for any reviewer. The evidence settings snapshot still records every model
+  string, from the machine, the task, or the opening check, as `REDACTED`; that is its
+  general rule for free-form strings, not a machine-list rule.
+
+An entry that matches no repository entry is still ignored here;
+[#1565](https://github.com/shakacode/shaka/issues/1565) makes it a fallback reviewer.
+
+## Amendment: fallback reviewers and doctor notices (#1565)
+
+Shipped in [#1589](https://github.com/shakacode/shaka/pull/1589) for
+[issue #1565](https://github.com/shakacode/shaka/issues/1565). It supersedes two parts of
+decision 2:
+
+- An unmatched machine entry that can start and fits `provider_coverage` now acts as a
+  fallback reviewer when repository reviewers cannot fill a round, instead of being
+  ignored; `doctor` names each unmatched entry as a fallback or says why it is not one,
+  and warns when a fallback's CLI is missing.
+- The machine list no longer narrows `doctor` setup notices or turns warnings back on for
+  reviewers excluded by `provider_coverage`: `doctor` warns about every missing repository
+  reviewer that automatic selection can pick and every missing fallback, while optional
+  reviewers outside `provider_coverage` keep no setup warning.

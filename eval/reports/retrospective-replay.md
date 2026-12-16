@@ -1,10 +1,11 @@
 # Retrospective procedure replay, #456
 
-These are two simulated agent trials of the
+The agent ran two simulated trials of the
 [retrospective procedure](../../skills/shaka/references/retrospective.md)
 against invented, public-safe session summaries. The first used the procedure as
 first committed at `7d97a386`; the second used the skill as committed at
-`eb2f2753`, through its entry point. Neither is a real-session trial or establishes practical benefit.
+`eb2f2753`, through its entry point. Practical benefit still needs evidence
+from a real session.
 [Issue #456](https://github.com/shakacode/shaka/issues/456) still requires one
 maintainer-selected real-session trial before that claim.
 

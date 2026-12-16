@@ -8,6 +8,7 @@ require_relative 'checkout_owned_worktree'
 require_relative 'checkout_record'
 require_relative 'checkout_validation'
 require_relative 'directory_safety'
+require_relative 'line_endings'
 require_relative 'locations'
 require_relative 'package'
 require_relative 'release_checkout'
@@ -24,6 +25,7 @@ module Shaka
       include CheckoutRecord
       include CheckoutValidation
       include ReleaseCheckout
+      include LineEndings
 
       REPOSITORY = 'https://github.com/shakacode/shaka.git'
       RECORD = Locations::RECORD
@@ -56,11 +58,8 @@ module Shaka
       def update(&)
         return check_release if release?
 
-        reaching('origin') do
-          git('fetch', '--quiet', 'origin', @branch)
-        end
-        validate
-        candidate = git('rev-parse', "refs/remotes/origin/#{@branch}")
+        refuse_line_ending_conversion(:update)
+        candidate = fetch_candidate
         refuse_rewrite(candidate)
         stage(candidate, &)
         write_record(@record.merge('pending_revision' => candidate))
@@ -68,6 +67,12 @@ module Shaka
       end
 
       def pending? = @record['pending_revision'] == revision
+
+      def fetch_candidate
+        reaching('origin') { git('fetch', '--quiet', 'origin', @branch) }
+        validate
+        git('rev-parse', "refs/remotes/origin/#{@branch}")
+      end
 
       def save(targets, identity)
         data = { 'schema_version' => 1, 'directory' => @root, 'repository' => @repository,
@@ -112,8 +117,12 @@ module Shaka
 
         @branch ||= 'main'
         reaching(@repository) do
-          git('clone', *ReleaseCheckout.clone_config, '--quiet', '--branch', @branch, '--', @repository, @root)
+          git('clone', *ReleaseCheckout.clone_config, '--quiet', '--no-checkout', '--branch', @branch, '--',
+              @repository, @root)
         end
+        refuse_line_ending_conversion(:install, like: 'clone')
+        # The clone already pointed HEAD at the branch, so no branch name is parsed here.
+        git('checkout', '--quiet', 'HEAD', like: 'clone')
       end
     end
   end

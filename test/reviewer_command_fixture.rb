@@ -6,7 +6,7 @@ require 'open3'
 require 'tmpdir'
 require 'yaml'
 
-# Stub claude, codex, and grok CLIs. Reviewer selection skips a CLI missing from PATH, so tests that
+# Stub claude, codex, grok, and opencode CLIs. Reviewer selection skips a CLI missing from PATH, so tests that
 # expect a listed reviewer to be chosen put these first to stay independent of the test machine.
 module ReviewerCliStubs
   def self.path(rest = ENV.fetch('PATH')) = "#{directory}:#{rest}"
@@ -17,7 +17,7 @@ module ReviewerCliStubs
 
     @pid = Process.pid
     @directory = Dir.mktmpdir('shaka-reviewer-clis')
-    %w[claude codex grok].each do |name|
+    %w[claude codex grok opencode].each do |name|
       File.write(File.join(@directory, name), "#!/bin/sh\nexit 1\n")
       File.chmod(0o700, File.join(@directory, name))
     end

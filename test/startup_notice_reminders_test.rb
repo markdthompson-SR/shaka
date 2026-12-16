@@ -109,3 +109,35 @@ class StartupNoticeRemindersTest < Minitest::Test
     refute_includes error, 'not recorded'
   end
 end
+
+class HelpStartupNoticeTest < Minitest::Test
+  include StartupNoticeSupport
+
+  # Help skips startup notices. merge --help with SHAKA_NOTICES=off also leaves the update cache unchanged.
+  def test_help_skips_startup_notices_and_preserves_update_cache
+    script = install_registered_helper
+    remember('available', at: Time.now)
+    cache = Shaka::UpdateCheck::Cache.path(@home)
+    before = File.read(cache)
+
+    [[nil, %w[help]], ['off', %w[merge --help]]].each do |notices, args|
+      assert_quiet_help(script, notices, args, cache, before)
+    end
+  end
+
+  private
+
+  def install_registered_helper
+    FileUtils.cp_r(File.join(Shaka::StartupNotice::ROOT, 'skills/shaka'), File.join(@root, 'skills'))
+    File.write(File.join(@root, '.git/shaka-ruby'), "#{RbConfig.ruby}\n")
+    File.join(@root, 'skills/shaka/scripts/shaka')
+  end
+
+  def assert_quiet_help(script, notices, args, cache, before)
+    env = { 'HOME' => @home, 'SHAKA_NOTICES' => notices, 'SHAKA_CALL_LOG' => 'off' }
+    _output, error, status = Open3.capture3(env, *shaka_command(script), *args)
+    assert_predicate status, :success?, error
+    assert_empty error
+    assert_equal before, File.read(cache)
+  end
+end

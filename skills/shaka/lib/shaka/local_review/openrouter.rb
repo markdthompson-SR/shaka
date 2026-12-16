@@ -39,8 +39,9 @@ module Shaka
       prompt.is_a?(String) && prompt.dup.force_encoding(Encoding::UTF_8).valid_encoding?
     end
 
-    def self.credentials_error
-      key = ENV.fetch('OPENROUTER_API_KEY', '').b
+    # Doctor and selection read the same check, so a key the adapter refuses never counts as set up.
+    def self.credentials_error(key = ENV.fetch('OPENROUTER_API_KEY', ''))
+      key = key.to_s.b
       return ['OPENROUTER_API_KEY is missing', 'credentials_missing'] if key.strip.empty?
 
       ['OPENROUTER_API_KEY contains invalid characters', 'credentials_invalid'] unless key.match?(/\A[\x21-\x7e]+\z/)
@@ -120,6 +121,7 @@ module Shaka
     def openrouter_result(result)
       return invalid('OpenRouter returned non-object JSON') unless result.is_a?(Hash)
 
+      @options[:reviewer_started] = true if generated_review?(result)
       capture_openrouter_usage(result)
       return failure('OpenRouter reported an API error; no retry or model substitution') if result['error']
 
@@ -127,6 +129,17 @@ module Shaka
       return invalid('OpenRouter returned an incomplete review') unless choice && choice['finish_reason'] == 'stop'
 
       write_openrouter_report(choice['message'])
+    end
+
+    # An API error can follow generation. A transport error alone proves no start.
+    def generated_review?(result)
+      usage = result['usage']
+      tokens = OpenrouterUsage.counter(usage['completion_tokens']) if usage.is_a?(Hash)
+      return true if tokens&.positive?
+
+      message = openrouter_choice(result['choices'])&.fetch('message', nil)
+      text = message['content'] if message.is_a?(Hash)
+      text.is_a?(String) && !text.strip.empty?
     end
 
     def openrouter_choice(choices)

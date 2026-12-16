@@ -5,10 +5,10 @@ description: Establish the current Codex chat as the Shaka Master Control Tower,
 
 # Master Control Tower
 
-Invoke `$mct` with no arguments in the Codex chat intended to coordinate your
-repositories. The current chat is the only setup subject. This request authorizes
-its title, pin, and replies to repository tower registrations. It grants no worker
-start, scheduled work, backlog implementation, or repository merge authority.
+Use `$mct` with no arguments to set up the current Codex chat as the master.
+Setup authorizes its title, pin, and replies to repository tower registrations.
+Worker starts, scheduled work, backlog implementation, and merges require
+separate authority.
 
 **Host and source.** Require Codex native chat and project tools. If unavailable,
 stop with `MCT setup error: host task tools are unavailable` and point to the

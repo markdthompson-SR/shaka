@@ -133,7 +133,7 @@ class SeamPointerTest < Minitest::Test
 
     assert_includes output, '## Shaka configuration'
     assert_includes commands, 'gh repo view --json owner,visibility,defaultBranchRef'
-    refute_includes commands, 'gh repo view OWNER/REPO --json owner,visibility,defaultBranchRef'
+    assert_includes commands, 'shaka repo view OWNER/REPO'
     assert_includes commands, 'shaka seam check --root . --ref SHA'
     assert_includes commands, 'shaka seam check --root . --local'
     refute_includes output, 'Shaka V2'

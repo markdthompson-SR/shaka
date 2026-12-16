@@ -4,42 +4,13 @@ require_relative 'test_helper'
 require 'json'
 require 'shellwords'
 require_relative 'release_preflight_helpers'
-require_relative 'support/release_behavior_fixture'
-
-# Inputs for the release prepare tests: behavior batches and a validation helper.
-module ReleasePrepareInputs
-  def write_behavior_records
-    _commit, records = ReleaseBehaviorFixture::Records.passing(File.join(@root, 'skills/shaka'))
-    path = File.join(@directory, 'release-records.json')
-    File.write(path, JSON.generate(records))
-    path
-  end
-
-  # Answers `evidence run` with the fixture's result and passes every other call to the real helper.
-  def fake_helper
-    path = File.join(@directory, 'helper')
-    File.write(path, <<~RUBY)
-      #!#{RbConfig.ruby}
-      exec(#{File.join(ReleasePreflightHelpers::ROOT, 'skills/shaka/scripts/shaka').inspect}, *ARGV) unless ARGV.first(2) == %w[evidence run]
-      print File.read(#{@validation.inspect})
-    RUBY
-    File.chmod(0o755, path)
-    path
-  end
-
-  # The printed next step survives a path with spaces when pasted into a shell.
-  def assert_publish_hint(approval)
-    assert_equal ['bin/release', 'publish', '--approval', approval], Shellwords.split(@output.lines.last)
-  end
-end
+require_relative 'support/release_prepare_inputs'
 
 # Each fixture builds a gem, so related cases share one test. The command runs in a child
 # process because loading the fixture's gemspec redefines Shaka::VERSION.
 class ReleasePrepareTest < Minitest::Test
   include ReleasePreflightHelpers
   include ReleasePrepareInputs
-
-  RELEASE = File.join(ROOT, 'bin/release')
 
   def test_writes_an_approval_for_the_built_gem_without_changing_the_checkout
     approval = prepare('--shaka', fake_helper, '--skip-behavior-gate')
@@ -58,6 +29,11 @@ class ReleasePrepareTest < Minitest::Test
     # The helper's evidence run result is saved and bound.
     assert_equal "#{out}/validation.json", approval.fetch('validation')
     assert_equal Digest::SHA256.file(@validation).hexdigest, approval.fetch('validation_sha256')
+  end
+
+  def test_a_skipped_candidate_comparison_is_recorded
+    approval = prepare('--skip-behavior-gate', '--skip-candidate-comparison')
+    assert_equal [nil, { 'status' => 'skipped' }], approval.values_at('candidate', 'candidate_comparison')
   end
 
   def test_a_passing_behavior_batch_is_recorded_with_its_checker_result
@@ -115,27 +91,5 @@ class ReleasePrepareTest < Minitest::Test
     execute('git', '-c', 'user.name=Release Test', '-c', 'user.email=test@example.com', 'commit', '-qam', 'Drop')
     execute('git', 'push', '-q', 'origin', 'HEAD:refs/heads/main')
     assert_refused_prepare('no entry for 0.1.0.pre.99', '--skip-behavior-gate')
-  end
-
-  private
-
-  def run_prepare(*arguments)
-    # Each run needs a new output directory unless the test chose one.
-    @used_out = @out || File.join(@directory, "release out #{@runs = @runs.to_i + 1}")
-    arguments = ['--shaka', fake_helper, *arguments] unless arguments.include?('--shaka')
-    Open3.capture3(RbConfig.ruby, RELEASE, 'prepare', '--out', @used_out, *arguments, chdir: @root)
-  end
-
-  def prepare(*)
-    output, error, status = run_prepare(*)
-    assert_predicate status, :success?, error
-    @output = output
-    JSON.parse(output[/\A\{.*?^\}/m])
-  end
-
-  def assert_refused_prepare(message, *)
-    _output, error, status = run_prepare(*)
-    refute_predicate status, :success?
-    assert_includes error, message
   end
 end

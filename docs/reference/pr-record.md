@@ -1,7 +1,7 @@
 # PR record details
 
-Use the [decision guide](../pr-verification.md) for the main reading path.
-This reference explains fields and exceptions you may encounter.
+Start with the [decision guide](../pr-verification.md) when deciding what to
+do with a PR.
 
 ## Verification results
 
@@ -34,8 +34,14 @@ checkout path, and new individual setups hide it. You can
 [change either](../settings.md#wipinclude_checkout_path).
 
 The **Code Review** link opens the review record. Check coverage, unresolved
-findings, and the number of rounds; repeated rounds can signal work worth
+findings, and the number of rounds. Repeated rounds can signal work worth
 investigating. Detailed findings remain available for later agent analysis.
+
+After a documentation-only update on a same-repository PR, find the original
+validation result and tested commit under **Evidence and limitations**. Open
+**Code Review** for the reviewers of the new commit, any configured coverage or
+sandbox gaps, and the review findings. A permitted review skip appears in the
+PR evidence with its reason.
 
 <a id="human-review"></a>
 
@@ -52,15 +58,19 @@ one of the repository's [`high_risk_areas`](../settings.md#high_risk_areas) alwa
 counts as high. Under `auto`, [`merge.auto_merge_max_risk`](../settings.md#mergeauto_merge_max_risk)
 sets the highest rating the agent merges without you; the default is low.
 
-The **Risk and review** section follows Intent and precedes Verification. It says what the level asks
-of you, then lists:
+The **Risk and review** section follows Intent and precedes Verification. It shows
+the rating and the information specific to this PR:
 
 - **Flagged by the implementer**: code needing particular attention, each with its reason.
-- The checkpoint reviewer's reasons, quoted. When a high-risk area raised the level, the
-  section names the file and area and shows the reviewer's own rating. Low-risk
-  reasons are folded.
+- The checkpoint reviewer's reasons, quoted. When a rule determines the rating,
+  the first matching rule and file appear beside it. Low-risk reasons are folded.
 - Your repository's own risk record, folded, when your
   [PR evidence guide](../settings.md#project_guidance) asks for one.
+
+The checkpoint shows the matching rule and the reviewer's reasons. Open
+**Risk definition** in the checkpoint for general review guidance. If the checkpoint lists
+**What automatic merging would do**, expand it to see additional reasons the PR
+would be held, such as a hold label or a size limit.
 
 Until the checkpoint rates the current commit, the level reads **not rated yet**.
 When Shaka reads no repository settings, because the repository has none or the agent
@@ -92,11 +102,15 @@ to review and starts any automated review that skips drafts. Shaka never asks yo
 merge a draft.
 
 The reviewer's conclusion is **Proceed**, **Simplify/reframe**, or **Do not merge**.
+The verification verdict names the weakest claim and the suggested check.
 Substantive unresolved concerns hold readiness and `auto` even when checks pass.
 With **Proceed**, you can explicitly accept a listed concern; the agent records
-it under **Concerns recorded as accepted by the maintainer**. Shaka checks that
-decisions are recorded, not who made them or whether they are sound. Acceptance
-does not override **Simplify/reframe** or **Do not merge**.
+it under **Concerns recorded as accepted by the maintainer**. With **Simplify/reframe**,
+you can also override the verdict to ship the same commit once every listed concern is
+accepted; the agent records that decision under **Verdict override recorded by the
+maintainer** and keeps the reviewer's verdict visible. Shaka checks that
+decisions are recorded, not who made them or whether they are sound. Neither overrides
+**Do not merge**.
 
 The checkpoint also judges verification as **Adequate**, **Adequate, with gaps the
 reviewer judged acceptable**, **Inadequate**, or **Cannot judge**. The reviewer's
@@ -159,9 +173,13 @@ hold the merge. Failed optional checks return work to you, except one the agent 
 as failing on the PR's target branch too ([failures the target branch shares](../working-with-shaka.md#choose-a-merge-policy)). An `auto` merge normally
 gets the `auto-merged` label; queued merges and failed label writes are exceptions.
 
-If GitHub needs a branch update, the agent revalidates and reviews the new commit.
-Your decision carries forward if the approved behavior is preserved. A branch
-rule may still require fresh GitHub approval. Changed behavior returns to you.
+If GitHub needs a branch update, the agent refreshes the PR's evidence and
+review. On a same-repository PR, prior local results and accepted limitations
+can still apply when a changelog or other documentation edit is the only change
+to the PR's patch.
+Required checks apply to the new commit. Your decision carries forward if the
+approved behavior is preserved. A branch rule may still require fresh GitHub
+approval. Changed behavior returns to you.
 
 ## Fixes after review
 
@@ -174,7 +192,8 @@ required checks; the other rows rely on the agent. See
 | Part | After the fix |
 | --- | --- |
 | The finding's thread | A reply with how the problem was reproduced, and the fix commit |
-| Repository validation and required checks | Run again on the new commit |
+| Local validation | Rerun affected checks. A documentation-only fix on a same-repository PR can reuse prior local results. |
+| Required checks | Apply to the new commit |
 | Local review | The configured reviewers review the new commit |
 | Checkpoint | Run again; merging needs a checkpoint, or your explicit skip, for that commit |
 | Code walkthrough | Reused, with only the affected steps rewritten, when the commit repairs specific findings and leaves the goal, scope, dependencies, and settings unchanged |
@@ -217,9 +236,10 @@ PR title and an empty body.
 
 ## Visual evidence
 
-When reviewers need to compare before and after, one annotated image puts both
-views side by side. The original captures can go in collapsed details.
-Recordings can show a flow and animations. The explanation names what was tested
+For changes to an existing screen or page, one annotated image puts Before and After
+side by side with numbered callouts, and the original captures go in
+collapsed details. Brand-new screens with no comparable before view lead with an
+annotated after capture. Recordings can show a flow and animations. The explanation names what was tested
 and what remains unverified. When the agent posted a UI check, the **Screenshots** link
 beside **Checkpoint** at the top of the description opens the latest one. The link appears
 when the same GitHub account publishes both. The check's heading names the commit it shows.
@@ -261,7 +281,8 @@ guidance, not findings to fix. For the duplicate-refund fix:
 > retry job only call it.
 
 When a newer walkthrough replaces an older one, it deletes the older notes nobody
-replied to, so they do not repeat as duplicates. Notes with a reply stay. Reply to a note
+replied to, so they do not repeat as duplicates, except in a
+[cloud session](../cloud-sessions.md#reviewers-in-the-cloud). Notes with a reply stay. Reply to a note
 like any review comment, then ask your agent to answer it; it replies and resolves
 the thread.
 

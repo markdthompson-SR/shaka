@@ -1,0 +1,288 @@
+# How every reader reads the closing REVIEWED line and the shaka:local-reviewers marker.
+# test/review_evidence_table_test.rb runs each row through Shaka::ReviewAttestation, every Ruby
+# reader, and the packaged Claude workflow's depth and result steps. HEAD and OTHER stand for
+# full commit SHAs; the depth and result steps look for HEAD.
+#
+# Attestation columns:
+#   reading   what ReviewAttestation.read finds, or null; `by` is the text between BY and EFFORT
+#   identity  the reviewer it names, so merge evidence, history, and replies accept it, or false.
+#             An old PROVIDER/FAMILY line names its CLI with no model.
+#   closing   effort and count text the ledger and comment read, when they differ from the reading
+#   depth     the depth step accepts it closing an otherwise valid local review comment
+#   hosted    the result step accepts it as claude[bot]'s report for HEAD
+attestations:
+  - name: closing line
+    body: "Report.\n\nREVIEWED HEAD BY openai/codex EFFORT high FINDINGS 2\n"
+    reading: { head: HEAD, by: openai/codex, effort: high, findings: 2 }
+    identity: { cli: codex, provider: openai }
+    depth: true
+    hosted: false
+  - name: CRLF line endings
+    body: "Report.\r\n\r\nREVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0\r\n"
+    reading: { head: HEAD, by: openai/codex, effort: high, findings: 0 }
+    identity: { cli: codex, provider: openai }
+    depth: true
+    hosted: false
+  - name: mixed-case reviewer and UNKNOWN effort
+    body: "REVIEWED HEAD BY OpenAI/Codex EFFORT UNKNOWN FINDINGS 0\n"
+    reading: { head: HEAD, by: OpenAI/Codex, effort: UNKNOWN, findings: 0 }
+    identity: { cli: codex, provider: OpenAI }
+    depth: true
+    hosted: false
+  - name: family with an inner space
+    body: "REVIEWED HEAD BY anthropic/claude opus EFFORT high FINDINGS 1\n"
+    reading: { head: HEAD, by: anthropic/claude opus, effort: high, findings: 1 }
+    identity: { cli: anthropic/claude opus, provider: anthropic }
+    depth: false
+    hosted: false
+  - name: padded old reviewer
+    body: "REVIEWED HEAD BY OpenAI / Codex EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, by: OpenAI / Codex, effort: high, findings: 0 }
+    identity: { cli: codex, provider: OpenAI }
+    depth: false
+    hosted: false
+  - name: reviewer without a family
+    body: "REVIEWED HEAD BY codex EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, by: codex, effort: high, findings: 0 }
+    identity: false
+    depth: true
+    hosted: false
+  - name: reviewer holding a tab
+    body: "REVIEWED HEAD BY a\tb EFFORT UNKNOWN FINDINGS 0\n"
+    reading: { head: HEAD, by: "a\tb", effort: UNKNOWN, findings: 0 }
+    identity: false
+    depth: true
+    hosted: false
+  - name: zero-padded count
+    body: "REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 01\n"
+    reading: { head: HEAD, by: openai/codex, effort: high, findings: 1 }
+    identity: { cli: codex, provider: openai }
+    closing: { effort: high, findings: "01" }
+    depth: true
+    hosted: false
+  - name: only the last line counts
+    body: "REVIEWED OTHER BY openai/codex EFFORT high FINDINGS 0\nMore.\nREVIEWED HEAD BY openai/codex EFFORT low FINDINGS 3\n"
+    reading: { head: HEAD, by: openai/codex, effort: low, findings: 3 }
+    identity: { cli: codex, provider: openai }
+    depth: true
+    hosted: false
+  - name: another head
+    body: "REVIEWED OTHER BY openai/codex EFFORT high FINDINGS 1\n"
+    reading: { head: OTHER, by: openai/codex, effort: high, findings: 1 }
+    identity: { cli: codex, provider: openai }
+    depth: false
+    hosted: false
+  - name: labeled line without a model
+    body: "Report.\n\nREVIEWED HEAD BY codex PROVIDER openai EFFORT UNKNOWN FINDINGS 1\n"
+    reading: { head: HEAD, by: codex PROVIDER openai, effort: UNKNOWN, findings: 1 }
+    identity: { cli: codex, provider: openai }
+    depth: true
+    hosted: false
+  - name: labeled line with a model holding a slash
+    body: "REVIEWED HEAD BY opencode MODEL anthropic/claude-fable-5 PROVIDER anthropic EFFORT high FINDINGS 2\n"
+    reading: { head: HEAD, by: opencode MODEL anthropic/claude-fable-5 PROVIDER anthropic, effort: high, findings: 2 }
+    identity: { cli: opencode, model: anthropic/claude-fable-5, provider: anthropic }
+    depth: true
+    hosted: false
+  - name: labeled line keeps the settings spelling
+    body: "REVIEWED HEAD BY Claude MODEL Claude-Sonnet-5-5 PROVIDER Anthropic EFFORT low FINDINGS 0\n"
+    reading: { head: HEAD, by: Claude MODEL Claude-Sonnet-5-5 PROVIDER Anthropic, effort: low, findings: 0 }
+    identity: { cli: Claude, model: Claude-Sonnet-5-5, provider: Anthropic }
+    depth: true
+    hosted: false
+  - name: labeled line without a provider
+    body: "REVIEWED HEAD BY claude MODEL claude-sonnet-5-5 EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, by: claude MODEL claude-sonnet-5-5, effort: high, findings: 0 }
+    identity: false
+    depth: false
+    hosted: false
+  - name: labels out of order
+    body: "REVIEWED HEAD BY claude PROVIDER anthropic MODEL claude-sonnet-5-5 EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, by: claude PROVIDER anthropic MODEL claude-sonnet-5-5, effort: high, findings: 0 }
+    identity: false
+    depth: false
+    hosted: false
+  - name: labeled line with an empty model
+    body: "REVIEWED HEAD BY claude MODEL  PROVIDER anthropic EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, by: claude MODEL  PROVIDER anthropic, effort: high, findings: 0 }
+    identity: false
+    depth: false
+    hosted: false
+  - name: old line whose family holds a label word, read as earlier releases read it
+    body: "REVIEWED HEAD BY anthropic/claude PROVIDER anthropic EFFORT high FINDINGS 0\n"
+    reading: { head: HEAD, by: anthropic/claude PROVIDER anthropic, effort: high, findings: 0 }
+    identity: { cli: anthropic/claude PROVIDER anthropic, provider: anthropic }
+    depth: false
+    hosted: false
+  - name: labeled line followed by text
+    body: "REVIEWED HEAD BY codex PROVIDER openai EFFORT high FINDINGS 0\nReview could not be completed\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: text after the line
+    body: "REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0\nReview could not be completed\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: quoted inside a sentence
+    body: "Quoted: `REVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0`\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: lowercase keyword
+    body: "reviewed HEAD BY openai/codex EFFORT high FINDINGS 0\n"
+    reading: null
+    identity: false
+    closing: { effort: high, findings: "0" }
+    depth: false
+    hosted: false
+  - name: abbreviated commit
+    body: "REVIEWED 1b571dc BY openai/codex EFFORT high FINDINGS 4\n"
+    reading: null
+    identity: false
+    closing: { effort: high, findings: "4" }
+    depth: false
+    hosted: false
+  - name: placeholder count
+    body: "REVIEWED HEAD BY openai/codex EFFORT high FINDINGS <n>\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: hosted report
+    body: "Review complete.\n\nREVIEWED HEAD BY claude MODEL claude-opus-5-5 PROVIDER anthropic FINDINGS 0\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: true
+  - name: hosted report that does not know its model
+    body: "REVIEWED HEAD BY claude MODEL UNKNOWN PROVIDER anthropic FINDINGS 1\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: true
+  - name: hosted report followed by text
+    body: "REVIEWED HEAD BY claude MODEL claude-opus-5-5 PROVIDER anthropic FINDINGS 0\nReview could not be completed\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: hosted report for another head
+    body: "REVIEWED OTHER BY claude MODEL claude-opus-5-5 PROVIDER anthropic FINDINGS 2\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+  - name: hosted report without a model
+    body: "REVIEWED HEAD BY anthropic/claude FINDINGS 0\n"
+    reading: null
+    identity: false
+    depth: false
+    hosted: false
+
+# Marker columns:
+#   reviewers  when present, ReviewAttestation.marker(head, reviewers) renders line; rows without it are
+#              markers earlier releases wrote, which readers still meet on open PRs, or markers Shaka never writes
+#   header     LocalReviewEvidence.pending_count reads a header holding this line
+#   claude     the depth step takes the short pass: Claude reviewed HEAD locally
+markers:
+  - name: two reviewers
+    head: HEAD
+    line: "<!-- shaka:local-reviewers HEAD openai/codex anthropic/claude -->"
+    header: true
+    claude: true
+  - name: Claude alone
+    head: HEAD
+    line: "<!-- shaka:local-reviewers HEAD anthropic/claude -->"
+    header: true
+    claude: true
+  - name: without Claude
+    head: HEAD
+    line: "<!-- shaka:local-reviewers HEAD openai/codex -->"
+    header: true
+    claude: false
+  - name: another head
+    head: OTHER
+    line: "<!-- shaka:local-reviewers OTHER anthropic/claude -->"
+    header: true
+    claude: false
+  - name: capitalized provider
+    line: "<!-- shaka:local-reviewers HEAD Anthropic/Claude -->"
+    header: true
+    claude: false
+  - name: no reviewers
+    line: "<!-- shaka:local-reviewers HEAD -->"
+    header: true
+    claude: false
+  - name: misspelled marker
+    line: "<!-- shaka:local-reviewer HEAD anthropic/claude -->"
+    header: false
+    claude: false
+  - name: labeled reviewers
+    head: HEAD
+    reviewers:
+      - { cli: opencode, model: anthropic/claude-fable-5, provider: anthropic }
+      - { cli: codex, provider: openai }
+    line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[{\"cli\":\"opencode\",\"model\":\"anthropic/claude-fable-5\",\"provider\":\"anthropic\"},{\"cli\":\"codex\",\"provider\":\"openai\"}]} -->"
+    header: true
+    claude: true
+  - name: one CLI with two models
+    head: HEAD
+    reviewers:
+      - { cli: claude, model: claude-sonnet-5-5, provider: anthropic }
+      - { cli: claude, model: claude-opus-5-5, provider: anthropic }
+    line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[{\"cli\":\"claude\",\"model\":\"claude-sonnet-5-5\",\"provider\":\"anthropic\"},{\"cli\":\"claude\",\"model\":\"claude-opus-5-5\",\"provider\":\"anthropic\"}]} -->"
+    header: true
+    claude: true
+  - name: labeled reviewers without Claude
+    head: HEAD
+    reviewers:
+      - { cli: codex, model: gpt-6.2-sol, provider: openai }
+    line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[{\"cli\":\"codex\",\"model\":\"gpt-6.2-sol\",\"provider\":\"openai\"}]} -->"
+    header: true
+    claude: false
+  - name: labeled reviewers of another head
+    head: OTHER
+    reviewers:
+      - { cli: claude, provider: anthropic }
+    line: "<!-- shaka:local-reviewers {\"head\":\"OTHER\",\"reviewers\":[{\"cli\":\"claude\",\"provider\":\"anthropic\"}]} -->"
+    header: true
+    claude: false
+  - name: labeled reviewers with a capitalized provider
+    head: HEAD
+    reviewers:
+      - { cli: claude, provider: Anthropic }
+    line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[{\"cli\":\"claude\",\"provider\":\"Anthropic\"}]} -->"
+    header: true
+    claude: true
+  - name: unreadable JSON
+    line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[{\"provider\":\"anthropic\"} -->"
+    header: true
+    claude: false
+  - name: JSON reviewers that are not objects
+    line: "<!-- shaka:local-reviewers {\"head\":\"HEAD\",\"reviewers\":[\"anthropic\"]} -->"
+    header: true
+    claude: false
+
+# A pull request reviewed before and after the labeled line. Old rounds record PROVIDER/FAMILY and close
+# with the old line, one of them from a pair no CLI runs; a new round records its fields. One published
+# comment holds them all.
+#   reviewers  how the comment's marker names the final reviewers
+#   completed  how many reviewers the reviewer count credits
+mixed:
+  - name: old and new reviewers of one commit
+    rounds:
+      - reviewer: openai/codex
+        body: "No findings.\nREVIEWED HEAD BY openai/codex EFFORT high FINDINGS 0\n"
+      - reviewer: { cli: claude, model: claude-opus-5-5, provider: anthropic }
+        body: "No findings.\nREVIEWED HEAD BY claude MODEL claude-opus-5-5 PROVIDER anthropic EFFORT high FINDINGS 0\n"
+      - reviewer: acme/my-model
+        body: "No findings.\nREVIEWED HEAD BY acme/my-model EFFORT high FINDINGS 0\n"
+    reviewers:
+      - { cli: codex, provider: openai }
+      - { cli: claude, model: claude-opus-5-5, provider: anthropic }
+      - { cli: acme/my-model, provider: acme }
+    completed: 3

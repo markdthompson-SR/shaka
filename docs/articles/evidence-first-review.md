@@ -9,8 +9,8 @@ experiment ran. No person has rechecked the comparison.*
 Lauren Tan's AI Engineer talk,
 [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g)
 ([post](https://x.com/poteto/status/2121673563489140863)), describes how the Grok bot
-team at SpaceXSI ships agent-written pull requests (PRs) at high volume. Timestamps
-below point into the video.
+team at SpaceXSI ships agent-written pull requests (PRs) at high volume. The
+timestamps refer to the talk.
 
 ## Conclusions
 

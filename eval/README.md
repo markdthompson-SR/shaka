@@ -5,17 +5,17 @@ when possible. Keep early evidence locally and summarize it when publishing.
 
 For repeatable onboarding checks, [rehearse a first Shaka task](first-task-simulation.md).
 
-Start by [choosing an evaluation method](../contributing/evaluating-changes.md#choose-an-evaluation-method):
-a real-work trial, a focused comparison, or a full isolated evaluation. Use the
+Start by [choosing an evaluation method](../contributing/evaluating-changes.md#choose-an-evaluation-method).
+You can run a real-work trial, a focused comparison, or a full isolated evaluation. Use the
 [real-work trial guide](../docs/trying-pr-versions.md) for the workflow introduced
 by [PR #367](https://github.com/shakacode/shaka/pull/367); post authorized feedback
 on the candidate PR instead of duplicating each trial here.
 
-At the maintainer's request, each new comparison report, one whose result a
-maintainer acts on, ships with an article under [`docs/articles/`](../docs/articles/)
-in the same PR, listed under AI evals in `docs/sidebars.json`. The report keeps the
-full evidence; the article states the main results, limits, method, findings and
-how to rerun it for a reader new to Shaka. Follow the
+The maintainer requires an article for each new comparison report they act on.
+Put the article under [`docs/articles/`](../docs/articles/) in the same PR and
+list it under AI evals in `docs/sidebars.json`. Keep the full evidence in the
+report. Write the article for a reader new to Shaka. Include the main results,
+findings, limits, method, and instructions for rerunning the comparison. Follow the
 [review process study](../docs/articles/review-process-study.md) for its shape. Harness attempts and reports that predate this rule have none.
 
 This index links comparison reports and harness attempts. It prevents a harness failure from being mistaken for a

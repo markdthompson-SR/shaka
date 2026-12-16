@@ -22,14 +22,9 @@ class CodeqlWorkflowTest < Minitest::Test
   end
 
   def test_pins_actions_with_full_shas_like_validate
-    checkout = uses('actions/checkout')
-    validate_checkout = @validate.dig('jobs', 'validate', 'steps').find do |step|
-      step['uses'].to_s.start_with?('actions/checkout@')
-    end.fetch('uses')
-
     source = File.read(@path)
 
-    assert_equal validate_checkout, checkout
+    assert_equal [uses('actions/checkout')], validate_checkouts
     assert_match PIN, pin('github/codeql-action/init')
     assert_equal pin('github/codeql-action/init'), pin('github/codeql-action/analyze')
     assert_match(%r{github/codeql-action/init@[0-9a-f]{40} # v}, source)
@@ -68,6 +63,11 @@ class CodeqlWorkflowTest < Minitest::Test
   end
 
   private
+
+  def validate_checkouts
+    @validate.fetch('jobs').values.flat_map { it.fetch('steps') }
+             .filter_map { it['uses'] if it['uses'].to_s.start_with?('actions/checkout@') }.uniq
+  end
 
   def matrix
     @workflow.dig('jobs', 'analyze', 'strategy', 'matrix', 'include').fetch(0)

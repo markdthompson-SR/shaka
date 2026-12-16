@@ -9,7 +9,8 @@ require File.join(resolved_root, 'skills/shaka/lib/shaka/installer')
 
 TOWERS = { '--with-rct' => ['rct'], '--with-mct' => ['mct'],
            '--with-claude-towers' => %w[mct-claude rct-claude],
-           '--with-antigravity-towers' => %w[mct-antigravity rct-antigravity] }.freeze
+           '--with-antigravity-towers' => %w[mct-antigravity rct-antigravity],
+           '--with-t3-towers' => %w[mct-t3 rct-t3] }.freeze
 options = { names: ['shaka'], managed_dir: File.join(Dir.home, '.local/share/shaka/installs') }
 arguments = ARGV.dup
 until arguments.empty?

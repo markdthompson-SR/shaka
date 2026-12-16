@@ -210,7 +210,7 @@ module Shaka
 
       def native_context(snapshot)
         reference = snapshot['head_pipeline']
-        reference = reference.slice(*PIPELINE_IDENTITY) if reference.is_a?(Hash)
+        reference = reference.slice(*PIPELINE_IDENTITY, 'status') if reference.is_a?(Hash)
         [snapshot.key?('head_pipeline'), reference, snapshot['blocking_discussions_resolved']]
       end
 

@@ -140,13 +140,31 @@ end
 class GitHubStateSnapshotTest < Minitest::Test
   include GitHubHelper
 
-  PULL = { 'number' => 42, 'state' => 'open', 'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } }.freeze
+  PULL = { 'number' => 42, 'state' => 'open', 'body' => 'PR body',
+           'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } }.freeze
 
   def test_only_the_refusal_reads_over_rest
     snapshot = client(response({}, status: 1, http_status: 403), response(PULL)).state_snapshot
-    assert_equal ['OPEN', HEAD, 'rest'], snapshot.values_at('state', 'headRefOid', 'readOver')
+    assert_equal ['OPEN', HEAD, 'rest', 'PR body'], snapshot.values_at('state', 'headRefOid', 'readOver', 'body')
 
     assert_raises(Shaka::Error) { client(response({}, status: 1, http_status: 502)).state_snapshot }
     assert_equal 1, @calls.size
+  end
+end
+
+# A caller that verified a snapshot hands it to the REST view, so the checks belong to that head.
+class GitHubSeededRestViewTest < Minitest::Test
+  include GitHubHelper
+
+  def test_a_seeded_view_reads_the_checks_of_the_verified_head_without_rereading_the_pull_request
+    run = { 'name' => 'validate', 'status' => 'completed', 'conclusion' => 'success', 'head_sha' => HEAD }
+    github = client(response({ 'total_count' => 1, 'check_runs' => [run] }),
+                    response({ 'sha' => HEAD, 'total_count' => 0, 'statuses' => [] }))
+
+    rows = github.over_rest(first: { 'headRefOid' => HEAD, 'baseRefName' => 'main' }).checks
+
+    assert_equal(['validate'], rows.map { |row| row['name'] })
+    assert(@calls.none? { |argv, _| argv.include?('repos/owner/repo/pulls/42') })
+    assert_includes @calls.first.first.join(' '), "commits/#{HEAD}/check-runs"
   end
 end

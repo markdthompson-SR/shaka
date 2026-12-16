@@ -1,0 +1,79 @@
+name: Shaka evidence
+
+# Sets the shaka/evidence commit status on each PR head. Require that status in a branch ruleset to keep a
+# PR from merging, by any route, until Shaka has finished it. What counts as finished, a skip, or an exempt
+# author is in the guide.
+# Guide: https://github.com/shakacode/shaka/blob/main/docs/settings.md#require-a-shaka-finish-before-merge
+#
+# pull_request_target and issue_comment both run this file from the default branch, with a token that can
+# write statuses, also for fork and Dependabot PRs. Never check out or run the PR's code in this workflow.
+# On a public repository, add an Actions policy that allows pull_request_target and issue_comment for this
+# file, or PR runs fail to start.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+  issue_comment:
+    types: [created, edited, deleted]
+
+permissions: {}
+
+jobs:
+  shaka-evidence:
+    # Only comments from owners, members, and collaborators recheck, so a stranger's comment flood cannot use
+    # up GitHub's 1,000 statuses per commit. A listed user outside those needs a manual recheck.
+    if: >-
+      github.event_name == 'pull_request_target' ||
+      (github.event.issue.pull_request &&
+       contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association))
+    # On the job, not the workflow, so a skipped comment run never replaces a queued recheck.
+    concurrency:
+      group: shaka-evidence-${{ github.event.pull_request.number || github.event.issue.number }}
+      # Let a running check finish so a burst of comments cannot keep cancelling the run that would write a
+      # changed result; GitHub keeps one newer run waiting.
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      statuses: write
+    env:
+      # A full commit of shakacode/shaka that includes `shaka finish-check`; the job refuses anything else. When
+      # adding this file, use the Shaka your team runs, updated first if it lacks that command:
+      # `git -C PATH rev-parse HEAD`, where PATH is the installation `shaka doctor` reports.
+      SHAKA_REVISION: c775f3c85efb6cc04691b0c65a71809e1f5b2580
+    steps:
+      - name: Check the Shaka revision
+        run: |
+          if ! [[ "$SHAKA_REVISION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Set SHAKA_REVISION in this workflow to a full shakacode/shaka commit SHA."
+            exit 1
+          fi
+
+      - name: Check out Shaka
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: shakacode/shaka
+          ref: ${{ env.SHAKA_REVISION }}
+          path: shaka
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
+        with:
+          ruby-version: '3.4'
+
+      - name: Set shaka/evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          # Comment events name no commit; a PR event's head lets a failed PR read still mark it.
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHAKA_NOTICES: 'off'
+          SHAKA_CALL_LOG: 'off'
+        # Repeat --exempt for every author that never needs a finish.
+        run: |
+          set -euo pipefail
+          shaka/skills/shaka/scripts/shaka finish-check "$GITHUB_REPOSITORY" "$PR_NUMBER" ${EVENT_HEAD:+--head "$EVENT_HEAD"} \
+            --exempt 'dependabot[bot]' --publish --target-url "$RUN_URL" | tee result.json
+          jq -r '"## shaka/evidence\n\n**\(.state // "not written")** for \(.head): <code>\((.detail // .description // .basis) | @html)</code>"' result.json >> "$GITHUB_STEP_SUMMARY"

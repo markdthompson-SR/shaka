@@ -1,8 +1,8 @@
 # Preserve review decisions and later outcomes
 
-Design proposal for the remaining work on [issue #395](https://github.com/shakacode/shaka/issues/395).
-Retention and assessments have shipped; export and real-use evaluation remain open. [Requirements](requirements.md) owns pilot scope;
-issue #395 owns this extension's acceptance checklist.
+Retention and assessments have shipped. [Issue #395](https://github.com/shakacode/shaka/issues/395)
+tracks export and real-use evaluation and holds this extension's acceptance
+checklist. [Requirements](requirements.md) defines the pilot scope.
 
 A maintainer should be able to ask, months after a merge, "which reviewer
 recommendation led to this change, and was it a good one?" Today that answer

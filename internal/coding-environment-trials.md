@@ -131,3 +131,34 @@ are UTC.
 | Inline comment resumes the chat | Not yet run |
 | Actionable feedback withdraws merge readiness | Not yet run |
 | Interactive `agy` CLI session resumes on background exit | Not tested |
+
+## December 2026 T3 Code four-provider trial
+
+These observations were made on December 11, 2026 UTC (December 10 local) at Shaka
+revision `6d84c259b74ddc68823db5013f23064347b5f956` on macOS (`m5`) with T3 Code
+`t3 v0.1.15`, Ruby `3.4.6`, Git `2.54.0`, `gh 2.106.0 (2026-11-25)`, `agy 1.5.20`,
+`claude 2.1.318 (Claude Code)`, and `codex-cli 0.177.1`. They cover one top-level
+Antigravity session (`gemini-4-neon-xhigh`, effort `xhigh`) and three read-only
+delegated child probes on Codex (`gpt-6.2-sol`, effort `low`), Claude Code
+(`claude-sonnet-5-5`, effort `low`), and Cursor (`grok-4.7`, reasoning effort
+`low`). They do not establish the same behavior in other T3 Code versions,
+top-level threads on the other three providers, restricted sandboxes, or other
+operating systems.
+
+| Capability | Antigravity (top-level) | Codex (delegated) | Claude Code (delegated) | Cursor (delegated) |
+| --- | --- | --- | --- | --- |
+| Installation and skill discovery | Linked `~/.agents/skills/shaka`, `~/.claude/skills/shaka`, `~/.cursor/skills/shaka`, and `~/.gemini/config/skills/shaka` to `~/.local/share/shaka/source/skills/shaka`. `shaka install --verify` passed at `6d84c25`. `/shaka` loaded. | `/shaka` visible at `~/.agents/skills/shaka/SKILL.md`. | `/shaka` and `writing-for-agents` visible. | `/shaka` visible in available skills. |
+| T3 Code environment markers | `T3CODE_CLI_PATH`, `T3CODE_DESKTOP_HOST_SCOPE`, and `T3CODE_THREAD_ID` (UUID) set. | `T3CODE_CLI_PATH`, `T3CODE_DESKTOP_HOST_SCOPE`, and `T3CODE_THREAD_ID` (non-UUID) set. | `T3CODE_CLI_PATH`, `T3CODE_DESKTOP_HOST_SCOPE`, and `T3CODE_THREAD_ID` (non-UUID) set. | `T3CODE_CLI_PATH` and `T3CODE_DESKTOP_HOST_SCOPE` set; `T3CODE_THREAD_ID` unset. |
+| Inner host session markers | `ANTIGRAVITY_CONVERSATION_ID` (UUID) set. | `CODEX_THREAD_ID` (UUID) set. | `CLAUDE_CODE_SESSION_ID` (UUID) set; desktop tools `set_session_title` and `get_session` absent. | `CURSOR_CONVERSATION_ID` (42-character non-UUID) set. |
+| `shaka doctor` (`6d84c259`) | Exited `0`, `DEGRADED`, detected `host antigravity`, Install state `A4`, machine alias `m5`, 1 openable usage source. Degraded only on Antigravity duplicate-skill warnings across symlinked skill folders (11 names before adding `t3dotgg/tstack` skills at `1b7c50e`; 21 names after). | Exited `0`, `DEGRADED`, detected `host codex`, 1 openable usage source; degraded only on the same Antigravity duplicate-skill check. | Exited `0`, `DEGRADED`, detected `host claude-code`, 1 openable usage source; degraded only on the same Antigravity duplicate-skill check. | Exited `0`, `DEGRADED`, detected `host cursor`; degraded on both the Antigravity duplicate-skill check and Usage source (`no cursor session source; Cursor stop-hook usage is not readable yet`). |
+| `shaka usage --commit "$(git rev-parse HEAD)" --contribution implementation --format json` | Exited `0`: `gemini-4-neon-xhigh`, effort `xhigh`, paid-tier list-price USD estimate; `routed`, `reasoning_output`, `cache_writes`, and `credits` `UNKNOWN`; `Native usage is PARTIAL`. | Exited `0`: `gpt-6.2-sol`, effort `low`, `$0.034066`. | Exited `0`: routed `claude-sonnet-5-5`, effort `low`, `$0.353038`, 2 responses, `complete: true`, `Native usage is PARTIAL`. | Exited `0`: `record.responses: []`, `model`/`effort`/`usd` `UNKNOWN`, note reported no readable Cursor stop-hook records (`covers_task: false` under default latest-turn selection). |
+| T3 Code MCP tools | Exposed `orchestrator_capabilities`, `delegate_task`, `task_status`, `tool_search`, `tool_call`, and deferred `t3_thread_read`, `link_pull_request`, `link_pull_requests`, `watch_pull_request`, and `unwatch_pull_request`. | Exposed `t3_thread_read`; `watch_pull_request` absent. | Exposed `t3_thread_read`, `link_pull_request`, `pull_request_*`, and `ci_logs`; `watch_pull_request` absent. | Exposed `t3_thread_read`; `watch_pull_request` absent. |
+
+### Observed behavior and gaps
+
+- **Outer-host detection:** At `6d84c259`, Shaka detects only the inner provider's session variable and does not surface T3 Code as an outer host. Because `T3CODE_THREAD_ID` was unset in the Cursor probe, checking `T3CODE_THREAD_ID` alone would miss Cursor; `T3CODE_DESKTOP_HOST_SCOPE` and `T3CODE_CLI_PATH` were set in all four probes.
+- **Chat links and wake boundaries:** Codex and Claude Code still expose `CODEX_THREAD_ID` and `CLAUDE_CODE_SESSION_ID` inside T3 Code, so standalone `codex://` or `claude://` chat-link and standalone Codex wake assumptions do not match T3 Code's outer session. No OS-openable `t3code://` deep link was verified.
+- **Cursor conversation ID shape:** The delegated Cursor probe reported a 42-character non-UUID `CURSOR_CONVERSATION_ID`, which does not match `Shaka::CursorUsageStore::IDENTITY` (36-character hex/hyphen pattern at `6d84c259`), so source discovery returned no files before inspecting `~/.cursor/shaka-usage`.
+- **Duplicate-skill warnings:** Symlinking the same skill directory into all four provider skill folders (`~/.agents/skills`, `~/.claude/skills`, `~/.cursor/skills`, and `~/.gemini/config/skills`) puts links to the same target in both `~/.agents/skills` and `~/.gemini/config/skills`, triggering Antigravity duplicate-skill warnings in `shaka doctor` at `6d84c259`.
+- **Delegation, validation, and local review:** In the top-level Antigravity session, `delegate_task` (`isolation: "worktree"`) ran isolated worktree tasks under `~/.t3/worktrees/shaka/` and resumed the parent thread upon completion without a user message between turns. `shaka evidence run --command validate_local` and dual-provider `shaka review run` (`claude/claude-sonnet-5-5` and `codex/gpt-6.2-sol`) completed normally from the T3 Code Antigravity shell without sandbox errors.
+- **Not tested:** Top-level (non-delegated) T3 Code threads on Codex, Claude Code, and Cursor; live Cursor stop-hook record persistence and deferred usage refresh inside T3 Code; live Claude Code hook firing inside T3 Code (only hook presence in `~/.claude/settings.json` was inspected; one combined shell command hit a removal safety check whose source was not verified); live `watch_pull_request` / `unwatch_pull_request` wake timing; comment-triggered Ask resumption; and restricted-sandbox or non-macOS T3 Code hosts.

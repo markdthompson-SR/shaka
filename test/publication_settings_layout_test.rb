@@ -37,16 +37,16 @@ class PublicationSettingsLayoutTest < Minitest::Test
   end
 
   def test_each_reviewer_gets_its_own_column_headed_by_its_name
-    reviews = [local(reviewer: 'openai/codex'), local(reviewer: 'anthropic/claude')]
+    reviews = [local(reviewer: 'codex'), local(reviewer: 'claude')]
     body = settings_block(current: local, validation: [local(command: 'validate')], review: reviews)
-    assert_includes body, '| Setting | Validation | Review: openai/codex | Review: anthropic/claude |'
-    assert_includes body, '| overrides.reviewer | UNKNOWN | openai/codex | anthropic/claude | UNKNOWN |'
+    assert_includes body, '| Setting | Validation | Review: codex | Review: claude |'
+    assert_includes body, '| overrides.reviewer | UNKNOWN | codex | claude | UNKNOWN |'
   end
 
   def test_a_result_that_recorded_no_settings_is_named_above_the_table_instead_of_shown
-    body = settings_block(current: local, validation: [nil], review: [local(reviewer: 'openai/codex')])
+    body = settings_block(current: local, validation: [nil], review: [local(reviewer: 'codex')])
     note = body.index('UNKNOWN there: **Validation**')
-    assert_operator note, :<, body.index('| Setting | Review: openai/codex |')
+    assert_operator note, :<, body.index('| Setting | Review: codex |')
   end
 
   def test_settings_redacted_in_every_shown_column_share_one_line
@@ -83,6 +83,6 @@ class PublicationSettingsLayoutTest < Minitest::Test
   def local(**) = snapshot(kind: 'private/local', **)
 
   def bound(validation: local(command: 'validate'))
-    settings_block(current: local, validation: [validation], review: [local(reviewer: 'openai/codex')])
+    settings_block(current: local, validation: [validation], review: [local(reviewer: 'codex')])
   end
 end

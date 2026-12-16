@@ -35,6 +35,7 @@ module PrivateTrialGitHub
                else
                  reviews
                end
+             when %r{/issues/1/events}, %r{/git/matching-refs/shaka/qa-required/} then []
              when %r{/issues/1/labels} then [{ 'name' => 'awaiting-resume' }]
              when %r{/issues/1/comments} then fixture.fetch('comments', [])
              when %r{/collaborators/([^/]+)/permission\z}

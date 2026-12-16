@@ -87,7 +87,7 @@ class PromptShowTest < Minitest::Test
   def test_the_code_review_prompt_matches_what_review_run_sends
     with_change do |root, base, head, bin|
       sent = review_prompt_sent(root, base, head, bin)
-      document = show(root, 'review', '--ref', base, '--head', head, '--base', base, '--reviewer', 'openai/codex')
+      document = show(root, 'review', '--ref', base, '--head', head, '--base', base, '--reviewer', 'codex')
 
       assert_reproduces(sent, document)
       assert_includes sources(document), "replacement .agents/review-prompt.md@#{base} (review.replacement_prompt_file)"
@@ -125,7 +125,7 @@ class PromptShowTest < Minitest::Test
 
   def test_without_a_change_nested_criteria_are_listed_and_not_shown_as_sent
     with_change do |root, base, _head, _bin|
-      document = show(root, 'review', '--ref', base, '--reviewer', 'openai/codex')
+      document = show(root, 'review', '--ref', base, '--reviewer', 'codex')
 
       assert_includes sources(document), "AGENTS.md AGENTS.md@#{base}"
       refute(sources(document).any? { |source| source.include?('lib/AGENTS.md') })
@@ -137,7 +137,7 @@ class PromptShowTest < Minitest::Test
   def test_a_local_draft_shows_working_tree_edits_and_labels_every_section
     with_change do |root, base, _head, _bin|
       File.write(File.join(root, '.agents/shaka/instructions/review.md'), "Draft review rule\n")
-      document = show(root, 'review', '--local', '--reviewer', 'openai/codex')
+      document = show(root, 'review', '--local', '--reviewer', 'codex')
 
       assert(sources(document).all? { |source| source.start_with?('untrusted draft: ') })
       assert_includes shown_text(document), 'Draft review rule'
@@ -150,7 +150,7 @@ class PromptShowTest < Minitest::Test
   def test_a_local_draft_keeps_tracked_files_that_match_ignore_rules
     with_change do |root, _base, _head, _bin|
       File.write(File.join(root, '.gitignore'), "AGENTS.md\n")
-      document = show(root, 'review', '--local', '--reviewer', 'openai/codex')
+      document = show(root, 'review', '--local', '--reviewer', 'codex')
 
       assert_includes shown_text(document), 'Root criteria'
     end
@@ -163,7 +163,7 @@ class PromptShowTest < Minitest::Test
       File.write(File.join(root, 'extra/AGENTS.md'), "Extra criteria\n")
       git!(root, 'add', '--force', 'extra/AGENTS.md')
 
-      notes = show(root, 'review', '--local', '--reviewer', 'openai/codex').fetch('notes')
+      notes = show(root, 'review', '--local', '--reviewer', 'codex').fetch('notes')
       assert_includes notes, 'extra/AGENTS.md is added when a change touches extra/'
     end
   end
@@ -197,7 +197,7 @@ class PromptShowSettingsTest < Minitest::Test
     with_change do |root, base, _head, _bin|
       preview = preview_commit(root, {})
       Shaka::Configuration::SettingsPreview.new(root:).start(preview)
-      document = show(root, 'review', '--ref', base, '--reviewer', 'openai/codex')
+      document = show(root, 'review', '--ref', base, '--reviewer', 'codex')
 
       assert_equal [preview, base, true], document.values_at('settings_ref', 'criteria_ref', 'settings_preview')
       refute(sources(document).any? { |source| source.start_with?('replacement ') })
@@ -223,7 +223,7 @@ class PromptShowSettingsTest < Minitest::Test
               { 'provider' => 'anthropic', 'model_family' => 'claude' }]
     with_change('local_review_agents' => agents) do |root, base, _head, _bin|
       assert_includes show(root, 'review', '--ref', base).fetch('sections').first.fetch('text'),
-                      'REVIEWER: openai/codex'
+                      'REVIEWER: codex'
     end
   end
 
@@ -232,7 +232,7 @@ class PromptShowSettingsTest < Minitest::Test
       _, error, status = Open3.capture3(*COMMAND, 'prompt', 'show', 'review', '--root', root, '--ref', base)
 
       refute_predicate status, :success?
-      assert_includes error, 'pass --reviewer PROVIDER/FAMILY'
+      assert_includes error, 'pass --reviewer CLI[/MODEL]'
     end
   end
 end

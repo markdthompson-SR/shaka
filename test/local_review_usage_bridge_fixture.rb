@@ -10,7 +10,7 @@ module LocalReviewUsageBridgeFixture
 
   private
 
-  def with_captured_review(reviewer: 'anthropic/claude', **options)
+  def with_captured_review(reviewer: 'claude', **options)
     with_repository do |root, base, head, bin|
       Dir.mktmpdir do |directory|
         fake_usage_cli(bin, head, reviewer, options)
@@ -24,7 +24,7 @@ module LocalReviewUsageBridgeFixture
   end
 
   def fake_usage_cli(bin, head, reviewer, options)
-    if reviewer == 'openai/codex'
+    if reviewer == 'codex'
       fake_usage_codex(bin, head, **options)
     else
       native = claude_native(head)

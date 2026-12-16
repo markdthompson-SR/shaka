@@ -17,7 +17,9 @@ and `~/.codex/AGENTS.md` for Codex (`AGENTS.override.md` there if you have one),
 or the same file under `CLAUDE_CONFIG_DIR` or `CODEX_HOME` when you set one.
 Adjust the providers, repository, and exclusions. Write `OWNER/*` in place of
 `OWNER/REPO` to cover every repository that owner has. For the DeepSeek
-reviewer, name OpenRouter too, because the request passes through it.
+reviewer, name OpenRouter too, because the request passes through it. For an
+OpenCode reviewer whose model's route is a different company, such as
+`github-copilot/claude-opus-5-5`, name that route's company too.
 
 Copy the [consent template](../coding-agents.md#give-consent-once) and adjust it for your repository and reviewers.
 
@@ -25,11 +27,12 @@ The exclusions are your instruction to the agent, not a limit on the reviewer.
 A reviewer given the checkout path can read other files its own sandbox allows,
 so keep secrets out of the checkout. The Claude reviewer reads a copy of the
 reviewed commit's files instead, so it never sees untracked files such as `.env`;
-the Codex reviewer can.
+the default Codex reviewer can. For a managed launcher, see
+[Hand committed source to an isolated Codex launcher](#hand-committed-source-to-an-isolated-codex-launcher).
 
 Shaka tells the agent to read each diff for real credentials before review and to
 report any it finds in chat. No scanner backs that instruction, so an unusual key
-can slip through. Give your agent its own limited keys rather than admin ones. If
+can slip through. Give your agent its own keys, scoped to the access it needs. If
 a key is pushed or sent to a reviewer, replace it with a new one, because deleting
 it from the file leaves it in Git history and with whoever received it.
 
@@ -41,6 +44,16 @@ sends that provider the review packet. It then runs a tiny reviewer access check
 enabled by
 [`review.startup_check`](../settings.md#reviewstartup_check). Standing consent is
 reused without another question. In Codex, tool approval is separate.
+
+## Hand committed source to an isolated Codex launcher
+
+If you operate a Codex reviewer launcher with a filesystem sandbox, install
+it as `codex` on Shaka's `PATH` outside the candidate checkout. Set
+`SHAKA_CODEX_COMMIT_EXPORT=1` in the environment that starts Shaka.
+Shaka passes the temporary source directory to the launcher as
+`SHAKA_REVIEW_COMMIT_DIR` and removes it when the review exits. The source
+contains regular files from the exact reviewed commit. The launcher enforces
+the reviewer's filesystem and network access.
 
 ## Approve private-code reviews in Codex
 
@@ -130,7 +143,7 @@ statement does not name, or more content than it lists. Changing the Claude
 model or effort needs no new statement.
 
 Consent does not let Shaka merge. With [Ask](../settings.md#mergepreference), the PR
-still waits for you. The [review round limit](../settings.md#reviewlocal_max_rounds)
+still waits for you. Any configured [review round limit](../settings.md#reviewlocal_max_rounds)
 also stays in force.
 
 | What you see | What it means | What to do |

@@ -60,8 +60,8 @@ next decision. Leave private project details out of public feedback.
 ## Compare the behavior that matters
 
 For a writing change, start with a small, fixed set of descriptions or
-walkthroughs rather than replaying an entire implementation. Give baseline and
-candidate the same source material, task, model, effort and output requirements.
+walkthroughs. Give baseline and candidate the same source material, task, model,
+effort and output requirements.
 Define the rubric and time/cost limits before generating outputs. Hide which
 version produced each output when judging accuracy, clarity and required
 maintainer corrections. Retain both outputs, including ties and regressions.
@@ -255,7 +255,7 @@ workspace, trusted Shaka skill outside the candidate checkout, credential
 isolation, permitted network egress, denied off-list destinations, and authenticated
 Write access only to the target repository. Public repositories remain readable,
 but even public runs must prove that private-sibling API reads and clones fail.
-Private measured cells additionally require denied reads of every other private cell.
+Before measuring a private cell, confirm that attempts to read every other private cell fail.
 Do not relax a failed gate or substitute a model to keep the run moving. Treat a
 wrong initial failure, unsupported CLI, missing access, or empty reference-repair
 diff as a **harness error**, not a result for the candidate.

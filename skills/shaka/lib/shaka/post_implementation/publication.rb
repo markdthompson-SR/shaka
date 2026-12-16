@@ -38,11 +38,10 @@ module Shaka
                          'Bring the close-or-replace decision to the maintainer.']
     }.freeze
     CONCERNS = ['Resolve concerns before merging', 'Resolve substantive concerns, then repeat affected review.'].freeze
-    SCOPE = 'Ruby checked this report\'s format and commit; the reviewer judged value, not correctness. ' \
-            'Required checks, reviews, and merge authority still apply.'
+    SCOPE = 'This review assesses value. Merge checks still apply.'
 
-    # message and previews[:auto_merge] are called only for a ready checkpoint; auto_merge takes the
-    # verification verdict and risk assessment as verdict: and assessment:, and returns a line or nil.
+    # message and previews[:auto_merge] are called only for a ready checkpoint. The preview takes
+    # the verification verdict and returns Markdown for additional holds, or nil.
     # previews[:risk] takes the reviewer's rating and returns PostImplementationRisk's assessment;
     # without it, changed files count as unread.
     def initialize(result, head:, repository:, message: nil, previews: {})
@@ -59,7 +58,7 @@ module Shaka
     def render
       @state = @result['status'] == 'opted_out' ? 'opted_out' : 'not_completed'
       body = @result['status'] == 'completed' ? completed_body : incomplete_body
-      body += "\n\n#{[*auto_merge_line, merge_text].join("\n\n")}" if @state == 'ready'
+      body += "\n\n#{merge_text}" if @state == 'ready'
       "#{identity}\n\n# Checkpoint for #{@revision}\n\n#{body}\n\n#{footer}"
     end
 

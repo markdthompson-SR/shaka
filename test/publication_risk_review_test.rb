@@ -38,9 +38,8 @@ class PublicationRiskReviewTest < Minitest::Test
     assert_operator risk, :<, verification
   end
 
-  def test_a_plain_rating_says_what_it_asks_then_the_flagged_code_and_the_reviewers_reasons
-    expected = "## Risk and review\n\n🔴 **High risk** is meant for a person to merge after a careful review that " \
-               'starts with the verification: does the evidence prove the change works, before the code?' \
+  def test_the_description_shows_the_rating_and_reasons_with_a_checkpoint_link
+    expected = "## Risk and review\n\n🔴 **High risk**" \
                "\n\n**Flagged by the implementer:**\n- `lib/merge.rb`, compares the queue base before submitting." \
                "\n\n**Why high**, from the [checkpoint](#{CHECKPOINT}):\n\n> - Changes who may merge."
     assert_equal expected, section(render(risk: HIGH))
@@ -58,10 +57,9 @@ class PublicationRiskReviewTest < Minitest::Test
     raised = HIGH.merge('rating' => 'low', 'areas_hit' => [{ 'area' => 'merge_and_trust', 'path' => 'lib/seam.rb' }])
     text = section(render(risk: raised))
 
-    assert_includes text, "**High**, raised from the reviewer's low by `merge_and_trust` (`lib/seam.rb`). " \
-                          'High risk is meant for a person'
+    assert_includes text, '**High risk**. `lib/seam.rb` matches the `merge_and_trust` high-risk rule.'
     assert_includes text, "**The [checkpoint](#{CHECKPOINT}) reviewer rated it low:**\n\n> - Changes who may merge."
-    refute_includes text, 'Why high'
+    assert_includes section(render(risk: raised.merge('reasons' => []))), 'The reviewer rated this low.'
   end
 
   def test_a_low_rating_folds_its_reasons
@@ -69,23 +67,16 @@ class PublicationRiskReviewTest < Minitest::Test
     rendered = render(risk: low, focus: [])
 
     assert_includes rendered, '**Recommendation: Merge** · 🟢 **Risk: Low** · '
-    assert_equal "## Risk and review\n\n🟢 **Low risk** is meant for auto-merge, with a later audit.\n\n" \
-                 "<details>\n<summary>Why low, from the checkpoint</summary>\n\n- Only tests change.\n\n</details>",
-                 section(rendered)
-  end
-
-  def test_a_level_the_setting_lets_an_agent_merge_says_so
-    medium = HIGH.merge('rating' => 'medium', 'level' => 'medium', 'max_risk' => 'medium')
-
-    assert_includes section(render(risk: medium)),
-                    '**Medium risk** is at or below `merge.auto_merge_max_risk: medium`, so an agent may merge it'
+    assert_includes section(rendered), "## Risk and review\n\n🟢 **Low risk**\n\n" \
+                                       "<details>\n<summary>Why low, from the checkpoint</summary>\n\n" \
+                                       "- Only tests change.\n\n</details>"
   end
 
   def test_an_unknown_rating_counts_as_high_and_says_why
     unknown = HIGH.merge('rating' => 'unknown')
     text = section(render(risk: unknown))
 
-    assert_includes text, '**High**; the reviewer could not judge it, so it counts as high. High risk is meant'
+    assert_includes text, '**High risk**. The reviewer could not rate this change.'
     assert_includes text, "**The [checkpoint](#{CHECKPOINT}) reviewer could not rate it:**"
   end
 
@@ -123,8 +114,8 @@ class PublicationRiskReviewTest < Minitest::Test
     rendered = render(risk: HIGH.merge('default_areas' => true))
 
     assert_includes rendered, '**Recommendation: Merge** · 🔴 **Risk: High** · '
-    assert_includes section(rendered), 'does the evidence prove the change works, before the code?' \
-                                       "\n\n#{Shaka::RiskReview::DEFAULT_AREAS}\n\n**Flagged by the implementer:**"
+    assert_includes section(rendered), "**High risk**\n\n#{Shaka::RiskReview::DEFAULT_AREAS}\n\n" \
+                                       '**Flagged by the implementer:**'
     refute_includes render(risk: HIGH), Shaka::RiskReview::DEFAULT_AREAS
   end
 

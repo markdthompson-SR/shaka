@@ -111,7 +111,8 @@ class PublicationKeptResultsTest < Minitest::Test
       checks = { 'validation' => [{ 'original' => { 'command' => 'validate', 'exit_code' => 0 } }],
                  'review' => [{ 'original' => { 'reviewer' => 'openai/codex', 'status' => 'completed' } }] }
       line = Shaka::VerificationLine.line({ 'head' => ref, 'checks' => checks }, URL)
-      assert_equal current_line(ref), line
+      # The current wording names the recorded reviewer by its CLI.
+      assert_equal current_line(ref).sub('openai/codex', 'codex'), line
 
       settings = prepare(root, ref, {}, body: body(ref, line))
       assert_equal "#{line} #{Shaka::VerificationLine::KEPT}", Shaka::VerificationLine.line(settings.verdict)

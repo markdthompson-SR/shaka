@@ -24,13 +24,25 @@ class LintToolingTest < Minitest::Test
     end
   end
 
-  def test_dependabot_schedules_bundler_updates_at_the_repository_root
-    updates = YAML.safe_load_file(File.join(ROOT, '.github', 'dependabot.yml')).fetch('updates')
-    bundler = updates.find { |update| update['package-ecosystem'] == 'bundler' }
+  def test_dependabot_applies_the_organization_schedule_and_limit
+    {
+      'bundler' => ['/'],
+      'github-actions' => ['/', '/skills/shaka/config']
+    }.each do |ecosystem, directories|
+      update = dependabot_update(ecosystem)
 
-    refute_nil bundler, 'Dependabot must include a bundler ecosystem'
-    assert_equal '/', bundler.fetch('directory')
-    assert_equal 'weekly', bundler.fetch('schedule').fetch('interval')
+      refute_nil update, "Dependabot must include #{ecosystem}"
+      assert_equal directories, Array(update['directories'] || update['directory'])
+      assert_equal 'monthly', update.dig('schedule', 'interval')
+      assert_equal 5, update.fetch('open-pull-requests-limit')
+    end
+  end
+
+  def test_dependabot_groups_each_shipped_review_action_across_directories
+    group = dependabot_update('github-actions').fetch('groups').fetch('shipped-review-actions')
+
+    assert_equal 'dependency-name', group.fetch('group-by')
+    assert_equal shipped_review_dependencies.sort, group.fetch('patterns').sort
   end
 
   def test_minitest_cops_inspect_files_under_test
@@ -44,6 +56,17 @@ class LintToolingTest < Minitest::Test
   end
 
   private
+
+  def dependabot_update(ecosystem)
+    updates = YAML.safe_load_file(File.join(ROOT, '.github', 'dependabot.yml')).fetch('updates')
+    updates.find { |entry| entry['package-ecosystem'] == ecosystem }
+  end
+
+  def shipped_review_dependencies
+    workflow = YAML.safe_load_file(File.join(ROOT, 'skills/shaka/config/claude-code-review.yml'))
+    steps = workflow.fetch('jobs').fetch('claude-review').fetch('steps')
+    steps.filter_map { |step| step['uses']&.split('@', 2)&.first }
+  end
 
   def show_cops(cop)
     Bundler.with_unbundled_env do

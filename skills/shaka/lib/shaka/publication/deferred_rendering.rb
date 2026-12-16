@@ -74,7 +74,7 @@ module Shaka
     def take_back(existing, path)
       return api(path, method: 'PATCH', fields: { body: existing['body'] }) if existing
 
-      capture(['gh', 'api', '--method', 'DELETE', path])
+      capture(['gh', 'api', '--method', 'DELETE', path, '--include'])
     end
 
     def comment_path(comment, target)

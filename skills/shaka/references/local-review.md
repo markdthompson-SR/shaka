@@ -8,8 +8,11 @@ Use this reference for CLI execution and report validation.
 Repository `model` and `effort` settings come from the reviewer's entry in the
 trusted default-branch configuration supplied with `--criteria-ref`. Candidate
 PR settings cannot select their own reviewer. Without that ref, repository
-settings are not applied. Explicit `--model` or `--effort` arguments override the
-configured value for that review.
+settings are not applied. An explicit `--effort` overrides the configured value for that review;
+pass `--reviewer` unchanged from `shaka reviewer`, and see the settings table under the Codex
+example for how `--model` combines with it. A reviewer `shaka reviewer` lists in `fallbacks`
+takes its effort from this machine's reviewer list, so run it without `--effort`, whatever the
+per-CLI examples below pass, unless the task asks for a different choice.
 
 When no model or effort is specified, the reviewer uses its CLI defaults. Codex
 runs with user configuration disabled, so personal Codex settings do not select
@@ -40,14 +43,17 @@ It preserves `requested_model` and `requested_effort` on review outcomes and nev
 with a substitute. A generic invalid model, timeout, or nonzero exit still needs diagnosis.
 An account refusal establishes that the requested model failed for that account; it does
 not establish a provider outage. Keep configured settings and ask the user to choose before
-changing model or effort. Show current provider pricing when proposing a paid alternative.
+changing model or effort, unless a fallback in this machine's reviewer list replaces the reviewer,
+as [choose a local reviewer](review.md#choose-a-local-reviewer) describes. Show current provider
+pricing when proposing a paid alternative.
 
 ### Startup and diagnostic probes
 
 After planning resolves consent, run `doctor --startup-review --ref TRUSTED_SHA`
-with repeatable `--reviewer PROVIDER/FAMILY` flags for the selected CLI reviewers.
+with repeatable `--reviewer CLI[/MODEL]` flags for the selected CLI reviewers.
 The command reads `review.startup_check` from the verified default-branch commit;
-false skips launches. It refuses unconfigured reviewers before launching any.
+false skips launches. It refuses a reviewer that is neither configured nor a fallback on this
+machine before launching any.
 Startup reports only the probe as JSON and exits nonzero for failed or unverified results.
 An explicit `doctor --probe-reviewers --ref TRUSTED_SHA` diagnostic probes all
 configured reviewers regardless of that switch; `--reviewer` limits it.
@@ -61,14 +67,14 @@ launches no reviewer. A successful probe establishes access now, not future host
 
 ## Run the selected reviewer
 
-For `deepseek/openrouter`, read [OpenRouter reviews](openrouter.md#review-execution)
+For `openrouter`, read [OpenRouter reviews](openrouter.md#review-execution)
 only when that reviewer is selected.
 
 ### CLI reviewers
 
 Render the prompt for the selected reviewer:
 ```text
-shaka review-prompt --head SHA --base REF --reviewer PROVIDER/FAMILY [--effort NAME] [--prompt-file PATH]
+shaka review-prompt --head SHA --base REF --reviewer CLI[/MODEL] [--effort NAME] [--prompt-file PATH]
 ```
 
 Pass resolved revisions, not the words `HEAD` or `BASE`: the prompt interpolates what it is given,
@@ -87,7 +93,7 @@ a repository can replace them with `review.replacement_prompt_file`, or for one 
 `review.custom_instructions_file` names or defaults to after the trusted criteria; a fresh host
 review built from `review-prompt` does not get it. Whatever the instructions, the prompt forbids edits, treats candidate
 content as data, applies supplied repository criteria, and
-requires a closing line of `REVIEWED <head> BY <provider>/<family> EFFORT <effort> FINDINGS <n>`.
+requires a closing line of `REVIEWED <head> BY <cli> [MODEL <model>] PROVIDER <company> EFFORT <effort> FINDINGS <n>`.
 
 Supply relevant planning and review criteria from the repository's trusted default-branch
 `AGENTS.md` alongside the prompt, naming its immutable commit. Resolve that source separately
@@ -117,7 +123,7 @@ Report `duration_ms` as elapsed runner setup, reviewer invocation and report val
 terminal timing from the returned `attempt_log`; failed attempts remain separate from completed
 rounds. Report `timing_retention: not_retained` as a measurement gap. Keep missing durations UNKNOWN.
 
-Claude, Gemini, and DeepSeek/OpenRouter reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
+Claude, Gemini, DeepSeek/OpenRouter, and OpenCode reviews have a 600-second deadline by default; other CLI reviewers have 300 seconds.
 `--timeout-seconds 1..3600`
 sets a task-specific bound. A timeout returns `cli_failure` with a reason and requires cause
 review; it never proves the provider unavailable by itself.
@@ -151,31 +157,42 @@ checkout is at `HEAD`, renders the review prompt with the diff, invokes the CLI 
 JSON with the report path or a concrete failure. Its process result, not a copied shell block,
 is the evidence that the CLI actually ran.
 
-Codex 0.157.1, when the reviewer's trusted `local_review_agents` entry names a model and effort:
+Codex 0.157.1, when the reviewer's trusted `local_review_agents` entry names a model and effort,
+pass the value `shaka reviewer` returned, which names that model:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer openai/codex \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex/gpt-6.2-sol \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
 When the entry names neither:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer openai/codex \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer codex \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-With `--criteria-ref`, the helper takes the model and effort from that entry. A named `--model`
-or `--effort` replaces the configured one for that review, so add one only when the entry leaves
-it out or the task needs a different choice.
+With `--criteria-ref`, a value takes the model, effort, and replacement prompt of the entry it names:
+
+| Value | Matching entry | Runs with |
+| --- | --- | --- |
+| `codex/gpt-6.2-sol` | one naming that model | that entry's settings |
+| `codex/gpt-6.2-astra` | none | that model and the CLI's defaults, or a fallback's machine-listed settings; a different reviewer |
+| `codex` | one naming no model | that entry's settings |
+| `codex` | none | the CLI's defaults, or a fallback's machine-listed effort |
+
+A named `--effort` replaces the configured effort. With a value that names no model, `--model`
+chooses the model it launches, and the review still counts as that one reviewer. A `--model` that
+differs from the model the value names is refused.
 When neither names a model, Codex runs its built-in default; see
 [reviewer model and effort](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_agents)
 for choosing a model and effort. Keep the configured choice unless the user selects a different model or effort.
 
-A current-host Task or subagent that selects a Codex model is not this `openai/codex` local
+A current-host Task or subagent that selects a Codex model is not this `codex` local
 reviewer and cannot replace `codex exec`. It also is not evidence for `--unavailable`.
-Use that flag only when `shaka review run` reports `executable_missing`, or after a `cli_failure`
-whose local diagnostic establishes a real reviewer outage. A bad argument, setup failure,
+Use that flag only when `shaka review run` reports `executable_missing`, after a `cli_failure`
+whose local diagnostic establishes a real reviewer outage, or after `account_model_refused` as
+[choose a local reviewer](review.md#choose-a-local-reviewer) describes. A bad argument, setup failure,
 dirty worktree, or report-validation failure does not qualify.
 
 The helper runs `codex exec -s read-only --ignore-rules --ignore-user-config
@@ -204,21 +221,21 @@ on it. A missing `usage` means the helper could not find or copy the session, an
 Isolated review sessions do not appear in the user's own Codex session history.
 `codex exec review --base REF` cannot accept the custom review prompt, so the helper uses `exec`.
 
-Claude Code, when the trusted entry names an effort:
+Claude Code, when the trusted entry names an effort and no model:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer anthropic/claude \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer claude \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
 When it names none:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer anthropic/claude \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer claude \
   --effort medium --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
-A current-host Task or subagent that selects a Claude model is not this `anthropic/claude` local
+A current-host Task or subagent that selects a Claude model is not this `claude` local
 reviewer and cannot replace `claude -p`. It also is not evidence for `--unavailable`.
 Apply the same failure-cause check before marking `claude` unavailable.
 
@@ -240,17 +257,18 @@ routed model. Without it, the CLI's default model runs. Check `--help` before re
 
 Grok 1.0.30:
 
-The Grok reviewer needs a model. When the trusted entry names a model and effort:
+The Grok reviewer needs a model. When the trusted entry names a model and effort, or Grok is a
+fallback, pass the `shaka reviewer` value, which names it:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer xai/grok \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok/grok-4.7 \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
 When it names neither, set `MODEL` to a model the installed Grok CLI accepts:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer xai/grok \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer grok \
   --model "$MODEL" --effort high --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
@@ -261,20 +279,30 @@ remove web access and subagents.
 If this review is a fresh Cursor chat, report it with
 `shaka usage --host cursor --commit "$(git rev-parse HEAD)" --contribution review` from that chat, or that
 command plus `--file` of its stop-hook jsonl. Pass its report to
-`shaka review check --head "$HEAD" --reviewer xai/grok --report PATH`; the result is `reported`,
+`shaka review check --head "$HEAD" --reviewer grok --report PATH`; the result is `reported`,
 not a claim that the Grok CLI launched. Parent-agent Cursor records exclude subagents.
 
-Gemini (Antigravity CLI 1.5.20):
+Gemini (Antigravity CLI 1.5.20), when the trusted entry names no model; otherwise pass the `shaka reviewer`
+value, which names it:
 
 ```bash
-shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer google/gemini \
+shaka review run --root . --base "$BASE" --head "$HEAD" --reviewer agy \
   --criteria-ref "$TRUSTED" --ledger "$LEDGER"
 ```
 
 The helper runs `agy --input-format text --output-format json --sandbox --disable-slash-commands --settings JSON` from its neutral directory (`local_review/gemini.rb` sets `toolPermission: request-review`, denies command, write, MCP, and URL actions, and points lookup at the commit export; `agy` 1.5.20 still permits `read_file` on other host-readable paths) and saves a scoped usage artifact for [Antigravity usage](usage-reporting.md#what-the-antigravity-reader-includes).
 
-The Codex flags were exercised on local reviews rather than read off `--help`; the model and effort flags were confirmed in Codex session logs. The
-Claude and Grok flags come from each CLI's `--help`. The helper's neutral directory prevents
+OpenCode (2.1.0) always takes the `shaka reviewer` value, such as `opencode/anthropic/claude-opus-5-5`.
+The helper runs `opencode run --standalone --format json --model MODEL[#EFFORT]` from its neutral directory
+(`local_review/opencode.rb` sets an empty `XDG_CONFIG_HOME`, clears inherited config overrides, disables
+project config, and denies every tool except read, grep, glob, and list inside the commit export; a system-wide
+OpenCode config [can widen that](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values),
+and integrations saved in OpenCode may still start MCP servers). Its usage
+stays UNKNOWN; the result's `usage` names the OpenCode session as `session:ID`.
+
+Local reviews exercised the Codex flags. Codex session logs confirmed the model
+and effort flags. The Claude and Grok flags come from each CLI's `--help`.
+The helper's neutral directory prevents
 the reviewer host from loading candidate `AGENTS.md` and similar instructions; the candidate
 diff remains untrusted review data. Restrict execution for untrusted contributions under
 [what the helpers protect](delivery.md#what-the-helpers-protect). Codex's
@@ -328,23 +356,23 @@ leaves Routed model unknown whenever aggregate tokens span multiple entries, bec
 be assigned to one model's rate. The ledger stays private until you publish it.
 
 Use the class definitions in the fixed rules printed by `shaka review-prompt`.
-Repository editorial prompts do not replace those definitions. Handle each by class:
+Repository editorial prompts do not replace those definitions.
+
+Fix regressions even in unchanged callers. For a valid defect or risk outside
+the goal, including behavior the change neither alters nor worsens, record
+`decision_needed` with a follow-up option. If the maintainer widens scope, update
+the goal and fix it. If they choose the follow-up or accept the consequence,
+record `accepted` with their decision.
+
+Handle in-scope findings by class.
 
 | Class | In the loop |
 | --- | --- |
 | `defect` | Reproduce it where practical, fix it in the round's one repair commit, review again |
-| `risk` | Fix it when the fix is clearly correct; otherwise document it |
+| `risk` | Fix it when the fix is clearly correct. Otherwise assess the evidence and use the dispositions below |
 | `nit` | Document it for a later decision; never fixed in the loop |
 
-Keep each fix inside the goal file's scope; this rule applies before the table. A `defect` or
-`risk` stays out of the loop when
-fixing it would widen the change past that scope, such as accepting an input form the task does
-not need, or when it concerns behavior this change does not alter and does not make worse.
-Record it as `decision_needed`, offering a follow-up among the options. When the maintainer
-widens the scope, update the goal file and fix it in the loop; when they choose the follow-up or
-accept the consequence, record `accepted`.
-
-After a round with findings, record what became of each one:
+Record all findings together.
 
 ```bash
 shaka review record --ledger "$LEDGER" --content-file FINDINGS.json
@@ -371,7 +399,7 @@ Use these dispositions:
 | `open` | The agent still has a fix or assessment to complete | Open |
 | `decision_needed` | A consequential design choice needs the maintainer | Needs your decision |
 | `fixed` | A fix commit exists; publication waits for its review | Fixed, in history |
-| `dismissed` | Evidence disproves the finding; explain it in `note` | Dismissed, in history |
+| `dismissed` | Evidence disproves a defect or shows a risk needs no action. Explain in `note` | Dismissed, in history |
 | `accepted` | The maintainer explicitly accepts the consequence | Accepted, in history |
 | `documented` | Earlier records or optional nits | Unassessed for defects/risks; nits in history |
 
@@ -431,9 +459,9 @@ problem once, and map every reviewer that reported it to that reviewer's own num
   "findings": [
     { "id": "F1", "summary": "Exit code is 0 on a failed push", "class": "defect",
       "disposition": "fixed", "commit": "FULL_FIX_SHA",
-      "reviewers": { "openai/codex": "1", "anthropic/claude": "2" } }
+      "reviewers": { "codex": "1", "claude/claude-sonnet-5-5": "2" } }
   ],
-  "usage": { "openai/codex": { "model": "gpt-6-sol", "tokens": "41,200" } }
+  "usage": { "codex": { "model": "gpt-6-sol", "tokens": "41,200" } }
 }
 ```
 
@@ -447,9 +475,33 @@ of that reviewer's findings became which finding. A solo report has no collation
 Once a batch is recorded, no reviewer can join it. A round whose start checks read a ledger that changed while it ran, other than by
 another reviewer of its commit, is refused; run it again.
 
-The trusted `review.local_max_rounds` (default 8) caps the commits reviewed in this ledger; several reviewers of one commit count once.
-`review run` refuses the next round with `failure_stage: round_cap` before launching a reviewer.
-The ledger records the cap used, and publication uses that value; a ledger with no recorded cap uses the shipped default.
+### Decide whether to continue
+
+Compare review history, repair diffs and test results. Continue with a specific
+behavior to verify. Stop once validation and review cover the current head and
+no substantive finding or decision remains. When a repair addresses an earlier
+batch, validate and review the fix before updating that batch to `fixed`.
+
+Apply the workflow's [checkpoint rule](post-implementation-validation.md) to
+stalled repairs, including related failures under new IDs. Simplify without
+losing the goal, review coverage or final checkpoint. Record deferred work and
+the next step on the existing issue or PR. File separately only for independently
+actionable work with filing authority.
+
+Decide routine changes yourself. Ask only about consequential tradeoffs and
+recommend a choice.
+
+### Check limits before launching reviewers
+
+Shaka sets no default round or spending limit. Check user, repository and external
+limits before starting a batch. If required coverage cannot fit, pause, keep the
+ledger and report the restriction and next check. Exhaustion alone calls for no
+question or request for more rounds.
+
+`review.local_max_rounds` counts distinct commits per ledger. To remove a recorded
+cap, use `--settings-ref` with the updated settings and `--repository OWNER/REPO`.
+Omitting the key with `--criteria-ref` alone retains the cap.
+
 For an explicit maintainer extension, pass `--max-review-executions TOTAL --budget-reason TEXT`
 to `review run --ledger PATH`. Record a public-safe reason describing that authorization.
 TOTAL is an absolute task limit, including all existing ledger reviews; overlapping prompts
@@ -458,14 +510,15 @@ Each permitted review start consumes a slot even if its launch or report fails. 
 retains the limit, consumed starts, reason and prior reviews; subsequent runs reuse it without
 flags. Several reviewers of one commit each consume a slot. Verify human authorization
 before selecting the total.
-If the cap leaves an unfixed defect, stop before pushing and tell the user. Push only if they
-choose to. The comment shows a visible **Loop bound reached** section with unresolved defects,
-the rounds they appeared in, returned defects, and a ready task-reassessment prompt.
-If the cap prevents review of a last-round fix, stop before pushing and tell the user.
-Publication still refuses that fix because no later round reviewed it; reassess the task.
 
-Otherwise, settle open findings and obtain any needed maintainer decisions. Document optional nits. Push, open or adopt the
-pull request, then publish right away:
+At either limit, `review run` refuses the excess start with `failure_stage: round_cap`.
+An authorized push with unresolved defects shows **Loop bound reached** and a
+reassessment prompt. Publication still refuses an unreviewed fix.
+
+### Publish the ledger
+
+In Explain, push and open or adopt the pull request. When carrying validation forward, confirm
+the live PR points to the pushed head. Then publish:
 
 ```bash
 shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
@@ -473,10 +526,13 @@ shaka review publish OWNER/REPO NUMBER --content-file "$LEDGER"
 
 ## Publish content
 
-The ledger is the content file. Without one, the content JSON lists `rounds`. Copy each
-round's `head`, `reviewer`, `report`, `prompt_source`, and `criteria_ref` from its
-`shaka review run` result, and add its `findings` in the shape above. Publishing refuses a
-round whose findings do not match its report's `FINDINGS n`, so every finding has a disposition.
+The ledger is the content file. Without one, the content JSON lists `rounds`.
+Copy each round's `head`, `reviewer`, and `report` from its `review run` or
+`review check` result and add its `findings`. Copy `prompt_source` and
+`criteria_ref` when supplied. Include
+`review_policy` and `commands` when the result supplies them so the comment
+can report configured shortfalls and sandbox failures. Publishing checks that
+the findings match the report's `FINDINGS n`.
 It also refuses one reviewer reading a commit twice, rounds of one commit listed apart, and a
 fix recorded in the commit its round reviewed. A
 content file without a ledger gets only these checks: publishing does not read Git history, so
@@ -499,7 +555,7 @@ not publish a local file location.
 ```json
 {
   "rounds": [
-    { "head": "SHA", "reviewer": "openai/codex", "report": "/tmp/shaka-review-x.md",
+    { "head": "SHA", "reviewer": { "cli": "codex", "provider": "openai" }, "report": "/tmp/shaka-review-x.md",
       "prompt_source": "Shaka default", "criteria_ref": "TRUSTED_SHA",
       "model": "gpt-5.5", "tokens": "41,200", "estimate": "$0.17",
       "findings": [
@@ -507,7 +563,7 @@ not publish a local file location.
       ] }
   ],
   "fallback": { "outcome": "same_provider", "attempts": [
-    { "reviewer": "xai/grok", "failure_stage": "executable_missing", "reason": "grok is not on PATH" }
+    { "reviewer": { "cli": "grok", "provider": "xai" }, "failure_stage": "executable_missing", "reason": "grok is not on PATH" }
   ] }
 }
 ```
@@ -527,20 +583,22 @@ every reviewer that reported its ID. Explicitly fixed, dismissed, and accepted f
 into evidence history; earlier documented defects and risks remain visibly unassessed.
 
 One closed disclosure holds finding details, disposition explanations, decision records,
-preserved triage, and execution metadata. Each reviewed commit then has its own closed
-disclosure with its subject, coverage excerpts, and original reports. Coverage excerpts remain
-attributed, unverified literal text. Missing or ambiguous coverage stays UNKNOWN.
+one line for each triage change, and execution metadata. Each reviewed commit then has its own closed
+disclosure with its subject, coverage summary, and original reports. Missing coverage
+stays UNKNOWN; full coverage notes remain in each original report.
 The newest round's attestation closes the comment, where `merge` reads it.
 A commit GitHub does not have, such as one a rebase replaced before it was pushed, links to the pull
 request commit with the same subject, author date, and change; without one, it is named without a link or subject.
 
-Republishing the same ledger edits its comment in place; a fresh ledger gets its own comment
-and leaves reports it does not account for untouched. After a rebase or base change starts a
+Republishing the same ledger edits its comment in place. A fresh ledger gets its own comment
+and can link to the preceding attested report published by the same account on the PR.
+After a rebase or base change starts a
 fresh ledger, carry the earlier ledger's still-applicable findings into the new one, publish
 it, then fold the earlier ledger's comment with
 `shaka review collapse OWNER/REPO NUMBER --current NEW_ID --superseded OLD_ID`. When reports would pass GitHub's
 65,536-character limit, the oldest commits' reports move into `earlier commits` continuation
-comments. One commit whose reports cannot fit any comment is refused: shorten its reports and
+comments. If the main comment still does not fit, history lines shorten, then are counted,
+earliest change first. One commit whose reports cannot fit any comment is refused: shorten its reports and
 publish again. All comments are rendered and checked before any is posted, except where GitHub
 refuses that preview: then each is checked once stored, and earlier ones can stay posted when a
 later one fails. After a partial failure, retry the same content file to update posted entries and

@@ -1,8 +1,8 @@
 # Use your pull request template
 
-Shaka's agent can fill your pull request template in every PR description it writes.
-It fills the sections you list and follows the notes you leave under each heading.
-One more line lets you choose where Shaka's own sections appear.
+Your agent can fill the sections in your pull request template and follow the
+notes under each heading. Add a marker to choose where Shaka's own sections
+appear.
 
 ## Turn it on
 

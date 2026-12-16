@@ -16,6 +16,47 @@ class EvidenceValidateLocalTest < Minitest::Test
     end
   end
 
+  def test_validate_local_receives_the_managed_phase_log
+    with_checkout do |root, _ref|
+      ref = add_validate_local(root, <<~'SH')
+        #!/bin/sh
+        test -n "$SHAKA_MANAGED_PHASE_LOG" && test "$SHAKA_MANAGED_PHASE_LOG" = "$SHAKA_PHASE_LOG" || exit 1
+        printf '%s\n' '{"phase":"tests","duration_ms":7}' >> "$SHAKA_MANAGED_PHASE_LOG"
+      SH
+
+      validation = run_check(root, ref, command: 'validate_local')
+      assert_equal({ 'tests' => 7 }, validation.fetch('phases'))
+    end
+  end
+
+  def test_phase_log_uses_a_system_temp_directory_when_tmpdir_is_in_the_checkout
+    original = ENV.fetch('TMPDIR', nil)
+    Dir.mktmpdir('checkout') do |root|
+      ENV['TMPDIR'] = root
+      Shaka::Evidence::PhaseLog.with_file(root:) do |log|
+        assert_path_exists log
+        refute_includes File.realpath(log), "#{File.realpath(root)}#{File::SEPARATOR}"
+      end
+    end
+  ensure
+    ENV['TMPDIR'] = original
+  end
+
+  def test_validation_keeps_its_exit_status_when_a_phase_log_cannot_be_allocated
+    with_checkout do |root, _base|
+      ref = add_validate_local(root, <<~SH)
+        #!/bin/sh
+        test -z "$SHAKA_PHASE_LOG$SHAKA_MANAGED_PHASE_LOG" || exit 1
+        exit 37
+      SH
+      result = without_phase_log { run_check(root, ref, command: 'validate_local', expected_exit: 1) }
+
+      assert_equal 37, result.fetch('exit_code')
+      refute result.key?('phases')
+      refute result.fetch('inputs_changed')
+    end
+  end
+
   def test_validate_local_run_is_refused_until_the_trusted_ref_has_it
     with_checkout do |root, base|
       add_validate_local(root)
@@ -54,9 +95,21 @@ class EvidenceValidateLocalTest < Minitest::Test
 
   private
 
-  def add_validate_local(root)
+  def without_phase_log
+    original = Dir.method(:mktmpdir)
+    Dir.define_singleton_method(:mktmpdir) do |prefix, *arguments, &block|
+      raise Errno::EACCES if prefix == 'shaka-phases'
+
+      original.call(prefix, *arguments, &block)
+    end
+    yield
+  ensure
+    Dir.define_singleton_method(:mktmpdir, original)
+  end
+
+  def add_validate_local(root, source = "#!/bin/sh\nexit 0\n")
     path = File.join(root, '.agents/shaka/bin/validate-local')
-    File.write(path, "#!/bin/sh\nexit 0\n")
+    File.write(path, source)
     File.chmod(0o755, path)
     git(root, 'add', '-A')
     commit(root)

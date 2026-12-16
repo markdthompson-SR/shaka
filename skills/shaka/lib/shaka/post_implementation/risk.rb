@@ -12,13 +12,6 @@ module Shaka
   module PostImplementationRisk
     # Case-insensitive, because a case-insensitive checkout changes Infra/main.tf as surely as infra/main.tf.
     GLOB = File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH | File::FNM_CASEFOLD
-    ACTION = {
-      'low' => 'Low risk is meant for auto-merge, with a later audit.',
-      'medium' => 'Medium risk is meant for a person to merge after a skim: the description, these reasons, ' \
-                  'and the verification, then only the files the reasons name.',
-      'high' => 'High risk is meant for a person to merge after a careful review that starts with the ' \
-                'verification: does the evidence prove the change works, before the code?'
-    }.freeze
     LEVELS = %w[low medium high].freeze
     UNREAD_FILES = 'Changed files could not be read, so high-risk areas were not checked.'
 
@@ -50,10 +43,10 @@ module Shaka
        seam&.medium_risk_areas || RepositoryConfig::MediumRiskAreasSchema.effective(nil)]
     end
 
-    # The checkpoint's two Ruby-computed previews; the caller loads AutoMergePreview, which requires this file.
+    # The checkpoint's two Ruby-computed previews. The caller loads AutoMergePreview.
     # seam reads the trusted settings when a completed checkpoint renders; an incomplete one reads none.
     def previews(seam, github, pull, head)
-      { auto_merge: ->(checkpoint) { AutoMergePreview.line(seam.call, pull, checkpoint) },
+      { auto_merge: ->(verdict:) { AutoMergePreview.line(seam.call, pull, verdict:) },
         risk: ->(rating) { from(seam.call, github, head, rating) } }
     end
 
@@ -90,44 +83,8 @@ module Shaka
       path ? [{ 'area' => 'shaka', 'path' => path }] : []
     end
 
-    def section(assessment, reasons)
-      lines = ["**Risk:** #{heading(assessment)} #{action(assessment)}"]
-      lines.concat(reasons.map { |reason| "- #{reason}" })
-      lines << "- #{UNREAD_FILES}" unless assessment['paths_read']
-      "#{lines.join("\n")}\n\n#{footnote(assessment)}"
-    end
-
-    # Under a max level that admits this level, the setting, not the design default, says who merges.
-    def action(assessment)
-      level = assessment['level']
-      max = assessment.fetch('max_risk', DEFAULT_MAX)
-      return ACTION.fetch(level) unless level != 'low' && within?(level, max)
-
-      "#{level.capitalize} risk is at or below `merge.auto_merge_max_risk: #{max}`, so an agent may merge it, " \
-        'with a later audit.'
-    end
-
-    def footnote(assessment)
-      max = assessment.fetch('max_risk', DEFAULT_MAX)
-      "_With `merge.auto_merge_max_risk: #{max}`, an agent merges a #{allowed(max)} rating; a person merges the " \
-        'rest._'
-    end
-
     # The PR's author names its files, so a backtick or line break must not end the code span and let the
     # rest of the name render as Markdown in a comment the maintainer's account publishes.
     def inert(path) = path.gsub(/[`\r\n]/, '?')
-
-    def heading(assessment)
-      level = assessment['level'].capitalize
-      rated = assessment['rating']
-      raised = (assessment['areas_hit'] + assessment.fetch('medium_areas_hit', [])).map do |hit|
-        "`#{hit['area']}` (`#{inert(hit['path'])}`)"
-      end
-      return "#{level}, raised from the reviewer's #{rated} by #{raised.join(', ')}." if raised.any? && rated != 'high'
-      return "#{level}, inside #{raised.join(', ')}." if raised.any?
-      return "#{level}; the reviewer could not judge it, so it counts as high." if rated == 'unknown'
-
-      "#{level}."
-    end
   end
 end

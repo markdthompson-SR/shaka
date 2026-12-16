@@ -29,7 +29,7 @@ class PrivateDeliverySettingsTest < Minitest::Test
       adopt_team
       publish_delivery
       update_team_candidate
-      assert_reviewer('anthropic/claude')
+      assert_reviewer('claude')
       assert_empty invoke('handoff')['owed']
       assert_equal 'seam', invoke('pr')['requiredChecksSource']
     end

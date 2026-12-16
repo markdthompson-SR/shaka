@@ -79,7 +79,7 @@ class PrivateOpeningSourceTest < Minitest::Test
   private
 
   def assert_trusted_prompt(files)
-    assert_reviewer('anthropic/claude')
+    assert_reviewer('claude')
     assert_includes opening['prompt'], 'Trusted instructions.'
     assert_equal files, input_files
   end

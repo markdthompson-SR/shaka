@@ -317,7 +317,7 @@ class WalkthroughHistoryNotesTest < Minitest::Test
 
   def deletions = @calls.map(&:first).select { |argv| argv.include?('DELETE') }
 
-  def delete_call(id) = ['gh', 'api', "repos/owner/repo/pulls/comments/#{id}", '-X', 'DELETE']
+  def delete_call(id) = ['gh', 'api', "repos/owner/repo/pulls/comments/#{id}", '-X', 'DELETE', '--include']
 
   # The newer walkthrough posts its own notes, so an unanswered older copy would read as a duplicate.
   def test_an_earlier_walkthroughs_unanswered_note_is_deleted

@@ -11,6 +11,9 @@ class OpeningGitCwdTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
+  # Windows selects only git.exe, never this extensionless wrapper, so the guard cannot run there.
+  def setup = WINDOWS ? skip('Windows never selects an extensionless command, so this guard does not apply') : super
+
   COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Pull requests explain the outcome first.'

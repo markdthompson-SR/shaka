@@ -9,6 +9,12 @@ class CliMergeIndividualHoldTest < Minitest::Test
   include PrivateSetupFixture
   include CliMergeFixture
 
+  INDIVIDUAL_MERGE = <<~YAML
+    merge:
+      hold_labels: [do-not-merge]
+      required_labels: [qa]
+  YAML
+
   # Handoff reads the PR's labels through the issues API; every other call falls through to the merge fakes.
   LABELS_GH = <<~RUBY_SCRIPT
     if ARGV[0] == 'api' && ARGV[1].start_with?('repos/owner/repo/issues/1/labels?')
@@ -68,7 +74,7 @@ class CliMergeIndividualHoldTest < Minitest::Test
     with_setup do |repo, ref|
       setup_private(repo, ref)
       path = config_path(repo)
-      File.write(path, File.read(path).sub(/^merge:\n/, "merge:\n  hold_labels: [do-not-merge]\n"))
+      File.write(path, File.read(path).sub(/^merge:\n/, INDIVIDUAL_MERGE))
       install_fake_github(repo)
       fake = File.join(repo, 'fake-bin', 'gh')
       File.write(fake, File.read(fake).sub("require 'json'\n", "require 'json'\n#{CliMergeRiskTest::RISK_GH}#{LABELS_GH}"))

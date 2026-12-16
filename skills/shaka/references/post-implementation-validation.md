@@ -15,13 +15,26 @@ Known defects still need resolution, even when a smaller alternative is preferab
 ## Run the checkpoint
 
 Pass the PR's description content file, the one `description` publishes, as
-`--content-file`. The runner checks its `intent` and `verification` with the description's
-rules, requiring 1 to 3 checks, and sends them with `summary` to the reviewer. Add two
+`--content-file`. The runner checks `intent`, `verification` (requiring 1 to 3 checks),
+and `skills_used` with the description's rules, and sends them with `summary` to the
+reviewer, so complete `skills_used` before the run. Add two
 non-empty strings under its `checkpoint` object: `audience`, and `repair_history`, which
 explains previous concerns and their disposition, or “none” when there were no repairs.
 An optional `checkpoint.evidence` list carries what the description has no place for,
-such as merge-readiness status or an instruction-growth report. The runner refuses a
-file that still states `problem`, `outcome`, or `validation`.
+such as merge-readiness status or an instruction-growth report. Include these entries
+in `checkpoint.evidence` (see the [default product prompt](../config/post-implementation-prompt.md)
+for how the reviewer weighs request provenance and prior decisions):
+
+- Benefit evidence answering the task. Quote or link the maintainer's request or agreement
+  and any alternative they declined; label other prior decisions as context.
+- Strongest counter-evidence: evidence against the change, prior decisions or ADRs it touches,
+  and unfixed review observations (or “none found” after stating what you checked).
+- Upkeep cost tally across code, configuration, instructions, docs, tests, and failure paths.
+- Smallest alternative considered, what guarantees it gives up, and whether that loss is acceptable.
+
+Ruby checks only that `audience`, `repair_history`, and any `evidence` entries are
+non-empty strings; it does not enforce whether these topics are present or honest.
+The runner refuses a file that still states `problem`, `outcome`, or `validation`.
 It supplies the whole committed diff and applicable trusted `AGENTS.md` files. Remove
 private context and links before invoking or publishing.
 
@@ -51,19 +64,22 @@ with the Checkpoint link beside any Code Walkthrough link, followed by any deplo
 a named placeholder. This link locates the report; it does not establish readiness.
 
 Publishing a blocked or incomplete checkpoint converts the PR to draft and adds a
-**Do not merge yet** warning above its feature summary. A Do not merge verdict or
-disposition gets a **Do not merge** warning that leaves closing or replacing the PR to a
-maintainer, and Merge after maintainer decision gets **Not ready to merge**. The warning
+**Do not merge yet** warning above its feature summary. A Do not merge disposition, or a
+Do not merge verdict without a disposition, gets a **Do not merge** warning that leaves
+closing or replacing the PR to a maintainer; another disposition with a Do not merge
+verdict keeps **Do not merge yet** and notes that verdict in the body. Merge after
+maintainer decision gets **Not ready to merge**. The warning
 shows the disposition `reason`, or the reviewer summary without one, then the
 disposition `next_action` or a fixed next step. Not ready to merge shows only its fixed
 step, which asks for an answer and says the answer does not approve merging. Do not merge always leaves the
 close-or-replace choice to a maintainer. A report link and the head follow. Its separate marked region survives
 normal description updates. When a ready checkpoint is the latest one and the warning
-names an earlier head, publication removes the warning and reports `cleared`. Once no
+names an earlier head, or waited on a maintainer decision (**Not ready to merge**) for
+this head, publication removes the warning and reports `cleared`. Once no
 warning remains, a ready checkpoint marks a draft PR ready for review, whoever made it a
 draft, and reports `marked_ready`. That starts any review that skips drafts, such as
 `claude-review`, so wait for the configured CI review jobs before the merge handoff.
-A ready checkpoint leaves a warning for its own head, or one naming no head, for
+A ready checkpoint leaves any other warning for its own head, or one naming no head, for
 the maintainer to remove in GitHub, and the PR stays a draft. Ready publications cannot erase a newer blocker.
 Other description writes use best-effort stale-body checks; GitHub offers
 no atomic compare-and-swap for PR descriptions. An opt-out leaves an existing warning
@@ -156,7 +172,9 @@ Skill point, when this checkpoint rated the change `high`: run the saved helper'
 `companions post-implementation-validation#recommend-the-next-action --root DIR --ref SHA`
 and follow it as [skill points](companion-skills.md#skill-points) describe.
 
-Verification gathers evidence about the finished result. After assessing that evidence,
+Verification gathers evidence about the finished result. Reread the
+counter-evidence, upkeep cost tally, and smallest alternative in the packet
+(or note the gap when absent) before choosing **Merge**. After assessing that evidence,
 the task owner recommends what happens to the PR. Every completed implementation ends
 with this recommendation, even when verification confirms the requested behavior works.
 Keep the reviewer's report intact. Add a `disposition` object to the result JSON supplied
@@ -180,7 +198,7 @@ Choose one fixed value; Ruby parses these values, so they are not configurable:
 | Recommendation | Meaning and next step |
 | --- | --- |
 | Merge | The result is appropriate to ship. Complete required checks, reviews, and the task's Ask or Auto path. |
-| Merge after maintainer decision | You would merge, but unaccepted concerns, a Simplify/reframe verdict, or another question waits on the maintainer. Ask in description `decisions`. After the answer, record each accepted concern, or run the checkpoint again with the decision in its evidence packet. A recommendation inside a decision agrees with this disposition. |
+| Merge after maintainer decision | You would merge, but unaccepted concerns, a Simplify/reframe verdict, or another question waits on the maintainer. Ask in description `decisions`. After the answer, record each accepted concern (and `verdict_override` to ship past Simplify/reframe on the same head), or run the checkpoint again with the decision in its evidence packet. A recommendation inside a decision agrees with this disposition. |
 | Revise before merge | The direction is sound. Name the specific changes, make them, then repeat affected verification and review. |
 | Reconsider approach | Working code revealed a wrong or disproportionate solution. Explain why and propose an alternative through the existing maintainer decision path. |
 | Do not merge | Recommend abandoning or replacing this PR, with the reason and next step. The maintainer decides whether to close it. |
@@ -219,10 +237,16 @@ the `comments` command admits from a maintainer; do not infer one from silence, 
 word, or merge approval. Write the decision on one line without `<` or backticks. Ask through the existing decision path when
 it is missing. Repeat an entry for a later head only when its report lists the same
 concern and the change behind it is unchanged; ask again when the concern differs.
+To ship the same head after the maintainer explicitly overrides a **Simplify/reframe** verdict,
+also set `disposition.verdict_override` to that one-line decision (same no-`<`/no-backtick rule)
+alongside `accepted_concerns` for every listed concern; the published comment keeps the reviewer's
+**Simplify/reframe** verdict visible. Publish that **Merge** checkpoint first to clear the
+waiting banner, then publish `description` with `decisions: []` to clear **Decisions to make**.
 
 Ruby checks the disposition's head, vocabulary, reason, and next-action field, which only Merge may omit.
-It rejects **Merge** when verification has a blocking conclusion, or lists a concern
-without a matching `accepted_concerns` entry, and never verifies who made a decision.
+It rejects **Merge** when verification concludes **Do not merge**, concludes **Simplify/reframe**
+without `verdict_override`, or lists a concern without a matching `accepted_concerns` entry,
+refuses `verdict_override` outside **Merge** over **Simplify/reframe**, and never verifies who made a decision.
 It accepts **Merge after maintainer decision** unless the verdict is Do not merge. `description`
 refuses an empty `decisions` list while the PR's waiting warning names the current head, unless
 GitHub reports that head merged; that merge answers the decision and removes the warning. It refuses a

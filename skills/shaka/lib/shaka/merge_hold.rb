@@ -16,6 +16,8 @@ module Shaka
     # Individual settings may add merge gates but never remove one, so their labels join the shipped ones.
     def self.individual(seam) = new((DEFAULT + from(seam).labels).uniq(&:downcase))
 
+    def self.for_source(seam, kind) = kind == 'private/local' ? individual(seam) : from(seam)
+
     attr_reader :labels
 
     def initialize(labels = DEFAULT)

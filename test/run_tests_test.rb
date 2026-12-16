@@ -87,6 +87,20 @@ class RunTestsTest < Minitest::Test
     assert_includes output.b, "caf\xE9".b
   end
 
+  def test_empty_durations_override_reads_and_updates_the_default_git_record
+    runner, default_record = copied_git_runner
+    %w[alpha beta gamma].each { |name| fixture(name, %w[one]) }
+    File.write(default_record, '{"AlphaFixtureTest":10.0,"BetaFixtureTest":1.0,"GammaFixtureTest":1.0,"OldTest":9.0}')
+    env = { 'SHAKA_TEST_DURATIONS' => '', 'SHAKA_TEST_IN_WORKER' => nil }
+
+    output, status = run_tests([], workers: 2, env:, runner:)
+
+    assert_predicate status, :success?, output
+    assert_equal [%w[alpha], %w[beta gamma]], workers_ran
+    assert_includes output, 'balanced by recorded class times'
+    assert_equal %w[AlphaFixtureTest BetaFixtureTest GammaFixtureTest], JSON.parse(File.read(default_record)).keys
+  end
+
   private
 
   def assert_each_test_runs_once(*workers, split:)

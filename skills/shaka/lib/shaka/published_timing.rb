@@ -8,14 +8,15 @@ module Shaka
   module PublishedTiming
     module_function
 
-    def from_publication(published, head:, timeline:, lookup_note:)
-      check(published['body'], head: published.dig('head', 'sha') || head, timeline:, lookup_note:)
+    # A description that links its timings comment carries the task start there, so verification reads that comment.
+    def from_publication(published, head:, timeline:, lookup_note:, comment: nil)
+      check(published['body'], head: published.dig('head', 'sha') || head, timeline:, lookup_note:, comment:)
     end
 
-    def check(body, head:, timeline:, lookup_note: nil, now: Time.now.utc)
+    def check(body, head:, timeline:, lookup_note: nil, now: Time.now.utc, comment: nil) # rubocop:disable Metrics/ParameterLists
       region = metrics_region(body)
       state = ThroughputStats.read(region)
-      issue = problem(state, body, head, timeline, now)
+      issue = problem(state, saved(body, comment, now), head, timeline, now)
       return result('unverified', issue, lookup_note) if issue
 
       suffix = ThroughputStats.took(state)
@@ -25,6 +26,13 @@ module Shaka
       summarize(state, suffix.delete_prefix(' · '), lookup_note || evidence_gap(state, timeline, now))
     rescue Error
       result('unverified', 'Stored timing record is unreadable.', lookup_note)
+    end
+
+    # A rendering preview of an older head loads its TaskTiming, which reads only the description.
+    def saved(body, comment, now)
+      return TaskTiming.read(body, now) unless TaskTiming.respond_to?(:carried_from)
+
+      TaskTiming.carried_from({ 'body' => body, 'shaka_timings_comment' => comment }, now)
     end
 
     def metrics_region(body) = UsageEstimate.metrics(Publishing.managed_region(body).to_s).to_s
@@ -74,11 +82,11 @@ module Shaka
 
     # Publication already checks that GitHub stored the submitted body. Check the
     # selected start and the visible metric without rebuilding the CI timeline.
-    def problem(state, body, head, timeline, now)
+    def problem(state, saved, head, timeline, now)
       return 'No stored timing record for the published head.' unless head && state&.fetch('head', nil) == head
       return unless (started = timeline['task_started_at'])
 
-      marker = TaskTiming.read(body, now)['task_started_at']
+      marker = saved['task_started_at']
       return if marker == started && TaskTiming.timestamp(state['t0'], now) == started
 
       'Stored task start does not match the selected timestamp.'

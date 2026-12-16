@@ -10,8 +10,8 @@ module Shaka
   module Evidence
     # Resolve the same private or trusted configuration used by an operation.
     class Inputs
-      def self.capture(root:, ref:, repository:, task_overrides: {})
-        config, selected, kind = resolve_source(root, ref)
+      def self.capture(root:, ref:, repository:, task_overrides: {}, source: resolve_source(root, ref))
+        config, selected, kind = source
         installation = Doctor::InstallationIdentity.read
         fingerprint = Configuration::Fingerprint.build(
           root:, effective_settings: config.to_h.merge('task_overrides' => task_overrides), repository:,

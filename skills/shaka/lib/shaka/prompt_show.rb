@@ -17,7 +17,7 @@ module Shaka
     VIEWS = { 'review' => 'ReviewView', 'checkpoint' => 'CheckpointView', 'opening' => 'OpeningView' }.freeze
     SHA = /\A\h{40}\z/
     USAGE = 'Usage: shaka prompt show (review|checkpoint|opening) --root DIR (--ref SHA | --local) ' \
-            '[--head REV --base REV] [--reviewer PROVIDER/FAMILY] [--format text|json]'
+            '[--head REV --base REV] [--reviewer CLI[/MODEL], or PROVIDER/FAMILY for checkpoint] [--format text|json]'
 
     def self.run(arguments)
       Command.new(arguments).run

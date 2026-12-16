@@ -20,12 +20,12 @@ module Shaka
         @github = github
       end
 
-      def permissions(logins)
+      def permissions(logins, rest_only: false)
         valid = GitHubLogin.valid(logins)
         return {} if valid.empty?
         raise Error, 'Too many public comment authors for a bounded trust read.' if valid.length > MAX_AUTHORS
 
-        candidates = valid.length <= DIRECT_LIMIT ? valid : batched_candidates(valid)
+        candidates = rest_only || valid.length <= DIRECT_LIMIT ? valid : batched_candidates(valid)
         if candidates.length > MAX_CONFIRMATIONS
           raise Error, "Repository writer evidence exceeds #{MAX_CONFIRMATIONS} confirmations."
         end

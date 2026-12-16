@@ -1,8 +1,8 @@
 # Replay checkpoint risk ratings
 
 Before changing the checkpoint's model or this repository's checkpoint prompt, rerun
-the checkpoint on past PRs and compare the risk ratings each setting gives. The replay
-leaves GitHub alone: no labels, comments, or merge state change.
+the checkpoint on past PRs and compare the risk ratings. The replay leaves
+GitHub labels, comments, and merge state untouched.
 
 The replay reuses the [reviewer replay](../review-replay/README.md): the same
 subscription sign-in, isolated fixtures, private state directory, and shared budget.

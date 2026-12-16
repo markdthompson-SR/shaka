@@ -179,6 +179,18 @@ class GitLabGateStabilityTest < Minitest::Test
     route = ->(count) { count == 1 ? merge_request : merge_request('head_pipeline' => pipeline) }
     assert_raises(Shaka::Error) { gates(MR_PATH => route).call(head: HEAD, target: 'main') }
   end
+
+  def test_a_retry_of_the_same_head_pipeline_invalidates_earlier_gate_evidence
+    failed = pipeline('status' => 'failed')
+    pending = failed.merge('status' => 'pending')
+    route = ->(count) { merge_request('head_pipeline' => count < 3 ? failed : pending) }
+
+    assert_raises(Shaka::Error) do
+      gates(MR_PATH => route, 'projects/7/pipelines/55' => failed,
+            'projects/7/pipelines/55/jobs?per_page=100&page=1' => [])
+        .call(head: HEAD, target: 'main')
+    end
+  end
 end
 
 class GitLabGateReadsTest < Minitest::Test

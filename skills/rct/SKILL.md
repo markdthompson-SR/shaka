@@ -5,11 +5,11 @@ description: Establish the current Codex task as the single Repository Control T
 
 # Repository Control Tower
 
-Set up the current task as the Repository Control Tower (RCT) for exactly one
-repository. Invoke `$rct` with no arguments from a Codex task in the intended
-repository's checkout or worktree. This setup request authorizes the native task
-updates and MCT registration below; it does not authorize backlog implementation,
-new worker tasks, scheduled work, or broader merge authority.
+Use `$rct` with no arguments from a Codex task in the intended repository's
+checkout or worktree. Set up this task as the Repository Control Tower (RCT)
+for that one repository. Setup authorizes the native task updates and MCT
+registration below. Backlog implementation, new worker tasks, scheduled work,
+and broader merge authority require separate authorization.
 
 **Trusted source.** Before using native task or project tools, resolve this installed
 skill to its trusted source outside every candidate checkout. If this skill's own

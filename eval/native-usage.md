@@ -1,9 +1,9 @@
 # Account for collected Harbor sessions
 
 `Shaka::Evaluation::NativeUsage` converts dedicated Codex or Claude Code JSONL
-sessions into the run record's usage section. It calls an explicitly selected
-installed `shaka usage` executable; it imports no product modules. It is the
-accounting adapter for the Harbor runner, not a Harbor launcher.
+sessions into the run record's usage section for the Harbor runner. Select the
+installed `shaka usage` executable explicitly. The adapter calls that executable
+without importing product modules.
 
 Pass every native session belonging to one trial, including resumed sessions and
 any tool-model sessions. The caller must collect these logs from the host and bind

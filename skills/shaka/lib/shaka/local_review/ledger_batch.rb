@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../review_attestation'
 require_relative '../publication/text'
 require_relative 'ledger_settings'
 
@@ -32,12 +33,17 @@ module Shaka
         (fixes - reviewed).empty?
     end
 
+    def check_joins!(base, head, reviewer)
+      return if rounds.empty?
+      raise Error, "This ledger uses base #{data['base']}; use a new ledger." unless data['base'] == base
+
+      check_new_head!(head, reviewer) unless new_settings_batch?(head)
+    end
+
     def check_batch_recorded!
       unrecorded = batch.find { |index| !recorded?(rounds[index]) }
       raise Error, "Record round #{unrecorded + 1}'s findings with `shaka review record` before the next round." if
         unrecorded
-
-      check_round_settled!
     end
 
     # Another reviewer may join the last batch until it is triaged; any other repeat of a commit
@@ -103,7 +109,7 @@ module Shaka
       return solo_claim(finding) if named.nil? && batch.one?
 
       mapping!(finding['id'], named)
-      named.map { |reviewer, label| [reviewer.downcase, label] }
+      named.map { |reviewer, label| [ReviewAttestation.canonical(reviewer), label] }
     end
 
     def mapping!(id, named)
@@ -123,7 +129,7 @@ module Shaka
 
     # Usage for one reviewer's round: under `usage` by reviewer, or at the top level for one round.
     def usage_for(content, reviewer)
-      named = (content['usage'] || {}).find { |name, _| name.casecmp?(reviewer) }&.last
+      named = (content['usage'] || {}).find { |name, _| ReviewAttestation.matches?(name, reviewer) }&.last
       (named || (batch.one? ? content : {})).slice(*USAGE)
     end
 
@@ -145,6 +151,6 @@ module Shaka
       check_collation!(findings)
     end
 
-    def same_reviewer?(round, reviewer) = round['reviewer'].to_s.casecmp?(reviewer.to_s)
+    def same_reviewer?(round, reviewer) = ReviewAttestation.matches?(round['reviewer'], reviewer)
   end
 end

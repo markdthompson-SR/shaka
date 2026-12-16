@@ -41,7 +41,7 @@ The driver uses its own credentials with the selected GitHub CLI. The fixed
 GraphQL query reads only; response bodies remain data and never become agent
 instructions. Requests have a maximum 30-second deadline and a 1 MiB response
 limit; the owned subprocess group is killed and its child reaped on exit.
-CLI stderr is discarded rather than retained with possible credential details.
+The reader discards CLI stderr because it can contain credential details.
 GitHub's [review object](https://docs.github.com/en/graphql/reference/pulls#pullrequestreview)
 defines creation, submission and update fields separately. Its string
 `fullDatabaseId` supports IDs beyond 32 bits.

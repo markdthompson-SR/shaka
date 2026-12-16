@@ -31,6 +31,7 @@ module Shaka
 
     OWED_EXIT = 2
     SHORT = 7
+    attr_writer :required_labels, :qa_expected, :required_label_policy, :merge_method_confirmation
 
     # A Stop hook or script can refuse to end the turn on this status without parsing the report.
     def self.exit_status(result) = result.fetch('owed').empty? ? 0 : OWED_EXIT
@@ -39,7 +40,7 @@ module Shaka
     def initialize(github, seam_required_checks: nil, post_implementation: nil, review: nil, walkthrough_publish: nil)
       @github = github
       @walkthrough_publish = walkthrough_publish || RepositoryConfig::WalkthroughSchema.gate(nil)
-      @status = Status.new(github, seam_required_checks:)
+      @status = Status.new(github, seam_required_checks:, rest_fallback: true)
       @checkpoint = PostImplementationEvidence.new(github, **post_implementation) if post_implementation
       @review = MergeWaitReview.new(github, **review) if review
     end
@@ -53,11 +54,11 @@ module Shaka
       live = pr.fetch('headRefOid')
       @owed = []
       @notes = []
-      @labels = []
       @owed << "PR head moved to #{live}; reread the PR before stopping." if head && head != live
       facts = pr['state'] == 'OPEN' ? open_facts(pr, live) : []
       { 'status' => ["PR ##{@github.number} #{pr['state']} head #{live[0, SHORT]}", *facts].join(' · '),
         'owed' => @owed, 'notes' => @notes, 'head' => live, 'state' => pr['state'] }
+        .merge(qa_details(pr), pr.slice('readOver', 'unknownFields'))
     end
 
     private
@@ -72,40 +73,24 @@ module Shaka
 
     def open_facts(snapshot, live)
       @pull = nil
+      read_qa_policy
       checks = snapshot['requiredChecks']
-      [attention_fact(checks, live), draft_fact(snapshot), hold_fact,
+      [attention_fact(snapshot, live), draft_fact(snapshot), description_blockers_fact, hold_fact,
        checks_fact(checks, snapshot['requiredChecksUnavailable']),
        threads_fact, comment_fact(snapshot), walkthrough_fact(live), review_fact(snapshot), checkpoint_fact(live),
-       *record_facts(snapshot, live)].compact
+       qa_record_fact, *record_facts(snapshot, live)].compact
     end
 
     # An unsubmitted review by this account outranks every other wait, because only its author can see it.
     # GitHub refuses only a new review beside it, so a merge wait with a current walkthrough just names it.
-    def attention_fact(checks, live)
-      read_labels
-      return label_fact(checks) unless walkthrough_reader.pending?
-      return note(label_fact(checks), PendingReview::MESSAGE) if merge_requested? && walkthrough_reader.revision == live
+    def attention_fact(snapshot, live)
+      read_labels(snapshot)
+      return ready_attention_fact(snapshot) unless walkthrough_reader.pending?
+      if readiness_wait? && walkthrough_reader.revision == live
+        return note(ready_attention_fact(snapshot), PendingReview::MESSAGE)
+      end
 
       pending_review_fact
-    end
-
-    # One label names the one decision the PR waits on, so a missing label hides the PR from its searches.
-    def label_fact(checks)
-      return woken_fact if @woken_by && !held?(checks)
-      return owe('no awaiting label', 'Set the attention label for what the PR waits on.') if @labels.empty?
-      return owe(@labels.join('+'), "Keep exactly one attention label; found #{list}.") if @labels.length > 1
-
-      if merge_requested? && !passing?(checks)
-        @owed << 'awaiting-merge-approval is set while required checks are not all passing.'
-      end
-      @labels.first
-    end
-
-    # A wake source replaces the label: the agent acts next, so no person should see the PR in a queue.
-    def woken_fact
-      return "woken by #{@woken_by}" if @labels.empty?
-
-      owe(@labels.join('+'), "Remove #{list}; #{@woken_by} wakes the agent, not a person.")
     end
 
     def checks_fact(checks, unavailable)
@@ -123,10 +108,15 @@ module Shaka
     # A merge queue takes no message, so the agent passes on what the queue writes instead.
     def squash_fact(snapshot, live)
       return unless merge_requested?
+      return unread_method_fact(snapshot, live) if snapshot.fetch('unknownFields', []).include?('isMergeQueueEnabled')
 
       queue = MergeQueueCommit.for(@github, snapshot)
       return note('merge queue', queue.note) if queue
 
+      squash_message_fact(live)
+    end
+
+    def squash_message_fact(live)
       head = SquashNote.new(@github).head
       message = "Publish squash commit message for #{live} in the checkpoint; use `squash-message` for opt-out."
       return owe('no squash message', message) unless head

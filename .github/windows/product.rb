@@ -6,6 +6,7 @@ require_relative 'session'
 
 # Product paths that start other programs, run the way a PowerShell or cmd user starts Shaka:
 # Ruby itself, with no Git Bash in between and none of Git's or MSYS2's Unix tools on PATH.
+# `evidence_run` and `review_run` scope PATH further to avoid Ruby 3.4.6's Windows crash.
 class WindowsProduct < WindowsSession
   include WindowsProductInstall
 
@@ -39,45 +40,96 @@ class WindowsProduct < WindowsSession
 
   def evidence_run
     head = git_output('rev-parse', 'HEAD')
-    output, error, success = capture([native_path, *helper, *EVIDENCE_RUN, '--root', root, '--ref', head, *TEST], 600)
-    puts "  helper #{success ? 'succeeded' : 'failed'}: #{excerpt(error)}"
+    output, error, success = capture([scoped_native_path, *helper, *EVIDENCE_RUN, '--root', root, '--ref', head, *TEST],
+                                     600)
+    puts "  helper #{success ? 'succeeded' : 'failed'}: #{success ? excerpt(error) : error_excerpt(error)}"
     return if success && completed?(output)
 
-    raise "evidence run did not complete the test command: #{excerpt(output)}"
+    detail = output.to_s.strip.empty? ? error_excerpt(error) : excerpt(output)
+    raise "evidence run did not complete the test command: #{detail}"
   end
 
   # No reviewer CLI is installed here, so a run that read the change through Git ends at the lookup.
   def review_run
     head = git_output('rev-parse', 'HEAD')
-    output, error, = capture([native_path, *helper, 'review', 'run', '--root', root, '--head', head, '--base', head,
-                              '--reviewer', 'anthropic/claude', '--timeout-seconds', '60'], 300)
-    result = JSON.parse(output[(output.index('{') || 0)..])
+    output, error, = capture([scoped_native_path, *helper, 'review', 'run', '--root', root, '--head', head,
+                              '--base', head, '--reviewer', 'claude', '--timeout-seconds', '60'], 300)
+    result = review_result(output, error)
     puts "  #{result['failure_stage']}: #{result['reason']}"
     return if result['failure_stage'] == 'executable_missing'
 
-    raise "review run stopped before the reviewer lookup: #{excerpt(error)}"
+    raise "review run stopped before the reviewer lookup: #{error_excerpt(error)}"
+  end
+
+  def review_result(output, error)
+    result = parse_json(output)
+    return result if result.is_a?(Hash)
+
+    stderr = error_excerpt(error)
+    stdout = excerpt(output)
+    puts "  helper stderr: #{stderr}" unless stderr.empty?
+    parts = [stderr.empty? ? nil : "stderr=#{stderr}", stdout.empty? ? nil : "stdout=#{stdout}"].compact
+    raise "review run returned no JSON: #{parts.join('; ')}"
   end
 
   # The result JSON follows the command output on standard output.
   def completed?(output)
-    result = JSON.parse(output[(output.index('{') || 0)..])
+    result = parse_json(output)
+    return false unless result.is_a?(Hash)
+
     puts "  status #{result['status']} exit_code #{result['exit_code']}"
     result['status'] == 'completed' && result['exit_code'].to_i.zero?
   end
 
-  # The start tests run with the same PATH as the product calls, so they also prove the native start.
+  # The start tests run with the Unix-filtered runner PATH, so they also prove the native start.
   def test_env = super.merge(native_path)
 
   # A native shell finds git through Git\cmd and nothing from Git's Unix tree.
   # Refuses a filtered PATH that still reaches a Unix tool, which would undo the native premise.
   def native_path
-    entries = ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).grep_v(UNIX_TOOLS)
-    tools = entries.product(UNIX_TOOL_NAMES).map { |entry, tool| File.join(entry, tool) }.select { File.file?(it) }
-    raise "filtered PATH still reaches #{tools.join(', ')}" unless tools.empty?
-
+    entries = filtered_native_entries
     puts "  PATH keeps #{entries.size} entries without Unix tools"
     { 'PATH' => entries.join(File::PATH_SEPARATOR) }
   end
+
+  # Scanning all hosted-runner tool directories in LocalReviewPathGuard.safe_path has
+  # intermittently crashed Ruby 3.4.6 on Windows (see test/windows_local_review_test.rb).
+  # Keep only the native directories evidence run and review run need.
+  def scoped_native_path
+    entries = filtered_native_entries
+    scoped = [git_directory(entries), File.dirname(RbConfig.ruby), *windows_system_directories].reject(&:empty?).uniq
+    reject_unix_tools!(scoped)
+    puts "  PATH keeps #{scoped.size} scoped entries without Unix tools"
+    { 'PATH' => scoped.join(File::PATH_SEPARATOR) }
+  end
+
+  def filtered_native_entries
+    entries = path_environment.fetch('PATH', '').split(File::PATH_SEPARATOR).grep_v(UNIX_TOOLS)
+    reject_unix_tools!(entries)
+    entries
+  end
+
+  def reject_unix_tools!(entries)
+    tools = entries.product(UNIX_TOOL_NAMES).map { |entry, tool| File.join(entry, tool) }.select { File.file?(it) }
+    raise "filtered PATH still reaches #{tools.join(', ')}" unless tools.empty?
+  end
+
+  def git_directory(entries)
+    name = windows? ? 'git.exe' : 'git'
+    entries.find do |dir|
+      path = File.join(dir, name)
+      File.file?(path) && File.executable?(path)
+    end || raise("filtered PATH has no executable #{name}")
+  end
+
+  def windows_system_directories
+    return [] unless windows?
+
+    system_root = path_environment.fetch('SystemRoot')
+    [File.join(system_root, 'System32'), system_root]
+  end
+
+  def path_environment = ENV
 
   def helper
     scripts = File.join(root, 'skills/shaka/scripts')

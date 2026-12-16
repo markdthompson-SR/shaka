@@ -271,7 +271,7 @@ class AgentTimeOpenCallsTest < Minitest::Test
   end
 end
 
-# Only checked totals reach the description, and sessions carried there survive later updates.
+# Only checked totals and wait times reach the description, and sessions carried there survive later updates.
 class AgentTimeCarryTest < Minitest::Test
   include AgentTimeFixture
 

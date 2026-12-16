@@ -12,7 +12,7 @@ module EvidenceRequireGraph
   # Rendering and GitHub calls show results without changing them, and settings code reaches
   # evidence only through its output, which the fingerprint already covers.
   OUTSIDE = %r{\A(?:publication|github|public_comments|walkthrough|post_implementation|handoff|opening_|hosts/|merge|
-                 attention|ready_time|review_thread|review_coverage|pending_review|published_results|
+                 attention|ready_time|review_thread|pending_review|published_results|
                  usage(?!/(?:rate_card|google_rates))|gitlab|install/|repository_config|
                  configuration(?!/fingerprint)|trusted_|doctor/)}x
 
@@ -187,6 +187,7 @@ class EvidenceRelevantCodeListTest < Minitest::Test
     assert_includes files, 'lib/shaka/repository_config/post_implementation_schema.rb'
     assert_includes files, 'config/review-prompt.md'
     assert_includes files, 'config/review-instructions-precedence.md'
+    assert_includes files, 'config/review-reassessment-prompt.md'
   end
 
   # A new require from evidence or review code fails here until it is listed or classified,

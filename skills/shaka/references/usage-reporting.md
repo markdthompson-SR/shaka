@@ -83,9 +83,9 @@ response can be published, as for a host without a reader or an aggregate-only s
 it `--usage-gap REASON`.
 
 Only the task owner puts `collect` output in the description `usage` object. Other contributors
-publish and leave the description alone. On a conflict `collect` names the response: inspect
-the comments holding it rather than choosing a total. Keep a legacy report until its source
-is published.
+publish and leave the description alone. On a conflict, inspect the comments for
+the response that `collect` names. Leave the disputed total unpublished until
+the conflict is resolved. Keep a legacy report until its source is published.
 
 ## Select the work being reported
 
@@ -308,7 +308,7 @@ because step numbers repeat across conversations. For selected turns, it follows
 to read child transcripts at `brain/CONVERSATION_ID/.system_generated/logs/transcript.jsonl`
 inside the same `brain` directory without retaining prose. Child responses count without a
 `USER_INPUT` step; missing, empty, unreadable, cyclic, symlinked, or non-regular child transcripts
-report a gap, and `--since-time` fails when any turn has one rather than undercounting.
+report a gap. `--since-time` fails when any turn has a gap.
 Passing a standalone subagent transcript directly still has no `USER_INPUT` step and reports
 no responses.
 
@@ -358,7 +358,8 @@ report.
 
 Rate notes and source links apply only to supported provider/model pairs. A
 supported model with missing counters still gets the rate note and an explanation
-of its unknown estimate. The table's model is the one actually priced.
+of its unknown estimate, except behind a Codex custom provider, whose list-rate note
+appears only beside an amount it priced. The table's model is the one actually priced.
 
 ### Anthropic details
 

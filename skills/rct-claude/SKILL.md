@@ -5,12 +5,11 @@ description: Establish the current Claude Code session as the Repository Control
 
 # Repository Control Tower
 
-Set up the current Claude Code session as the Repository Control Tower (RCT) for
-exactly one repository, and register it with the master. Invoke `/rct-claude` with no
-arguments from a session already rooted in the intended checkout. This setup request
-authorizes the session title, pin, and registration operations below. It does not
-authorize backlog implementation, new worker sessions, scheduled work, or broader
-merge authority.
+Use `/rct-claude` with no arguments from a Claude Code session rooted in the
+intended checkout. Set up this session as the Repository Control Tower (RCT) for
+that one repository and register it with the master. Setup authorizes the title,
+pin, and registration operations below. Backlog implementation, new worker
+sessions, scheduled work, and broader merge authority require separate authorization.
 
 **Host.** This skill uses Claude Code's desktop session tools
 (`mcp__ccd_session_mgmt__*` and `mcp__ccd_sidebar__*`). If they are unavailable, stop

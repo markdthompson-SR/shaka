@@ -14,12 +14,16 @@ require_relative 'repository_config/duplicate_keys'
 require_relative 'repository_config/schema'
 require_relative 'repository_config/walkthrough_schema'
 require_relative 'repository_config/prompt_files'
+require_relative 'repository_config/reviewer_entry'
 
 module Shaka
   # Loads the small, typed repository contract used by the workflow.
   class RepositoryConfig
     DEFAULT_WIP = Defaults.fetch('wip')
     DEFAULT_PR_DESCRIPTION = Defaults.fetch('pr_description').except('opening_check').freeze
+    DEFAULT_MERGE = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
+                      'hold_labels' => MergeHold::DEFAULT,
+                      'required_labels' => Defaults.fetch('merge', 'required_labels') }.freeze
 
     # base_branch is nil when the seam omits it, meaning the repository's default branch.
     attr_reader :base_branch, :commands, :review, :merge, :wip, :walkthrough, :pr_description,
@@ -120,11 +124,9 @@ module Shaka
 
     def assign_sections
       @base_branch = @data['base_branch']
-      @review = with_default_review_wait(PostImplementationSchema.fold(@data))
+      @review = with_default_review_wait(ReviewerEntry.normalize(PostImplementationSchema.fold(@data)))
       merge = @data.fetch('merge')
-      @merge = { 'auto_merge_max_risk' => Defaults.fetch('merge', 'auto_merge_max_risk'),
-                 'hold_labels' => MergeHold::DEFAULT }
-               .merge(merge, 'limits' => MergeLimits.new(merge.fetch('limits', {})).to_h)
+      @merge = DEFAULT_MERGE.merge(merge, 'limits' => MergeLimits.new(merge.fetch('limits', {})).to_h)
       @wip = WipSchema.resolve(@data.fetch('wip', {}))
       @walkthrough = WalkthroughSchema.resolve(@data.fetch('walkthrough', {}))
       assign_presentation
@@ -138,7 +140,7 @@ module Shaka
     end
 
     def with_default_review_wait(review)
-      { 'ci_review_wait' => CiReviewWait::DEFAULT, 'local_max_rounds' => ReviewLimit::DEFAULT,
+      { 'ci_review_wait' => CiReviewWait::DEFAULT,
         'startup_check' => Defaults.fetch('review', 'startup_check') }.merge(review)
     end
   end

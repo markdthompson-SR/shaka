@@ -17,12 +17,16 @@ module Shaka
     def self.head(body) = body.to_s.gsub("\r\n", "\n")[HEAD, 1]
 
     def squash_comment(head:, message:)
+      # A moved head is named first; an app token stops before the comment exists; the head is read again
+      # right before posting, because the account lookup took time.
+      verify_head(head)
+      account = viewer
       verify_head(head)
       body = squash_comment_body(head, message)
       posted = api("repos/#{@repository}/issues/#{@number}/comments", method: 'POST', fields: { body: body })
       confirmed(posted, body)
       { 'url' => posted['html_url'], 'id' => posted['id'], 'headline' => message.headline,
-        'deleted' => delete_earlier_squash_comments(posted['id']) }
+        'deleted' => delete_earlier_squash_comments(posted['id'], account) }
     end
 
     # The fence outruns any backtick run in the message, so the text cannot close its block.
@@ -47,18 +51,17 @@ module Shaka
 
     def squash_comment_body(head, message) = SquashComment.body(head, message)
 
-    def delete_earlier_squash_comments(kept)
-      earlier_squash_comments(kept).map do |comment|
+    def delete_earlier_squash_comments(kept, account)
+      earlier_squash_comments(kept, account).map do |comment|
         id = positive_integer(comment['id'])
-        capture(['gh', 'api', "repos/#{@repository}/issues/comments/#{id}", '--method', 'DELETE'])
+        capture(['gh', 'api', "repos/#{@repository}/issues/comments/#{id}", '--method', 'DELETE', '--include'])
         id
       end
     end
 
     # Only an older comment this account wrote, whose body opens with the marker, is ours to
     # delete. Comment IDs increase, so a concurrent run's newer comment survives this one.
-    def earlier_squash_comments(kept)
-      account = viewer
+    def earlier_squash_comments(kept, account)
       PublicComments::BoundedList.new(self, max_pages: COMMENT_PAGES, label: 'Comment listing')
                                  .call("repos/#{@repository}/issues/#{@number}/comments")
                                  .select do |comment|

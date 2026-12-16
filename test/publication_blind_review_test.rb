@@ -25,7 +25,7 @@ class PublicationBlindReviewTest < Minitest::Test
     rendered = render(BLIND, BLIND, CODEX)
 
     assert_includes rendered, "#{VERIFIED}**Validation and review:** `validate` passed"
-    assert_includes rendered, "#{GAPS} `openai/codex` could not start its sandbox, so it reviewed only the diff ([why]("
+    assert_includes rendered, "#{GAPS} `codex` could not start its sandbox, so it reviewed only the diff ([why]("
   end
 
   # A review that ran some commands, failed searches the sandbox still ran, or none at all read

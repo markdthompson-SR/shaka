@@ -1,9 +1,27 @@
 # frozen_string_literal: true
 
+require_relative 'value_token'
+
 module Shaka
   # OpenAI API-equivalent and Codex credit rates, including the API context threshold.
   module OpenAICost
     private
+
+    # Codex names the provider its configuration routes to; a gateway serving a rate-carded
+    # OpenAI model is estimated at that model's API list rates, and earns no Codex credits.
+    def custom_provider?(provider, model)
+      @custom_providers && !%w[openai UNKNOWN].include?(provider) && !UsageValue.token(provider).nil? &&
+        @rate_card.openai_model?(model)
+    end
+
+    # A reader that names its own providers never bills at Cursor's rates.
+    def listed_provider?(provider) = (@custom_providers ? %w[openai] : %w[openai cursor]).include?(provider)
+
+    def custom_price(model, mode, tokens)
+      return [nil, 'Codex credits unpriced for a custom provider'] if mode == :credits
+
+      openai_price(model, mode, tokens)
+    end
 
     def openai_price(model, mode, tokens)
       rate = @rate_card.openai_rate(model, mode)

@@ -30,7 +30,7 @@ class HandoffTest < Minitest::Test
   end
 
   def test_a_session_something_will_wake_needs_no_label
-    result = handoff(labels: [], woken_by: 'background watcher')
+    result = handoff(labels: [], woken_by: 'background watcher', required_labels: ['qa-approved'])
 
     assert_empty result['owed']
     assert_includes result['status'], 'woken by background watcher'
@@ -232,5 +232,128 @@ class HandoffDraftTest < Minitest::Test
 
   def test_a_draft_waiting_on_something_else_owes_nothing_for_being_a_draft
     assert_empty handoff(draft: true).fetch('owed')
+  end
+end
+
+class QaHandoffPrecedenceTest < Minitest::Test
+  include HandoffHarness
+
+  def test_an_active_hold_takes_precedence_over_qa
+    result = handoff(labels: %w[awaiting-qa hold], required_labels: ['qa-approved'])
+
+    assert result['qaRequired']
+    assert_includes result.fetch('status'), 'held by hold'
+    refute result.key?('requiredLabelsPending')
+    assert_empty result.fetch('owed')
+  end
+
+  def test_a_pending_decision_takes_precedence_over_qa
+    result = handoff(labels: ['awaiting-answer'], required_labels: ['qa-approved'])
+
+    assert_includes result.fetch('status'), 'awaiting-answer'
+    refute result.key?('requiredLabelsPending')
+  end
+
+  def test_existing_qa_wait_owes_action_when_required_checks_fail
+    check = { 'name' => 'validate', 'state' => 'FAILURE', 'bucket' => 'fail' }
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], checks: [check])
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert_includes result.fetch('owed'), 'awaiting-qa is set while required checks are not all passing.'
+  end
+
+  def test_a_flagged_draft_owes_its_qa_record_until_shaka_records_it
+    result = handoff(draft: true, qa_expected: true)
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('no QA decision record') })
+    refute result.key?('qaRequired')
+
+    recorded = handoff(draft: true, qa_expected: true, required_labels: ['qa-approved'])
+
+    assert recorded.fetch('qaRequired')
+    assert_empty recorded.fetch('owed')
+  end
+
+  def test_a_draft_with_a_qa_wait_owes_action
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], draft: true)
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('awaiting-qa is set on a draft') })
+  end
+
+  def test_qa_wait_owes_required_checkpoint_and_walkthrough
+    result = handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'], post_implementation: {},
+                     reviews: [], walkthrough_publish: 'always')
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('Publish a walkthrough') })
+    assert(result.fetch('owed').any? { |item| item.include?('Checkpoint is missing') })
+  end
+
+  def test_qa_wait_names_all_pending_approval_labels
+    result = handoff(labels: ['awaiting-qa'], required_labels: %w[qa-approved design-approved])
+
+    assert_equal %w[qa-approved design-approved], result.fetch('requiredLabelsPending')
+    assert_includes result.fetch('status'), 'waiting for required labels: qa-approved, design-approved'
+    assert_empty result.fetch('owed')
+  end
+end
+
+class HandoffDescriptionBlockersTest < Minitest::Test
+  include HandoffHarness
+
+  WARNING = "#{Shaka::MergeWarningRegion::OPEN}\n#{Shaka::MergeWarningRegion::AWAITING_MARKER}\n" \
+            "> **#{Shaka::MergeWarningRegion::AWAITING.first}**\n#{Shaka::MergeWarningRegion::CLOSE}\n\n".freeze
+
+  def merge_handoff(body) = handoff(labels: ['awaiting-merge-approval'], body:)
+
+  def test_merge_approval_with_a_warning_banner_is_owed
+    result = merge_handoff("#{WARNING}#{description}")
+
+    assert(result['owed'].any? { |item| item.include?('merge warning banner') }, result['owed'].inspect)
+    assert_includes result['status'], 'merge warning'
+  end
+
+  def test_merge_approval_with_open_decisions_is_owed
+    result = merge_handoff(description(WIP, 'decisions' => ['Ship as-is?']))
+
+    assert(result['owed'].any? { |item| item.include?('Decisions to make') })
+    assert_includes result['status'], 'open decisions'
+  end
+
+  def test_merge_approval_with_both_warning_and_open_decisions_owes_both
+    both = merge_handoff("#{WARNING}#{description(WIP, 'decisions' => ['Ship as-is?'])}")
+
+    assert(both['owed'].any? { |item| item.include?('merge warning banner') })
+    assert(both['owed'].any? { |item| item.include?('Decisions to make') })
+  end
+
+  def test_malformed_warning_markers_are_owed_under_merge_approval
+    broken = merge_handoff("#{Shaka::MergeWarningRegion::OPEN}\n#{description}")
+
+    assert(broken['owed'].any? { |item| item.include?('malformed merge warning') }, broken['owed'].inspect)
+  end
+
+  def test_malformed_managed_region_markers_are_owed_under_merge_approval
+    broken = merge_handoff("#{Shaka::Publishing::OPEN_MARK}\n#{description}")
+
+    assert(broken['owed'].any? { |item| item.include?('malformed Shaka managed-region') }, broken['owed'].inspect)
+    assert_includes broken['status'], 'malformed description'
+  end
+
+  def test_unwrapped_or_outside_decisions_marker_is_owed_under_merge_approval
+    ["#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n- Ship?",
+     "#{description}\n\n#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n- Ship?"].each do |body|
+      result = merge_handoff(body)
+      assert(result['owed'].any? { |item| item.include?('Decisions to make') }, result['owed'].inspect)
+      assert_includes result['status'], 'open decisions'
+    end
+  end
+
+  def test_warning_banner_and_decisions_are_not_owed_while_awaiting_an_answer
+    body = "#{WARNING}#{description(WIP, 'decisions' => ['Ship as-is?'])}"
+
+    assert_empty handoff(labels: ['awaiting-answer'], body:).fetch('owed')
   end
 end

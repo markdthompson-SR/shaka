@@ -7,13 +7,13 @@ require 'json'
 require 'shaka/publication/merge_warning_region'
 
 module CliDescriptionDecisionsRun
-  def run_description(dir, root:, env: {}, decisions: true)
+  def run_description(dir, root:, env: {}, decisions: true, ref: fixture_ref(root))
     @decisions = decisions == true ? ['Which base?'] : decisions
     write_fake_commands(dir)
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
-    options = ['--root', root, '--content-file', content, '--ref', fixture_ref(root)]
-    Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir }.merge(env),
+    options = ['--root', root, '--content-file', content, '--ref', ref]
+    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir }.merge(env),
                    *self.class::COMMAND, 'description', 'owner/repo', '1', *options)
   end
 
@@ -139,6 +139,53 @@ class CliDescriptionDecisionsTest < Minitest::Test
   def fake_gh = DESCRIPTION_GH
 end
 
+class CliDescriptionQaDecisionsTest < Minitest::Test
+  include RepositoryConfigTestHelpers
+  include CliOpeningCheckFakes
+  include CliDescriptionDecisionsRun
+
+  COMMAND = SHAKA_COMMAND
+  SUMMARY = 'Published decisions retain the QA hold when policy is unavailable.'
+
+  def test_description_keeps_qa_status_when_git_is_unavailable_to_publication
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir { |dir| assert_qa_without_vetted_git(root, dir) }
+    end
+  end
+
+  def test_an_unavailable_ref_leaves_the_qa_status_in_place_when_saving_the_body
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_RECORDED' => '1' }
+        _output, error, status = run_description(dir, root:, decisions: [], env:, ref: 'missing-ref')
+
+        assert_predicate status, :success?, error
+        assert_path_exists File.join(dir, 'published.md')
+        refute_path_exists File.join(dir, 'released')
+      end
+    end
+  end
+
+  private
+
+  def assert_qa_without_vetted_git(root, dir)
+    write_executable(root, 'git-fixture', "File.write(File.join(ENV.fetch('HOME'), 'unvetted-git-used'), '')\nexit 1")
+    File.write(File.join(dir, 'git'), "#!#{File.join(root, 'git-fixture')}\n", perm: 0o755)
+    env = { 'PR_LABEL' => 'awaiting-qa', 'PR_QA_RECORDED' => '1' }
+    _output, error, status = run_description(dir, root:, env:)
+
+    assert_predicate status, :success?, error
+    assert_equal 'awaiting-answer', File.read(File.join(dir, 'labeled'))
+    assert_path_exists File.join(dir, 'published.md')
+    refute_path_exists File.join(dir, 'unvetted-git-used')
+    refute_path_exists File.join(dir, 'released')
+  end
+
+  def fake_gh = DESCRIPTION_GH
+end
+
 class CliDescriptionDecisionsUnderMergeTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
@@ -231,6 +278,7 @@ DESCRIPTION_GH = <<~'RUBY'
   case path
   when 'repos/owner/repo/pulls/1'
     if ARGV.include?('PATCH')
+      abort 'description refused' if ENV['REFUSE_DESCRIPTION']
       File.write(File.join(ENV.fetch('HOME'), 'published.md'), request.fetch('body'))
       stored = ENV['CLOUD'] ? { 'body_html' => '<table></table>' * 10 } : {}
       puts JSON.generate(request.merge(stored))
@@ -243,13 +291,44 @@ DESCRIPTION_GH = <<~'RUBY'
                          'merged' => ENV['PR_MERGED'] == 'true')
     end
   when %r{pulls/1/files\?} then puts '[]'
-  when %r{issues/1/comments\?} then puts ENV.fetch('PR_COMMENTS', '[]')
-  when 'user' then puts JSON.generate('login' => 'agent')
+  when 'repos/owner/repo/git/matching-refs/shaka/qa-required/1/decision'
+    record = { 'ref' => 'refs/shaka/qa-required/1/decision', 'object' => { 'type' => 'commit', 'sha' => 'b' * 40 } }
+    puts JSON.generate(ENV['PR_QA_RECORDED'] ? [record] : [])
+  when %r{issues/1/comments\?}
+    posted = File.join(ENV.fetch('HOME'), 'timings-posted.md')
+    comments = JSON.parse(ENV.fetch('PR_COMMENTS', '[]'))
+    if File.exist?(posted)
+      comments += [{ 'id' => 77, 'html_url' => 'https://github.com/owner/repo/pull/1#issuecomment-77',
+                     'user' => { 'login' => 'agent' }, 'body' => File.read(posted) }]
+    end
+    puts JSON.generate(comments)
+  when 'repos/owner/repo/issues/1/comments'
+    abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT'] && ARGV.include?('POST')
+    File.write(File.join(ENV.fetch('HOME'), 'timings-posted.md'), request.fetch('body'))
+    puts JSON.generate('id' => 77, 'html_url' => 'https://github.com/owner/repo/pull/1#issuecomment-77',
+                       'body' => request.fetch('body'))
+  when %r{\Arepos/owner/repo/issues/comments/(\d+)\z}
+    abort "unexpected gh request: #{ARGV.inspect}" unless ENV['TIMINGS_COMMENT']
+    id = Regexp.last_match(1).to_i
+    if ARGV.include?('GET')
+      abort 'comment read refused' if ENV['TIMINGS_COMMENT'] == 'refuse-read'
+      known = JSON.parse(ENV.fetch('PR_COMMENTS', '[]')).find { it['id'] == id }
+      puts JSON.generate('id' => id, 'body' => ENV.fetch('COMMENT_GET_BODY') { known.to_h['body'].to_s })
+    else
+      abort 'timings edit refused' if ENV['TIMINGS_COMMENT'] == 'refuse-edit'
+      File.write(File.join(ENV.fetch('HOME'), 'timings.md'), request.fetch('body'))
+      puts JSON.generate('id' => id, 'html_url' => "https://github.com/owner/repo/pull/1#issuecomment-#{id}",
+                         'body' => request.fetch('body'))
+    end
+  when 'user'
+    abort 'viewer refused' if ENV['TIMINGS_COMMENT'] == 'refuse-viewer'
+    puts JSON.generate('login' => 'agent')
   when 'checks' then puts ENV.fetch('PR_CHECKS') { abort 'no checks' }
   when %r{rules/branches/} then puts '[]'
   when 'markdown'
     abort 'gh: This GitHub API path is not available (HTTP 403)' if ENV['CLOUD']
-    puts JSON.generate('<table></table>' * 10)
+    broken = ENV['BROKEN_COMMENT_TABLES'] && request['text'].to_s.include?('shaka:timings-rendered')
+    puts JSON.generate(broken ? '<p></p>' : '<table></table>' * 10)
   when 'graphql'
     abort 'gh: GitHub GraphQL is not available from Claude Code sessions (HTTP 403)' if ENV['CLOUD']
     if request['query'].to_s.include?('timelineItems')
@@ -267,8 +346,11 @@ DESCRIPTION_GH = <<~'RUBY'
     end
   when %r{issues/1/labels\?}
     name = ENV['PR_LABEL'].to_s
+    edited = File.exist?(File.join(ENV.fetch('HOME'), 'timings.md'))
+    name = ENV['LABEL_AFTER_EDIT'].to_s if ENV['LABEL_AFTER_EDIT'] && edited
     puts JSON.generate(name.empty? ? [] : [{ 'name' => name }])
   when %r{issues/1/labels\z}
+    abort 'label refused' if ENV['REFUSE_LABEL']
     File.write(File.join(ENV.fetch('HOME'), 'labeled'), request.fetch('labels').join(','))
     puts JSON.generate([{ 'name' => 'awaiting-answer' }])
   when %r{issues/1/labels/}

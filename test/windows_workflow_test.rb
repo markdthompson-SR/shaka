@@ -38,11 +38,15 @@ class WindowsWorkflowTest < Minitest::Test
     assert suite['continue-on-error']
   end
 
-  def test_pins_the_same_checkout_and_ruby_actions_as_validate
-    validate_steps = @validate.dig('jobs', 'validate', 'steps')
+  def test_gives_only_full_suite_runs_a_longer_job_timeout
+    nightly = "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
 
-    assert_equal uses(validate_steps, 'actions/checkout'), uses(@steps, 'actions/checkout')
-    assert_equal uses(validate_steps, 'ruby/setup-ruby'), uses(@steps, 'ruby/setup-ruby')
+    assert_equal "${{ (#{nightly}) && 120 || 45 }}", @job.fetch('timeout-minutes')
+  end
+
+  def test_pins_the_same_checkout_and_ruby_actions_as_validate
+    assert_equal [uses(@steps, 'actions/checkout')], validate_uses('actions/checkout')
+    assert_equal [uses(@steps, 'ruby/setup-ruby')], validate_uses('ruby/setup-ruby')
     assert_match PIN, pin('actions/checkout')
     assert_match PIN, pin('ruby/setup-ruby')
   end
@@ -95,7 +99,7 @@ class WindowsWorkflowTest < Minitest::Test
   end
 
   def test_detects_documentation_changes_like_validate
-    assert_equal validate_job.dig('env', 'SHAKA_BASE_REF'), @job.dig('env', 'SHAKA_BASE_REF')
+    assert_equal @validate.dig('env', 'SHAKA_BASE_REF'), @job.dig('env', 'SHAKA_BASE_REF')
     assert_equal detector_run(validate_job.fetch('steps')), detector_run(@steps)
   end
 
@@ -114,7 +118,11 @@ class WindowsWorkflowTest < Minitest::Test
 
   private
 
-  def validate_job = @validate.dig('jobs', 'validate')
+  def validate_job = @validate.dig('jobs', 'changes')
+
+  def validate_steps = @validate.fetch('jobs').values.flat_map { it.fetch('steps') }
+
+  def validate_uses(name) = validate_steps.filter_map { it['uses'] }.grep(/\A#{Regexp.escape(name)}@/).uniq
 
   def ruby_index = @steps.index { |step| step['uses'].to_s.start_with?('ruby/setup-ruby@') }
 

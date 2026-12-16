@@ -83,6 +83,7 @@ class RubyLauncherTest < Minitest::Test
     refute_predicate status, :success?, output
     assert_includes output, 'this Ruby is 3.3.7. This copy of Shaka was not set up by its installer'
     assert_includes output, 'docs/getting-started.md#1-install-shaka'
+    assert_includes output, 'export SHAKA_RUBY where your coding agent inherits it'
     refute_includes output, 'Rerun bin/install'
   end
 

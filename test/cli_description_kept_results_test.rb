@@ -55,12 +55,12 @@ class CliDescriptionKeptResultsTest < Minitest::Test
     refute result.key?('evidence_kept')
   end
 
-  # Issue #1344: a copied Verification section and fold published twice without results stays UNKNOWN.
+  # Issue #1344: a copied Verification section and fold ahead of the marked line stays UNKNOWN on republish.
   def test_a_copied_section_and_fold_republished_without_results_stays_unknown
-    @top = "Context first.\n\n## Verification\n\n#{LINE}\n\n#{FOLD}"
-    first, = republish('')
-    assert_operator first.index(FOLD), :<, first.index(Shaka::VerificationLine::MARKER), 'the copy comes first'
-    second, result = republish(first)
+    unknown = '**Validation and review:** UNKNOWN: no validation or review results were supplied for this revision.'
+    existing = "<!-- shaka:begin -->\n## Summary\n\nContext first.\n\n## Verification\n\n#{LINE}\n\n#{FOLD}\n\n" \
+               "## Verification\n\n#{Shaka::VerificationLine::MARKER}\n#{unknown}\n<!-- shaka:end -->"
+    second, result = republish(existing)
 
     assert_includes second, 'UNKNOWN: no validation or review results'
     refute_includes second, KEPT
@@ -130,7 +130,6 @@ class CliDescriptionKeptResultsTest < Minitest::Test
 
   def description_content
     content = super
-    content['summary'] = @top if @top
     content['verification'] = content['verification'].merge('summary' => @summary) if @summary
     content
   end

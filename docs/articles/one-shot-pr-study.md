@@ -7,8 +7,8 @@ means for merging automatically. The agent collected the data, wrote the
 scripts, and drafted the text. Codex and a fresh Claude session reviewed it
 before publication.*
 
-Sources are this repository's public PR data and counts from the maintainer's
-local coding-agent chat logs. No chat text is quoted.
+The study uses this repository's public PR data and counts from the maintainer's
+local coding-agent chat logs. It quotes no chat text.
 
 ## Main results
 

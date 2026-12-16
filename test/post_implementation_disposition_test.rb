@@ -17,7 +17,7 @@ module PostImplementationDispositionFixture
     assert_includes body, "## Recommendation: #{result['disposition']['recommendation']}"
     assert_includes body, result['disposition']['reason']
     assert_includes body, "**Next:** #{result['disposition']['next_action']}"
-    assert_equal 1, body.scan('Required checks, reviews, and merge authority still apply.').size
+    assert_equal 1, body.scan('Merge checks still apply.').size
   end
 
   def accepted(*concerns)
@@ -264,6 +264,123 @@ class PostImplementationAcceptedConcernTest < Minitest::Test
       assert_includes body, "**Unresolved concerns:**\n\n- The flag has no test."
       assert_includes body, '- Frequency is unknown. — Decision:'
       assert_raises(Shaka::Error) { Shaka::PostImplementationEvidence.new(github).call('a' * 40) }
+    end
+  end
+end
+
+class PostImplementationVerdictOverrideTest < Minitest::Test
+  include PostImplementationDispositionFixture
+
+  OVERRIDE = 'Justin chose to keep all fixes and ship this head in chat on 2026-12-06.'
+  CONCERN = 'Fallback continuity needs a maintainer decision.'
+
+  def override_disposition(concerns, acceptance = accepted(*concerns), verdict_override: OVERRIDE)
+    disposition('Merge').merge('reason' => 'Maintainer reviewed the Simplify/reframe verdict and chose to ship as-is.',
+                               'next_action' => nil,
+                               'verdict_override' => verdict_override,
+                               'accepted_concerns' => acceptance)
+  end
+
+  def assert_override_ready(github, concern)
+    body = github.bodies.first.first
+    ['## Recommendation: Merge', '**Reviewer verdict:** Simplify/reframe.',
+     '**Verdict override recorded by the maintainer:**', "- Simplify/reframe — Decision: #{OVERRIDE}",
+     "- #{concern} — Decision:", 'Squash commit message'].each { |text| assert_includes body, text }
+    evidence = Shaka::PostImplementationEvidence.new(github)
+    assert_equal %w[ready Merge low],
+                 [evidence.call('a' * 40)['basis'], evidence.recommendation('a' * 40), evidence.risk('a' * 40)]
+  end
+
+  def test_merge_overrides_simplify_reframe_when_verdict_override_and_all_concerns_are_recorded
+    with_result do |result, path|
+      verification(result, 'Simplify/reframe', [CONCERN])
+      result['disposition'] = override_disposition([CONCERN])
+      github, status = publish(result, path)
+
+      assert_equal 0, status
+      assert_override_ready(github, CONCERN)
+      assert_equal 'low', Shaka::PostImplementationEvidence.new(github).published_risk('a' * 40)['rating']
+    end
+  end
+
+  def test_merge_overrides_simplify_reframe_without_concerns
+    with_result do |result, path|
+      verification(result, 'Simplify/reframe', [])
+      result['disposition'] = override_disposition([], [])
+      github, status = publish(result, path)
+
+      assert_equal 0, status
+      assert_equal 'ready', Shaka::PostImplementationEvidence.new(github).call('a' * 40)['basis']
+      refute_includes github.bodies.first.first, 'Concerns recorded as accepted'
+    end
+  end
+
+  def test_verdict_override_does_not_excuse_unaccepted_concerns
+    with_result do |result, path|
+      verification(result, 'Simplify/reframe', ['Too costly.', 'Missing test.'])
+      result['disposition'] = override_disposition(['Too costly.'])
+      github, status = publish(result, path)
+
+      assert_equal 1, status
+      assert_empty github.bodies
+    end
+  end
+
+  def assert_override_refused(conclusion, recommendation, decision)
+    with_result do |result, path|
+      verification(result, conclusion, [])
+      result['disposition'] = disposition(recommendation).merge('verdict_override' => decision)
+      github, status = publish(result, path)
+
+      assert_equal 1, status, [conclusion, recommendation, decision].inspect
+      assert_empty github.bodies
+    end
+  end
+
+  def test_verdict_override_is_refused_when_malformed_or_used_outside_simplify_reframe_merge
+    cases = [['Simplify/reframe', 'Merge', ' '], ['Simplify/reframe', 'Merge', "Ok.\n<!--"],
+             ['Simplify/reframe', 'Merge', 'Ok. <tag>'], ['Simplify/reframe', 'Merge', 'Ok. ```'],
+             ['Do not merge', 'Merge', OVERRIDE], ['Proceed', 'Merge', OVERRIDE],
+             ['Simplify/reframe', Shaka::PostImplementationReport::AWAITING_DECISION, OVERRIDE],
+             ['Simplify/reframe', 'Revise before merge', OVERRIDE]]
+    cases.each { |conclusion, recommendation, decision| assert_override_refused(conclusion, recommendation, decision) }
+  end
+
+  def publish_awaiting_simplify(result, path)
+    verification(result, 'Simplify/reframe', [CONCERN])
+    result['disposition'] = disposition(Shaka::PostImplementationReport::AWAITING_DECISION)
+    github, status = publish(result, path)
+    assert_equal 0, status
+    assert_includes github.description_body, Shaka::MergeWarningRegion::AWAITING.first
+    github
+  end
+
+  def assert_override_cleared(github, head, outcome)
+    assert_equal [0, 'cleared', false],
+                 [outcome[1], JSON.parse(outcome[2]).dig('merge_safeguard', 'state'), github.snapshot['isDraft']]
+    refute_includes github.description_body, Shaka::MergeWarningRegion::OPEN
+    assert_equal 'low', Shaka::PostImplementationEvidence.new(github).published_risk(head)['rating']
+    pull = { 'body' => github.description_body, 'head' => { 'sha' => head }, 'merged' => false }
+    assert_nil Shaka::CheckpointRecommendation.require_decisions!({ 'decisions' => [] }, pull, 'example/test')
+  end
+
+  def test_simplify_reframe_awaiting_to_override_clears_banner_marks_ready_and_preserves_risk
+    with_result do |result, path|
+      github = publish_awaiting_simplify(result, path)
+      result['disposition'] = override_disposition([CONCERN])
+      assert_override_cleared(github, result['head'], publish(result, path, github:))
+    end
+  end
+
+  def test_crlf_waiting_banner_with_open_decisions_clears_on_simplify_override
+    with_result do |result, path|
+      github = publish_awaiting_simplify(result, path)
+      open_body = github.description_body.sub('Feature summary', "#{Shaka::PublicationSections::MARKER}\n- Keep?")
+      github.instance_variable_set(:@description_body, open_body.gsub("\n", "\r\n"))
+      result['disposition'] = override_disposition([CONCERN])
+
+      assert_override_cleared(github, result['head'], publish(result, path, github:))
+      assert_raises(Shaka::Error) { Shaka::MergeDescriptionGate.verify!(github.description_body) }
     end
   end
 end

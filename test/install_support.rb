@@ -49,7 +49,12 @@ module InstallTestSupport
   private
 
   def prepare_paths
-    @directory = Dir.mktmpdir('workflows-install')
+    assign_paths
+    FileUtils.mkdir_p([@source, @rct_source, File.dirname(@installer)])
+  end
+
+  def assign_paths(directory = Dir.mktmpdir('workflows-install'))
+    @directory = directory
     @source = File.join(@directory, 'source', 'skills', 'shaka')
     @rct_source = File.join(@directory, 'source', 'skills', 'rct')
     @installer = File.join(@directory, 'source', 'bin', 'install')
@@ -58,7 +63,6 @@ module InstallTestSupport
     @destination = File.join(@skills_dir, 'shaka')
     @rct_destination = File.join(@skills_dir, 'rct')
     @home = File.join(@directory, 'home')
-    FileUtils.mkdir_p([@source, @rct_source, File.dirname(@installer)])
   end
 
   def copy_installer

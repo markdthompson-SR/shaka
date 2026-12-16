@@ -60,7 +60,7 @@ class MergeReviewEvidenceTest < Minitest::Test
 
     assert_equal 'current_head', result.fetch('basis')
     assert_equal HEAD, result.fetch('reviewed')
-    assert_equal 'openai/codex', result.fetch('reviewer')
+    assert_equal({ 'cli' => 'codex', 'provider' => 'openai' }, result.fetch('reviewer'))
     assert_equal 'https://example.test/c/1', result.fetch('comment')
     assert_empty @client.compared
   end
@@ -68,15 +68,17 @@ class MergeReviewEvidenceTest < Minitest::Test
   def test_accepts_a_same_model_review
     @client.comments = [attestation(HEAD, reviewer: 'anthropic/claude')]
 
-    assert_equal 'anthropic/claude', evidence.fetch('reviewer')
+    assert_equal({ 'cli' => 'claude', 'provider' => 'anthropic' }, evidence.fetch('reviewer'))
   end
 
-  # Review identities keep their configured case and may contain spaces, as `review check` accepts.
+  # An old PROVIDER/FAMILY line keeps its written provider and may contain spaces, as `review check` accepts.
+  # A supported pair names its CLI; another keeps its whole spelling, which no CLI value can name.
   def test_accepts_any_identity_the_review_checker_accepts
-    ['OpenAI/Codex', 'acme/my model'].each do |reviewer|
+    { 'OpenAI/Codex' => { 'cli' => 'codex', 'provider' => 'OpenAI' },
+      'acme/my model' => { 'cli' => 'acme/my model', 'provider' => 'acme' } }.each do |reviewer, expected|
       @client.comments = [attestation(HEAD, reviewer:)]
 
-      assert_equal reviewer, evidence.fetch('reviewer')
+      assert_equal expected, evidence.fetch('reviewer')
     end
   end
 

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
-require_relative 'reviewer_selection'
+require_relative 'review_attestation'
 require_relative 'merge_review_comparison'
 require_relative 'merge_tree_proof'
 require_relative 'post_implementation_report'
@@ -17,8 +17,6 @@ module Shaka
     # No published review covers the head and no waiver was given.
     class Missing < Error; end
 
-    # Like LocalReviewEvidence, the line must close the report; ReviewerSelection judges the identity.
-    ATTESTATION = /(?:\A|\n)REVIEWED ([0-9a-f]{40}) BY ([^\n]+?) EFFORT (\S+) FINDINGS (\d+)\s*\z/
     # Bounds compare requests when many earlier revisions were reviewed.
     EARLIER_CANDIDATES = 5
 
@@ -33,7 +31,7 @@ module Shaka
       @checkpoint = checkpoint
     end
 
-    # Product evidence is read again after technical evidence and the last native snapshot.
+    # Product evidence is read again during submission, before the QA gate.
     # Such a verdict stops only this agent merge: readiness and the Ask handoff stay as published.
     def final_check(head)
       @checkpoint&.call(head)&.tap do |evidence|
@@ -93,18 +91,11 @@ module Shaka
     end
 
     def attestation(comment)
-      sha, reviewer, effort, findings = comment['body'].to_s.match(ATTESTATION)&.captures
-      return unless sha && reviewer_identity?(reviewer)
+      reading = ReviewAttestation.read_identified(comment['body'])
+      return unless reading
 
-      { 'reviewed' => sha, 'reviewer' => reviewer, 'effort' => effort,
-        'findings' => findings.to_i, 'comment' => comment['html_url'] }.compact
-    end
-
-    def reviewer_identity?(text)
-      ReviewerSelection.parse(text)
-      true
-    rescue Error
-      false
+      { 'reviewed' => reading.head, 'reviewer' => reading.reviewer.to_h, 'effort' => reading.effort,
+        'findings' => reading.findings, 'comment' => comment['html_url'] }.compact
     end
 
     def published_evidence(found, head, comparison, rejected)
@@ -125,9 +116,8 @@ module Shaka
                  "No local-review attestation covers #{head}; earlier attestations do not apply: " \
                    "#{rejected.join('; ')}."
                end
-      "#{detail} Publish the review report with its closing `REVIEWED <head> BY <provider>/<family> " \
-        'EFFORT <effort> FINDINGS <n>` line, or pass --review-waiver REASON when review was ' \
-        'intentionally skipped or a CI review covered this head.'
+      "#{detail} Publish the review report with its closing `#{ReviewAttestation::FORMAT}` line, or pass " \
+        '--review-waiver REASON when review was intentionally skipped or a CI review covered this head.'
     end
   end
 end

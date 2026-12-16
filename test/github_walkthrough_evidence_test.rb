@@ -156,3 +156,16 @@ class GitHubSeamWalkthroughEvidenceTest < Minitest::Test
     assert_includes error.message, 'omits completed gates: checks'
   end
 end
+
+class GitHubWalkthroughEvidenceStatusTest < Minitest::Test
+  include GitHubHelper
+
+  # Catches demanding a citation for the evidence status, which passes only after the later checkpoint.
+  def test_walkthrough_need_not_cite_the_shaka_evidence_status
+    rows = [{ 'name' => 'validate', 'state' => 'SUCCESS', 'bucket' => 'pass' },
+            { 'name' => 'shaka/evidence', 'state' => 'FAILURE', 'bucket' => 'fail' }]
+    github = client(snapshot_response, files_response, response(rows), *no_configured_requirements, response(rows))
+    error = assert_raises(Shaka::Error) { github.walkthrough(head: HEAD, body: rendered("See #{PINNED_LINK}.")) }
+    assert_includes error.message, 'omits completed gates: validate.'
+  end
+end

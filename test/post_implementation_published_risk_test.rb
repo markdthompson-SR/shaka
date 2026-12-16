@@ -88,7 +88,7 @@ class PostImplementationPublishedRiskTest < Minitest::Test
 
   def section(reasons, paths_read: true)
     assessment = RISK_MODULE.assess('low', {}, paths_read ? ['README.md'] : nil)
-    "Before\n\n#{RISK_MODULE.section(assessment, reasons)}\n\nAfter"
+    "Before\n\n#{Shaka::RiskReview.checkpoint_rating(assessment, reasons)}\n\nAfter"
   end
 
   def test_the_line_ruby_adds_is_not_read_as_the_reviewers
@@ -96,8 +96,8 @@ class PostImplementationPublishedRiskTest < Minitest::Test
   end
 
   def test_a_reason_with_folding_or_marker_markup_drops_them_all
-    ['Ends </details> early.', 'Plants <!-- shaka:begin -->.', 'Opens <summary>x</summary>.'].each do |hostile|
-      assert_empty READER.reasons_in(section(['Fine.', hostile])), hostile
+    ['</details>', '<!-- shaka:begin -->', '<summary>'].each do |text|
+      assert_empty READER.reasons_in(section(['Fine.', text])), text
     end
     assert_equal ['Renders `<Component>`.'], READER.reasons_in(section(['Renders `<Component>`.']))
   end
@@ -125,8 +125,22 @@ class PostImplementationPublishedRiskTest < Minitest::Test
     end
   end
 
-  def test_windows_line_endings_and_missing_sections_are_handled
+  def test_windows_line_endings_legacy_comments_and_missing_sections_are_handled
     assert_equal ['Docs only.'], READER.reasons_in(section(['Docs only.']).gsub("\n", "\r\n"))
+    legacy = "**Risk:** Low. Low risk is meant for auto-merge.\n- Docs only.\n\n" \
+             '_With `merge.auto_merge_max_risk: low`, an agent merges a low rating._'
+    assert_equal ['Docs only.'], READER.reasons_in(legacy)
     assert_empty READER.reasons_in('No risk section here.')
+  end
+end
+
+class CheckpointRiskReadbackFormatTest < Minitest::Test
+  def test_a_long_reason_is_written_once
+    assessment = Shaka::PostImplementationRisk.assess('medium', {}, ['README.md'])
+    reason = 'a' * 34_000
+    body = Shaka::RiskReview.checkpoint_rating(assessment, [reason])
+
+    assert_operator body.length, :<, 35_000
+    assert_equal [reason], Shaka::PostImplementationPublishedRisk.reasons_in(body)
   end
 end

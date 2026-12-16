@@ -107,17 +107,45 @@ class PostImplementationMergeWarningRejectionTest < Minitest::Test
 
       assert_includes text, REGION::REJECTED.first
       assert_includes text, REGION::REJECTED.last
+      refute_includes text, REGION::REVIEWER_REJECTED
       assert_plain(text)
     end
   end
 
-  def test_a_reviewer_verdict_against_the_pr_survives_an_owner_revision
+  def test_an_owner_revision_sets_the_heading_while_noting_a_reviewer_do_not_merge_verdict
     with_result do |result, path|
       verdict(result, 'Do not merge')
       dispose(result, 'Revise before merge', 'The approach duplicates the existing retry.', 'Remove the new retry.')
+      assert_blocked_with_reviewer_rejection(warning(publish(result, path).first), '**Next:** Remove the new retry.')
+    end
+  end
+
+  def test_an_owner_reconsideration_sets_the_heading_while_noting_a_reviewer_do_not_merge_verdict
+    with_result do |result, path|
+      verdict(result, 'Do not merge')
+      dispose(result, 'Reconsider approach', 'The change waits on #1085 before paying off.',
+              'Keep the draft until #1085 lands.')
+      assert_blocked_with_reviewer_rejection(warning(publish(result, path).first),
+                                             '**Next:** Keep the draft until #1085 lands.')
+    end
+  end
+
+  def assert_blocked_with_reviewer_rejection(text, next_step)
+    [REGION::BLOCKED.first, REGION::REVIEWER_REJECTED, next_step].each { assert_includes text, it }
+    REGION::REJECTED.each { refute_includes text, it }
+    assert_plain(text)
+  end
+
+  def test_an_owner_and_reviewer_both_recommending_against_the_pr_keep_the_close_or_replace_heading
+    with_result do |result, path|
+      verdict(result, 'Do not merge')
+      dispose(result, 'Do not merge', 'A smaller PR already fixes this.', 'Close this PR in favor of #900.')
       text = warning(publish(result, path).first)
 
-      assert_includes text, "#{REGION::REJECTED.last} **Next:** Remove the new retry."
+      assert_includes text, REGION::REJECTED.first
+      assert_includes text, "#{REGION::REJECTED.last} **Next:** Close this PR in favor of #900."
+      refute_includes text, REGION::REVIEWER_REJECTED
+      assert_plain(text)
     end
   end
 
@@ -127,7 +155,8 @@ class PostImplementationMergeWarningRejectionTest < Minitest::Test
       text = warning(publish(result, path).first)
 
       assert_includes text, REGION::REJECTED.first
-      assert_includes text, 'A smaller PR already fixes this.'
+      assert_includes text, "#{REGION::REJECTED.last} **Next:** Close this PR in favor of #900."
+      refute_includes text, REGION::REVIEWER_REJECTED
       refute_match(/review (recommends|raised|found)/i, text)
     end
   end
@@ -139,6 +168,7 @@ class PostImplementationMergeWarningRejectionTest < Minitest::Test
 
       assert_includes text, REGION::BLOCKED.first
       assert_includes text, 'The error message should name the missing file.'
+      refute_includes text, REGION::REVIEWER_REJECTED
       refute_match(/review (found|raised)/i, text)
     end
   end

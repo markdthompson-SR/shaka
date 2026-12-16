@@ -12,9 +12,10 @@ reviewed it before publication. Updated on 2026-11-04 (UTC), after Shaka added a
 before coding; on 2026-11-12 to say how each host starts pstack's skills and to follow
 Shaka's rewritten guides; and on 2026-11-13 with both authors' later posts.*
 
-Shaka runs delivery: it takes a task through validation, review, publication, and the
-merge decision. pstack and agent-skills teach engineering technique, and each can also
-run delivery itself, so installing either beside Shaka leaves open who is in charge.
+Shaka takes a task through validation, review, publication, and the merge
+decision. Both pstack and agent-skills teach engineering techniques and can
+also run delivery. Installing either beside Shaka leaves the choice of delivery
+workflow open.
 
 Shaka's written answer fits pstack in Cursor and Claude Code. Whether it holds for Addy
 Osmani's pack, or for pstack in Codex, is untested, because in both cases skills can
@@ -168,7 +169,7 @@ both. Both authors have since written about review and verification:
   thinking critically when agents do the work
   ([post](https://x.com/addyosmani/status/2117512471930167377)). Several of the team's
   choices match Shaka's: risk set by the change rather than its author
-  ([#1081](https://github.com/shakacode/shaka/pull/1081)), a cap on review rounds
+  ([#1081](https://github.com/shakacode/shaka/pull/1081)), an optional cap on review rounds
   ([`review.local_max_rounds`](../settings.md#reviewlocal_max_rounds)), and asking what a
   passing check didn't prove, which Shaka's Not verified line records. Shaka has also
   preregistered a test of re-reviewing only the new diff

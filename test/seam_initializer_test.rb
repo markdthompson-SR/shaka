@@ -11,7 +11,7 @@ require 'shaka/version'
 
 GENERATED_MERGE = { 'preference' => 'ask', 'limits' => Shaka::MergeLimits::DEFAULTS,
                     'auto_merge_max_risk' => Shaka::Defaults.fetch('merge', 'auto_merge_max_risk'),
-                    'hold_labels' => Shaka::MergeHold::DEFAULT }.freeze
+                    'hold_labels' => Shaka::MergeHold::DEFAULT, 'required_labels' => [] }.freeze
 
 module SeamInitializerTestHelpers
   COMMAND = SHAKA_COMMAND
@@ -132,8 +132,9 @@ module SeamInitializerTestHelpers
 end
 
 module SeamInitializerAssertions
-  def assert_checkpoint_comment(root)
+  def assert_generated_config(root)
     config = File.read(File.join(root, SeamInitializerTestHelpers::CONTRACT))
+    refute_includes YAML.safe_load(config).fetch('merge'), 'required_labels'
     assert_includes config, '# Or replace the built-in checkpoint prompt with your own file.'
     assert_includes config, "# Shaka's rules, report format, and rubrics for verification and risk still apply:"
     refute_includes config, 'whole checkpoint prompt'
@@ -160,7 +161,7 @@ class SeamInitializerTest < Minitest::Test
       assert_predicate status, :success?, error
       assert_complete_seam(root, output)
       assert_equal '{login}-{host}/{issue}-{description}', JSON.parse(output).dig('branches', 'name')
-      assert_checkpoint_comment(root)
+      assert_generated_config(root)
     end
   end
 
@@ -324,8 +325,7 @@ class SeamInitializerValidationTest < Minitest::Test
       output, error, status = Open3.capture3(*arguments)
 
       assert_predicate status, :success?, error
-      assert_equal({ 'required' => 'none', 'ci_review_wait' => 'one', 'local_max_rounds' => 8,
-                     'startup_check' => true },
+      assert_equal({ 'required' => 'none', 'ci_review_wait' => 'one', 'startup_check' => true },
                    JSON.parse(output).fetch('review'))
     end
   end
@@ -756,7 +756,7 @@ class SeamInitializerReviewerTest < Minitest::Test
 
   def test_rejects_malformed_or_repeated_local_review_agents_before_writing
     [[%w[codex], 'PROVIDER/MODEL_FAMILY'],
-     [%w[openai/codex OpenAI/Codex], 'review.local_review_agents repeats openai/codex']].each do |values, message|
+     [%w[openai/codex OpenAI/Codex], 'review.local_review_agents repeats codex']].each do |values, message|
       with_repository do |root|
         flags = values.flat_map { |value| ['--local-review-agent', value] }
         _output, error, status = Open3.capture3(*init_arguments(root), *flags)

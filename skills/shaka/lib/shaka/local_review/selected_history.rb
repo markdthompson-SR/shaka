@@ -45,7 +45,7 @@ module Shaka
     end
 
     # Unlike automatic cleanup, an archived report of the current commit stays where it points.
-    def earlier?(comment, latest) = attestation(comment['body'])[1] != attestation(latest['body'])[1]
+    def earlier?(comment, latest) = attestation(comment['body']).head != attestation(latest['body']).head
 
     # A refused renderer folded nothing, so no selection counts as already linked.
     def linked(ids, report)

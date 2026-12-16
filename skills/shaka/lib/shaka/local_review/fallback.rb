@@ -2,6 +2,7 @@
 
 require_relative '../error'
 require_relative '../publication/text'
+require_relative '../review_attestation'
 
 module Shaka
   # The review comment's notice for a reviewer fallback. Recording renders it too, so a ledger
@@ -39,7 +40,7 @@ module Shaka
     def attempt_line(attempt)
       raise Error, 'Each fallback attempt must be an object.' unless attempt.is_a?(Hash)
 
-      reviewer = PublicationText.single_line(attempt['reviewer'], 'fallback reviewer')
+      reviewer = PublicationText.single_line(ReviewAttestation.label(attempt['reviewer']), 'fallback reviewer')
       stage = PublicationText.single_line(attempt['failure_stage'], 'fallback failure_stage')
       reason = PublicationText.single_line(attempt['reason'], 'fallback reason').sub(LOCAL_PATH, '[path]')
       "- `#{reviewer}`: `#{stage}`: #{reason}"

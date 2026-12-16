@@ -75,19 +75,20 @@ module Shaka
       private
 
       def prepare!
-        @options[:reviewer] = (@options[:reviewer] || default_reviewer).then do |identity|
-          ReviewerSelection.parse(identity).values.map(&:downcase).join('/')
-        end
-        raise Error, 'Unsupported local reviewer' unless ReviewerSelection::SUPPORTED_REVIEWERS.include?(reviewer)
-
+        select_reviewer!(@options[:reviewer] || default_reviewer)
         apply_trusted_settings!
       end
 
       # The first reviewer the settings list, as `shaka reviewer` would try it.
       def default_reviewer
         agents = Array((effective_review || {})[RepositoryConfig::ReviewSchema::LOCAL_REVIEW_AGENTS]).grep(Hash)
-        identity = agents.first&.values_at(*ReviewerSelection::IDENTITY)&.join('/')
-        identity || raise(Error, 'The settings list no local reviewer; pass --reviewer PROVIDER/FAMILY')
+        first = agents.find { |entry| entry.values_at('provider', 'model_family').all?(String) }
+        if first
+          ReviewAttestation.reviewer(first).to_s
+        else
+          raise(Error,
+                'The settings list no local reviewer; pass --reviewer CLI[/MODEL]')
+        end
       end
 
       def description_section(marker)

@@ -146,7 +146,15 @@ class CliReviewWaiverTest < Minitest::Test
     _output, error, status = Open3.capture3(*CliTest::COMMAND, 'pr', 'owner/repo', '1', '--review-waiver', 'docs')
 
     refute_predicate status, :success?
-    assert_match(/--review-waiver is only for merge and attention --state merge/, error)
+    assert_match(/--review-waiver is only for merge, handoff and attention --state merge/, error)
+  end
+
+  def test_a_handoff_waiver_needs_the_exact_head
+    args = ['handoff', 'owner/repo', '1', '--review-waiver', 'Authorized', '--ref', 'a' * 40]
+    _output, error, status = Open3.capture3(*CliTest::COMMAND, *args)
+
+    refute_predicate status, :success?
+    assert_includes error, 'handoff --review-waiver requires --head'
   end
 end
 

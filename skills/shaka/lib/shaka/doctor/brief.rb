@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../skills_cli'
 require_relative 'check'
 require_relative 'checks'
 require_relative 'installation_identity'
@@ -68,7 +69,8 @@ module Shaka
         return [check('Installation', 'healthy', "#{place}, #{installed}"), *recovery_warnings] if installed
 
         [check('Installation', 'degraded', "#{place} was not set up by the Shaka installer and gets no update checks",
-               guidance: "Install Shaka with the official installer: #{GUIDE}")]
+               guidance: "To update a Skills CLI copy, follow #{SkillsCli::GUIDE}; otherwise install " \
+                         "Shaka with the official installer: #{GUIDE}")]
       rescue Shaka::Error, KeyError, TypeError, SystemCallError => e
         [check('Installation', 'failed', first_line(e.message), guidance: "Reinstall Shaka: #{GUIDE}")]
       end

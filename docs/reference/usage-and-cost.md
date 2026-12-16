@@ -4,8 +4,18 @@ Use a PR's **Usage and cost** section to see the reported model work and its
 estimated cost. Read the coverage note before comparing totals: a report may
 cover part of a session, omit tools, or lack attribution to individual commits.
 
-The model line at the top of the description ends with that USD total. This
-section keeps the full table and does not repeat the total in its title. A missing total says `UNKNOWN`, which is not zero.
+The model line at the top of the description ends with the estimated USD
+total. Find the full table in the PR's **Usage and cost** section. Treat an
+`UNKNOWN` total as missing when comparing costs. Unless the total counts a fully
+priced implementation report, it is a minimum and says so, as in
+`$0.16+ (implementation cost UNKNOWN)`, so review spend is not mistaken for the
+whole PR. A report attributed to shared planning does not count as implementation here.
+
+When Codex sends a request through a custom provider, such as a company gateway, the
+report's record keeps that provider's name. If the configured model has OpenAI list
+rates, Shaka prices the report at those rates and its pricing note names the provider;
+the gateway may bill differently, and Codex credits stay unknown. A model without
+OpenAI list rates stays `UNKNOWN`.
 
 That line names the agent, then the provider, model, and effort. When Shaka could not
 find a provider, model, or effort, the line leaves it out; a missing agent still shows

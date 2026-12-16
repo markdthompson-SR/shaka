@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../review_attestation'
+
 module Shaka
   # A presentation of retained findings, not a new decision or a recommendation-quality judgment.
   # Earlier documented defects and risks remain visible even after a clean round or reclassification.
@@ -76,7 +78,8 @@ module Shaka
     end
 
     def reporters(id)
-      @rounds.select { |round| round.findings.any? { |finding| finding.id == id } }.map(&:reviewer).uniq
+      reported = @rounds.select { |round| round.findings.any? { |finding| finding.id == id } }
+      reported.map(&:reviewer).uniq { ReviewAttestation.key(it) }
     end
   end
 end

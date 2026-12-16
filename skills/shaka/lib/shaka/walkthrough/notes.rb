@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../publication/raw_html'
 require_relative '../publication/text'
 require_relative '../public_comments/bounded_list'
 require_relative 'code_links'
@@ -46,6 +47,7 @@ module Shaka
         raise Error, "Walkthrough #{label} has unknown key #{unknown.first}." unless unknown.empty?
 
         body = PublicationText.required(note['body'], "walkthrough #{label}")
+        RawHtml.refuse_text!(body, "notes[#{number - 1}].body")
         first, last = locator.locate(label, note)
         anchor(note['path'], first, last).merge('body' => "#{MARKER}\n#{identity} * walkthrough\n\n#{body.strip}")
       end

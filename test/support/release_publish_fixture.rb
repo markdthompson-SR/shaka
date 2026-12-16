@@ -3,6 +3,7 @@
 require 'digest'
 require 'json'
 require 'stringio'
+require_relative 'git_template_fixture'
 require_relative '../../lib/shaka_release/publish'
 
 # Stand-in `gh` and `gem` scripts that record what publication did in FAKE_STATE.
@@ -44,6 +45,7 @@ end
 # A release checkout with a local bare remote, and stand-in `gh`, `gem`, and RubyGems that
 # record what publication did in a state directory.
 module ReleasePublishFixture
+  SKIPPED = { 'status' => 'skipped' }.freeze
   # Reads what the stand-in `gem push` recorded, as the RubyGems API would.
   class FakeRegistry
     def initialize(state) = @state = state
@@ -58,7 +60,7 @@ module ReleasePublishFixture
     @directory = Dir.mktmpdir('release-publish')
     @state = File.join(@directory, 'state')
     @root = File.join(@directory, 'source')
-    [@state, @root].each { FileUtils.mkdir_p(it) }
+    FileUtils.mkdir_p(@state)
     create_repository
     @env = { 'PATH' => "#{fake_bin}:#{ENV.fetch('PATH')}", 'FAKE_STATE' => @state }
     @approval = write_approval('1.2.0')
@@ -82,16 +84,33 @@ module ReleasePublishFixture
   def release_record = JSON.parse(File.read(state('release')))
 
   def create_repository
-    git('init', '-q', '-b', 'main')
-    configure_identity
-    File.write(File.join(@root, 'README.md'), "release\n")
-    git('add', '.')
-    commit('Release')
-    @commit = git('rev-parse', 'HEAD').strip
+    template = GitTemplateFixture.fetch(:release_publish) { |dir| build_publish_template(dir) }
     remote = File.join(@directory, 'origin.git')
-    git('clone', '-q', '--bare', @root, remote)
-    git('remote', 'add', 'origin', remote)
-    git('config', "url.#{remote}.insteadOf", ShakaRelease::Preflight::REMOTE)
+    GitTemplateFixture.copy(File.join(template, 'source'), @root)
+    GitTemplateFixture.copy(File.join(template, 'origin.git'), remote)
+    GitTemplateFixture.rewrite_git_config(@root, { File.join(template, 'origin.git') => remote })
+    GitTemplateFixture.rewrite_git_config(remote, { File.join(template, 'source') => @root })
+    @commit = GitTemplateFixture.head_sha(@root)
+  end
+
+  def build_publish_template(dir)
+    root = File.join(dir, 'source')
+    remote = File.join(dir, 'origin.git')
+    FileUtils.mkdir_p(root)
+    GitTemplateFixture.run_git(root, 'init', '-q', '-b', 'main')
+    GitTemplateFixture.run_git(root, 'config', 'user.name', 'Release Test')
+    GitTemplateFixture.run_git(root, 'config', 'user.email', 'release@example.com')
+    File.write(File.join(root, 'README.md'), "release\n")
+    GitTemplateFixture.run_git(root, 'add', '.')
+    GitTemplateFixture.run_git(root, 'commit', '-qm', 'Release')
+    populate_publish_remote(root, remote)
+  end
+
+  def populate_publish_remote(root, remote)
+    GitTemplateFixture.run_git(root, 'clone', '-q', '--bare', root, remote)
+    GitTemplateFixture.run_git(root, 'remote', 'add', 'origin', remote)
+    GitTemplateFixture.run_git(root, 'config', "url.#{remote}.insteadOf", ShakaRelease::Preflight::REMOTE)
+    [root, remote].each { |repo| GitTemplateFixture.repack(repo) }
   end
 
   # publish creates an annotated tag, which needs a tagger even on a runner without one.
@@ -106,7 +125,8 @@ module ReleasePublishFixture
     git('push', '-q', 'origin', 'HEAD:refs/heads/main')
   end
 
-  def write_approval(version, gate: { 'status' => 'passed', 'records' => [] }, notes_text: "Fixes things.\n")
+  def write_approval(version, gate: { 'status' => 'passed', 'records' => [] }, notes_text: "Fixes things.\n",
+                     **extra)
     @gem = File.join(@directory, "shaka-#{version}.gem")
     notes = File.join(@directory, 'RELEASE_NOTES.md')
     File.write(@gem, "gem #{version}")
@@ -115,13 +135,14 @@ module ReleasePublishFixture
     File.write(path, JSON.generate('status' => 'ready_for_approval', 'commit' => @commit, 'version' => version,
                                    'gem' => @gem, 'gem_sha256' => Digest::SHA256.file(@gem).hexdigest,
                                    'notes' => notes, 'notes_sha256' => Digest::SHA256.file(notes).hexdigest,
-                                   'behavior_gate' => gate))
+                                   'behavior_gate' => gate, 'candidate_comparison' => SKIPPED, **extra))
     path
   end
 
-  def push_annotated_tag(target = 'HEAD')
-    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'tag', '-a', 'v1.2.0', target, '-m', 'Tag')
-    git('push', '-q', 'origin', 'refs/tags/v1.2.0')
+  def push_annotated_tag(target = 'HEAD', name: 'v1.2.0', annotated: true)
+    git('-c', 'user.name=T', '-c', 'user.email=t@example.com', 'tag', *('-a' if annotated), name, target,
+        *(['-m', 'Tag'] if annotated))
+    git('push', '-q', 'origin', "refs/tags/#{name}")
   end
 
   def remote_tag(version = '1.2.0') = git('ls-remote', 'origin', "refs/tags/v#{version}^{}").split.first

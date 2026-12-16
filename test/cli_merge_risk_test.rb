@@ -23,7 +23,7 @@ class CliMergeRiskTest < Minitest::Test
       puts JSON.generate(rows)
       exit 0
     elsif ARGV[0, 2] == ['api', 'repos/owner/repo/pulls/1']
-      puts JSON.generate('head' => { 'sha' => 'a' * 40 }, 'base' => { 'sha' => 'b' * 40 },
+      puts JSON.generate('head' => { 'sha' => 'a' * 40 }, 'base' => { 'sha' => 'b' * 40 }, 'body' => ENV['PR_BODY'],
                          'changed_files' => ENV.fetch('PR_FILES').split(',').length)
       exit 0
     end

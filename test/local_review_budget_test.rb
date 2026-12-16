@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'local_review_test'
+require_relative 'local_review_commit_publish_test'
 require 'shaka/local_review'
 
 module LocalReviewBudgetSteps
@@ -21,6 +22,25 @@ module LocalReviewBudgetSteps
   def next_head(index)
     commit!(@root, "change #{index}", "change #{index}")
     git!(@root, 'rev-parse', 'HEAD').strip
+  end
+
+  def settle_legacy_ledger(head)
+    loop_round(head, findings: 0)
+    record([])
+    File.write(@ledger, JSON.generate(stored.except('id')))
+  end
+
+  def publish_legacy_review
+    github = LocalReviewCommitPublishTest::Timeline.new
+    assert_progress(github, 1, 1)
+    github
+  end
+
+  def assert_progress(github, starts, completed)
+    _, error = capture_io { @status = Shaka::LocalReview.run(['publish', 'o/r', '7', '--content-file', @ledger], github:) }
+    assert_equal 0, @status, error
+    assert_equal 1, github.replies.size
+    assert_includes github.replies.first.last, "**Reviewer starts:** at least #{starts} (#{completed} completed)"
   end
 
   def advance(head, count, offset: 0, **)
@@ -72,7 +92,7 @@ class LocalReviewBudgetTest < Minitest::Test
     in_loop do |head|
       loop_round(head, findings: 0, max_review_executions: 1, budget_reason: 'One review')
       FileUtils.rm(@trace)
-      output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'anthropic/claude')
+      output, _error, status = run_review(@root, @base, head, @bin, ledger: @ledger, reviewer: 'claude')
 
       refute_predicate status, :success?
       assert_equal 'round_cap', JSON.parse(output).fetch('failure_stage')
@@ -87,12 +107,36 @@ class LocalReviewBudgetTest < Minitest::Test
       write_executable(@bin, 'codex', "#!/bin/sh\nexit 42\n")
       options = { ledger: @ledger, max_review_executions: 1, budget_reason: 'One launch' }
       first = JSON.parse(run_review(@root, @base, head, @bin, options).first)
-      second = JSON.parse(run_review(@root, @base, head, @bin, options).first)
+      second = budget_retry(head, options)
 
       assert first.fetch('attempted')
       refute second.fetch('attempted')
       assert_equal 'round_cap', second.fetch('failure_stage')
       assert_failed_budget
+    end
+  end
+
+  def test_missing_legacy_report_does_not_prevent_reviewer_launch
+    in_loop do |head|
+      settle_legacy_ledger(head)
+      FileUtils.rm(stored.dig('rounds', 0, 'report'))
+      assert_failed_review(next_head(1))
+      assert_nil last_attempt['ledger_id']
+      assert_equal 2, stored.dig('task_budget', 'used')
+      refute stored.key?('running')
+    end
+  end
+
+  def test_failed_launch_keeps_a_legacy_ledgers_publication_identity
+    in_loop do |head|
+      settle_legacy_ledger(head)
+      github = publish_legacy_review
+      revision = next_head(1)
+      assert_failed_review(revision)
+      refute stored.key?('id')
+      assert_progress(github, 2, 1)
+      loop_round(revision, findings: 0, max_review_executions: 3, budget_reason: 'Retry')
+      assert_progress(github, 3, 2)
     end
   end
 
@@ -122,6 +166,22 @@ class LocalReviewBudgetTest < Minitest::Test
     refute_path_exists @trace
     assert_budget(15, 15)
   end
+
+  def assert_failed_review(head)
+    write_executable(@bin, 'codex', "#!/bin/sh\nprintf launched > #{@trace}\nexit 42\n")
+    options = { ledger: @ledger, max_review_executions: 2, budget_reason: 'One more review' }
+    result = JSON.parse(run_review(@root, @base, head, @bin, options).first)
+    assert_equal 'cli_failure', result.fetch('failure_stage'), result['reason']
+    assert_equal 'launched', File.read(@trace)
+  end
+
+  def budget_retry(head, options)
+    assert last_attempt.fetch('reviewer_started')
+    assert_equal stored.fetch('id'), last_attempt.fetch('ledger_id')
+    JSON.parse(run_review(@root, @base, head, @bin, options).first)
+  end
+
+  def last_attempt = JSON.parse(File.readlines("#{@ledger}.attempts.jsonl").last)
 
   def assert_failed_budget
     assert_equal 1, stored.dig('task_budget', 'used')
@@ -183,6 +243,41 @@ end
 
 class LocalReviewBudgetGuardTest < Minitest::Test
   include LocalReviewBudgetSteps
+
+  def test_an_exhausted_first_selection_also_blocks_a_retry_without_flags
+    in_loop do |head|
+      ninth = advance(head, 8)
+      FileUtils.rm(@trace)
+      reason = 'Task review execution budget (8) reached'
+      assert_refused(ninth, reason, max_review_executions: 8, budget_reason: 'Eight total')
+      assert_refused(ninth, reason)
+      refute_path_exists @trace
+      assert_budget(8, 8)
+      assert_equal 'Eight total', stored.dig('task_budget', 'reason')
+    end
+  end
+
+  def test_exhausted_selection_warns_on_a_recorded_defect_and_blocks_its_repair
+    in_loop do |head|
+      loop_round(advance(head, 7), findings: 1)
+      record([{ 'id' => 'F1', 'summary' => 'Wrong exit code', 'class' => 'defect', 'disposition' => 'open' }])
+      ninth = next_head(8)
+      FileUtils.rm(@trace)
+      assert_exhausted_selection(ninth)
+      record_fix(ninth)
+      assert_refused(ninth, 'Task review execution budget (8) reached')
+      refute_path_exists @trace
+    end
+  end
+
+  def assert_exhausted_selection(head)
+    reports = stored.fetch('rounds')
+    assert_refused(head, 'Task review execution budget (8) reached', max_review_executions: 8,
+                                                                     budget_reason: 'Eight total')
+    assert_equal reports, stored.fetch('rounds')
+    assert_budget(8, 8)
+    assert_includes Shaka::LocalReviewComment.render(stored), 'Loop bound reached'
+  end
 
   def test_invalid_history_does_not_consume_or_install_a_budget
     in_loop do |head|

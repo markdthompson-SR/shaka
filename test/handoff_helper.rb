@@ -2,6 +2,7 @@
 
 require_relative 'test_helper'
 require 'shaka/handoff'
+require 'shaka/merge_required_labels'
 require 'shaka/publication/publication'
 require 'shaka/publication/publishing'
 require 'shaka/usage/journal'
@@ -25,8 +26,11 @@ class HandoffFakeGitHub
   end
 
   def snapshot
-    { 'state' => @pull[:state], 'headRefOid' => @pull[:head], 'number' => 42, 'isDraft' => @pull.fetch(:draft, false),
-      'author' => { 'login' => @pull.fetch(:author, 'shaka-agent') }, 'isMergeQueueEnabled' => @pull[:queue] }
+    labels = Array(@pull[:labels]).map { |name| { 'name' => name } }
+    data = { 'state' => @pull[:state], 'headRefOid' => @pull[:head], 'number' => 42,
+             'isDraft' => @pull.fetch(:draft, false), 'author' => { 'login' => @pull.fetch(:author, 'shaka-agent') },
+             'isMergeQueueEnabled' => @pull[:queue], 'labels' => { 'totalCount' => labels.length, 'nodes' => labels } }
+    data.merge(@pull.fetch(:snapshot_details, {}))
   end
 
   def required_checks = @pull[:checks]
@@ -230,7 +234,13 @@ module HandoffHarness
     trust_config = { users: pull.fetch(:trusted, []), bots: pull.fetch(:bots, []), metadata_bots: [],
                      teams: pull.fetch(:teams, []) }
     Shaka::Handoff.new(github, post_implementation:, walkthrough_publish:)
-                  .tap { |item| item.thread_screen = screen(github, trust_config, pull[:trust_from_github]) }
+                  .tap { |item| configure_handoff(item, github, trust_config, pull) }
                   .call(head: expected, woken_by:)
+  end
+
+  def configure_handoff(item, github, trust_config, pull)
+    item.thread_screen = screen(github, trust_config, pull[:trust_from_github])
+    item.required_labels = Shaka::MergeRequiredLabels.new(github, pull[:required_labels]) if pull[:required_labels]
+    item.qa_expected = pull[:qa_expected]
   end
 end

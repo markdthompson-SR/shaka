@@ -46,7 +46,7 @@ class PrStatsCommandTest < Minitest::Test
   end
 
   def test_the_helper_dispatches_pr_stats
-    output, status = Open3.capture2e('skills/shaka/scripts/shaka', 'pr', 'stats', '--help',
+    output, status = Open3.capture2e(*SHAKA_COMMAND, 'pr', 'stats', '--help',
                                      chdir: File.expand_path('..', __dir__))
     assert_predicate status, :success?, output
     assert_includes output, 'Usage: shaka pr stats OWNER/REPO NUMBER --ref SHA'

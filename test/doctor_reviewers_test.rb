@@ -13,7 +13,7 @@ class DoctorReviewersTest < Minitest::Test
 
     assert_includes report, 'openai/codex: codex on PATH'
     assert_includes report, 'anthropic/claude: claude missing from PATH'
-    assert_includes report, '1 provider available; 2 reviewers requested'
+    assert_includes report, '1 reviewer available; 2 reviewers requested'
     assert_includes report, 'docs/settings.md#add-a-second-reviewer'
     refute blocked
   end
@@ -83,7 +83,7 @@ class DoctorReviewersTest < Minitest::Test
     with_repository('review' => review) do |root|
       report, blocked = doctor(root:, executable: ->(name, *) { name == 'grok' })
 
-      assert_includes report, '0 providers available; 2 reviewers requested'
+      assert_includes report, '0 reviewers available; 2 reviewers requested'
       assert_includes report, 'grok on PATH (optional)'
       refute blocked
     end

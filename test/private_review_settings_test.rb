@@ -8,7 +8,8 @@ class PrivateReviewSettingsTest < Minitest::Test
   def test_private_instructions_reach_the_reviewer_and_explicit_choices_still_win
     with_trial do
       prepare_private_review
-      result = JSON.parse(review_result('--model', 'claude-sonnet-4-6', '--effort', 'medium'))
+      # A value naming the entry's model refuses a different --model, so the task's model goes with the bare CLI.
+      result = JSON.parse(review_result('--model', 'claude-sonnet-4-6', '--effort', 'medium', reviewer: 'claude'))
       assert_reviewer_arguments(['--model', 'claude-sonnet-4-6'], ['--effort', 'medium'])
       assert_includes instructions, 'PRIVATE INSTRUCTIONS'
       assert_equal 'Individual settings (private source)', result['prompt_source']

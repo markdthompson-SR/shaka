@@ -224,7 +224,7 @@ class MergeReviewEvidenceGateTest < Minitest::Test
 
     assert_equal 'MERGED', result.fetch('state')
     assert_equal 'current_head', result.dig('review_evidence', 'basis')
-    assert_equal 'openai/codex', result.dig('review_evidence', 'reviewer')
+    assert_equal({ 'cli' => 'codex', 'provider' => 'openai' }, result.dig('review_evidence', 'reviewer'))
   end
 
   def test_refuses_without_review_evidence_before_submitting
@@ -495,8 +495,8 @@ class MergeQueueSubmissionTest < Minitest::Test
     end
   end
 
-  def test_existing_exact_head_queue_entry_is_idempotent
-    entry = queue_entry(position: 2)
+  def test_existing_queue_entry_for_the_exact_pr_head_is_idempotent_during_group_checks
+    entry = queue_entry(head: 'c' * 40, position: 2)
     queued = snapshot.merge('isMergeQueueEnabled' => true, 'isInMergeQueue' => true,
                             'mergeQueueEntry' => entry, 'mergeStateStatus' => 'UNKNOWN')
     @client.snapshots = [queued]
@@ -519,7 +519,7 @@ class MergeQueueSubmissionTest < Minitest::Test
 
   def test_enqueue_accepts_a_nullable_mutation_head_when_readback_proves_the_target
     returned = queue_entry.merge('headCommit' => nil)
-    confirmed = queue_entry
+    confirmed = queue_entry(head: 'c' * 40)
     ready = snapshot.merge('isMergeQueueEnabled' => true)
     queued = ready.merge('isInMergeQueue' => true, 'mergeQueueEntry' => confirmed)
     @client.snapshots = [ready, ready, queued]
@@ -530,14 +530,14 @@ class MergeQueueSubmissionTest < Minitest::Test
     assert_queue_result(result, confirmed)
   end
 
-  def test_existing_queue_entry_for_another_head_is_not_replayed
+  def test_existing_queue_entry_for_another_pr_head_is_not_replayed
     queued = snapshot.merge('isMergeQueueEnabled' => true, 'isInMergeQueue' => true,
-                            'mergeQueueEntry' => queue_entry(head: 'c' * 40), 'mergeStateStatus' => 'UNKNOWN')
+                            'headRefOid' => 'c' * 40, 'mergeQueueEntry' => queue_entry, 'mergeStateStatus' => 'UNKNOWN')
     @client.snapshots = [queued]
 
     error = assert_raises(Shaka::Error) { @merge.call(head: HEAD, base: BASE, walkthrough: 17) }
 
-    assert_match(/without the expected head entry/, error.message)
+    assert_match(/PR head changed/, error.message)
     assert_empty @client.mutations
   end
 

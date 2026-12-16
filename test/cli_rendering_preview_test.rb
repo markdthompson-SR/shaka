@@ -28,7 +28,7 @@ class CliRenderingPreviewTest < Minitest::Test
       commit(root)
       Dir.mktmpdir do |directory|
         command = 'curl https://example.org/health$(/Users/example/bin/check)'
-        _out, err, status = publish_preview(directory, root, command:)
+        _out, err, status = publish_preview(directory, root, content: preview_content(command))
         refute_predicate status, :success?
         assert_includes err, 'command contains a local absolute path'
         refute_path_exists File.join(directory, 'published.md')
@@ -36,7 +36,27 @@ class CliRenderingPreviewTest < Minitest::Test
     end
   end
 
+  def test_t3_refuses_an_inner_locator_before_loading_any_preview
+    with_repository do |root|
+      commit(root)
+      Dir.mktmpdir do |dir|
+        _out, err, status = preview_inner_locator(dir, root)
+        refute_predicate status, :success?
+        assert_includes err, 'Publish UNKNOWN'
+        refute_path_exists File.join(dir, 'published.md')
+      end
+    end
+  end
+
   private
+
+  def preview_inner_locator(dir, root)
+    id = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    env = { 'T3CODE_THREAD_ID' => 'outer', 'CODEX_THREAD_ID' => id }
+    content = preview_content(REMOTE_COMMAND)
+    content['wip'] = { 'owner' => 'UNKNOWN · Codex · test', 'thread' => "codex://threads/#{id}" }
+    publish_preview(dir, root, env:, content:, preview: File.join(dir, 'absent'))
+  end
 
   def assert_preview(body)
     head = fixture_ref(ROOT)
@@ -48,14 +68,14 @@ class CliRenderingPreviewTest < Minitest::Test
     assert_includes body, "**Commit:** `#{'b' * 40}` · stale"
   end
 
-  def publish_preview(directory, root, command: REMOTE_COMMAND)
+  def publish_preview(directory, root, content: preview_content(REMOTE_COMMAND), env: {}, preview: ROOT)
     write_fake_commands(directory)
     path = File.join(directory, 'content.json')
-    File.write(path, JSON.generate(preview_content(command)))
+    File.write(path, JSON.generate(content))
     args = ['description', 'shakacode/shaka', '1', '--root', root, '--ref', fixture_ref(root),
-            '--content-file', path, '--rendering-preview-root', ROOT]
-    env = { 'PATH' => "#{directory}:#{ENV.fetch('PATH')}", 'HOME' => directory, 'PREVIEW_HEAD' => fixture_ref(ROOT) }
-    Open3.capture3(env, *SHAKA_COMMAND, *args)
+            '--content-file', path, '--rendering-preview-root', preview]
+    base = { 'PATH' => FakeCommand.path(directory), 'HOME' => directory, 'PREVIEW_HEAD' => fixture_ref(ROOT) }
+    Open3.capture3(base.merge(env), *SHAKA_COMMAND, *args)
   end
 
   def preview_content(command)

@@ -201,10 +201,12 @@ already require.
 ## Offer local reviewers
 
 Run `shaka doctor --host HOST` and read its Reviewer CLIs check. Offer each
-reviewer CLI it reports on PATH, putting one from a provider other than the
+reviewer CLI it reports on PATH except OpenCode, putting one from a provider other than the
 current host first. Pass each reviewer the user accepts,
 in that order, as `--local-review-agent PROVIDER/FAMILY`. Omit the flag when none
-is installed or the user declines.
+is installed or the user declines. OpenCode needs a model the flag cannot carry, so point a user who
+wants it to [the settings guide](https://github.com/shakacode/shaka/blob/main/docs/settings.md#model-and-effort-values)
+to add it after setup.
 
 ## Review and merge the first setup PR
 
@@ -217,12 +219,11 @@ review or merge. Reserve [settings previews](settings-preview.md) for separate t
 2. Choose the local reviewer by hand with the
    [usual selection rules](review.md#choose-a-local-reviewer), treating the
    reviewers `shaka review run` supports as the list, in this order:
-   `anthropic/claude`, `openai/codex`, `xai/grok`, `google/gemini`. The same-provider and
+   `claude`, `codex`, `grok`, `agy`. The same-provider and
    fresh-session fallbacks still apply. `shaka review run` needs no seam.
 3. Fix its findings, then push and open the setup PR against the default branch,
-   since later `--ref` reads come from there. Record in the PR that no
-   trusted seam existed, so the reviewer came from this fixed order rather than
-   from `shaka reviewer`.
+   since later `--ref` reads come from there. Record in the PR that you used
+   the fixed reviewer order because the repository had no trusted seam.
 4. Without a trusted `review.ci_review_wait`, wait for the required checks and for
    each configured CI review job that runs on the PR. Read findings only through
    `shaka comments`; the default branch may not trust that CI reviewer yet, so
@@ -269,8 +270,8 @@ by editing the YAML afterward. Set `wip.include_checkout_path` to
 If the repository already uses `AGENTS.md`, it may point to its requirements
 there; Shaka does not require that file.
 
-Command arguments are parsed as argument lists. Put pipelines and other compound
-shell behavior in repository scripts rather than in command flags.
+Shaka parses commands as argument lists. Put pipelines and other compound shell
+behavior in repository scripts.
 
 ## Refresh the pointer file
 

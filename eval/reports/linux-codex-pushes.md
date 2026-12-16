@@ -1,8 +1,8 @@
 # Linux Codex commits reached protected verification
 
-The isolated Linux mechanics trial passed. Codex committed and pushed a failing
-fixture change, waited for its commit-bound FAIL review, pushed a repair, and
-waited for the repair's PASS review before finishing.
+The isolated Linux trial passed. Codex pushed a failing fixture commit and
+waited for its FAIL review. It then pushed a repair and waited for the PASS
+review on that commit before finishing.
 
 This exercised the merged controller at
 [727bcbe](https://github.com/shakacode/shaka/commit/727bcbe0bc08099fee6151a8f3b77914270b8bcf).

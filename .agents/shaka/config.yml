@@ -19,7 +19,7 @@ review:
   ci_review_jobs: # Required unless review.required is none: the GitHub jobs that post AI reviews.
     - claude-review
   ci_review_wait: one # Default. A word, not a number: none, one, or all CI review reports.
-  local_max_rounds: 8 # Default: most commits one local review covers before the agent asks you.
+  # local_max_rounds: 8 # Default: none. Set a positive integer to cap commits reviewed in one local review.
   # Default: none, so local_review_count sets how many review. Ours: Claude and Codex
   # both review every commit, because a mistake in Shaka weakens checks on every project.
   provider_coverage: [anthropic, openai]
@@ -32,23 +32,21 @@ review:
   # Default: none, so the implementing model reviews in a fresh session.
   # Ours: reviewers from other providers first, in this order.
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
+    - cli: claude # Names the reviewer's CLI, which fixes the two keys below.
+      # provider: anthropic # Optional beside cli; seam check refuses one that disagrees.
+      # model_family: claude # Entries without cli name the reviewer by these two keys instead.
       # Ours: Sonnet 5.5, because `claude -p` otherwise runs Haiku 5.5 and weakens the required Anthropic review.
       model: claude-sonnet-5-5 # Default: the Claude CLI's default model. No effort: the CLI's default.
       # replacement_prompt_file: .agents/shaka/review-prompt-claude.md # Default: review.replacement_prompt_file.
-    - provider: openai
-      model_family: codex
+    - cli: codex
       model: gpt-6.2-sol
       effort: medium
     # Optional: provider_coverage never picks these, so they run only when a task names one.
-    # doctor warns about their missing setup only when ~/.agents/shaka/local-reviewers.yml lists them.
-    - provider: deepseek # Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
-      model_family: openrouter
+    # doctor lists them as optional and does not warn when their local setup is missing.
+    - cli: openrouter # DeepSeek. Needs OPENROUTER_API_KEY; deadline 600 seconds by default.
       model: deepseek/deepseek-v4.1-flash
       effort: low
-    - provider: xai # Needs a model named in the task.
-      model_family: grok
+    - cli: grok # Needs a model named in the task.
 
 checkpoint: # Defaults: the final "did we build the right thing?" check before merge.
   enabled: true # false skips the checkpoint; the PR then needs a visible opt-out note.
@@ -111,6 +109,7 @@ merge:
   # medium would add medium risk. While preference is ask, each ready checkpoint says whether Auto would merge.
   auto_merge_max_risk: low
   hold_labels: [hold] # Default. Shaka never merges a PR carrying one of these; remove it to merge.
+  # required_labels: [qa-approved] # Default: [], which uses qa-approved for tasks marked as requiring QA.
 
 branches:
   name: '{login}-{host}/{issue}-{description}' # Default branch-name template.

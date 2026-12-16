@@ -71,7 +71,8 @@ module Shaka
     # The source's counter conventions decide which list prices can apply.
     def cost_estimate
       CostEstimate.new(cost_responses, inclusive_input: @source.class::INCLUSIVE_INPUT,
-                                       google_counters: @source.class::GOOGLE_COUNTERS, rate_card: selected_rate_card)
+                                       google_counters: @source.class::GOOGLE_COUNTERS,
+                                       custom_providers: @source.class::CUSTOM_PROVIDERS, rate_card: selected_rate_card)
     end
 
     def cost_responses

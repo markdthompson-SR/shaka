@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'support/fake_command'
 require 'json'
 require 'open3'
 require 'tmpdir'
@@ -10,7 +11,6 @@ class CliPrRestFallbackTest < Minitest::Test
   COMMAND = SHAKA_COMMAND
   # Refuses GraphQL the way a Claude Code cloud session does and answers the REST reads `pr` makes.
   FAKE_GH = <<~RUBY
-    #!/usr/bin/env ruby
     require 'json'
     head = 'a' * 40
     args = ARGV.join(' ')
@@ -46,9 +46,8 @@ class CliPrRestFallbackTest < Minitest::Test
 
   def run_pr
     Dir.mktmpdir do |bin|
-      File.write(File.join(bin, 'gh'), FAKE_GH)
-      File.chmod(0o755, File.join(bin, 'gh'))
-      Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" }, *COMMAND, 'pr', 'owner/repo', '1')
+      FakeCommand.write(bin, 'gh', FAKE_GH, interpreter: '/usr/bin/env ruby')
+      Open3.capture3({ 'PATH' => FakeCommand.path(bin) }, *COMMAND, 'pr', 'owner/repo', '1')
     end
   end
 end

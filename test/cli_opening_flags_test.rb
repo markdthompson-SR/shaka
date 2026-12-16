@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'shaka/opening_publication'
 
 class CliOpeningFlagsTest < Minitest::Test
   COMMAND = SHAKA_COMMAND
@@ -27,8 +28,17 @@ class CliOpeningFlagsTest < Minitest::Test
 
   def test_malformed_reviewer_with_a_model_is_a_usage_error
     _output, error, status = Open3.capture3(*COMMAND, 'description', 'owner/repo', '1',
-                                            '--opening-reviewer', 'claude', '--opening-model', 'named-model')
+                                            '--opening-reviewer', 'opus', '--opening-model', 'named-model')
     refute_predicate status, :success?
     assert_includes error, 'Reviewer identity must be PROVIDER/MODEL_FAMILY'
+  end
+end
+
+# The agent may pass the opening check a `shaka reviewer` value; it names the same reviewer as the settings spelling.
+class OpeningReviewerValueTest < Minitest::Test
+  def test_a_cli_value_names_the_settings_reviewer
+    assert_equal 'openai/codex', Shaka::OpeningPublication.reviewer_family('codex/gpt-6.2-sol')
+    assert_equal 'anthropic/claude', Shaka::OpeningPublication.reviewer_family('Anthropic/Claude')
+    assert_raises(Shaka::Error) { Shaka::OpeningPublication.reviewer_family('opus') }
   end
 end

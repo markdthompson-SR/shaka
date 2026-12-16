@@ -21,7 +21,7 @@ class LocalReviewArgumentErrorTest < Minitest::Test
   # The result records what was asked for, as every other `review run` outcome does.
   def test_parse_failure_keeps_the_requested_model_and_effort
     with_repository do |root, base, head, _bin|
-      output, = Open3.capture3(*review_arguments(root, base, head, 'openai/codex', effort: 'high', model: 'gpt-x'),
+      output, = Open3.capture3(*review_arguments(root, base, head, 'codex', effort: 'high', model: 'gpt-x'),
                                '--model medium')
       assert_equal %w[gpt-x high], JSON.parse(output).values_at('requested_model', 'requested_effort')
     end
@@ -34,7 +34,7 @@ class LocalReviewArgumentErrorTest < Minitest::Test
       trace = File.join(bin, 'launched')
       write_executable(bin, 'codex', "#!/bin/sh\ntouch #{trace}\n")
       output, _error, status = Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" },
-                                              *review_arguments(root, base, head, 'openai/codex', {}), extra)
+                                              *review_arguments(root, base, head, 'codex', {}), extra)
       refute_predicate status, :success?
       assert_not_completed(JSON.parse(output), head, reason)
       refute_path_exists trace
@@ -44,7 +44,7 @@ class LocalReviewArgumentErrorTest < Minitest::Test
   def assert_not_completed(result, head, reason)
     assert_equal %w[not_completed setup_failure not_eligible],
                  result.values_at('status', 'failure_stage', 'skip_evidence')
-    assert_equal [head, 'openai/codex', false], result.values_at('head', 'reviewer', 'attempted')
+    assert_equal [head, 'codex', false], result.values_at('head', 'reviewer', 'attempted')
     assert_includes result.fetch('reason'), reason
   end
 end

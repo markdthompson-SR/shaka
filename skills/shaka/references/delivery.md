@@ -78,7 +78,7 @@ also qualifies. Missing local review capability is reported explicitly.
 Use a new task for a new objective. Keep the existing task while it owns unfinished
 work, or transfer ownership with its branch, revision, checks, remaining work, and
 authority. Recheck live state on resume. Name tasks by repository, verified issue
-or PR, and outcome; preserve user-chosen titles.
+or PR, and outcome; preserve user-chosen titles per [chat naming](launchers-and-sessions.md#name-the-chat).
 
 ### Say what the work is worth
 
@@ -140,7 +140,7 @@ object, because publication would put the machine's own name in the PR.
 **Chat title:** before each WIP publication, read the current title through the
 host's session metadata when available. Review it for private content before
 copying it into `wip.task`; use `UNKNOWN` for a title containing private details
-and leave the actual chat title unchanged. Preserve user-chosen titles.
+and leave the actual chat title unchanged. Preserve user-chosen titles per [chat naming](launchers-and-sessions.md#name-the-chat).
 After a successful agent rename, read the title back and
 refresh the owning unfinished PR's WIP Details before ending the turn. When a
 manual rename is observed on resume or at the next publication, use that title.
@@ -170,10 +170,11 @@ denies approval to share, leave that denial in place and do not retry it. Publis
 the local locator, or `UNKNOWN` with `wip_disclosure.thread` set to `withheld` when
 the user wants the locator off the PR.
 
-For Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
+For T3 Code sessions (any provider), follow [T3 Code thread naming](t3-code.md#name-the-thread) and publish `UNKNOWN` for Chat link.
+For standalone Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
 `description` reads `CODEX_THREAD_ID` in the calling session. A missing id is unavailable. A
 value that is not a lowercase UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic
-omits the raw id. For Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
+omits the raw id. For standalone Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
 host for that session's metadata, and copy its `link` verbatim. The host session ID
 differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Antigravity,
 Cursor, terminal sessions, disabled app links, and other hosts use `UNKNOWN` for Chat link
@@ -292,9 +293,9 @@ for an approving review as `comments` reports it from a GitHub login the user na
 in this task as a design approver. A design PR is not ready to merge until then;
 after approval, merging it follows the task's merge preference. Record the approval as a return point. If the user
 asks for changes, revise the design and wait again. Summarize and link the approved
-design in the implementation PR's description, and pass the description to every
-local review round with `--description-file`, so the reviewer compares the code with
-the design rather than with its own.
+design in the implementation PR's description. Pass the description to every
+local review round with `--description-file` so the reviewer assesses the code
+against the agreed design.
 
 Before implementing a material correction, update the current plan with what
 changed, why, and every affected PR, including one already awaiting review. Mark
@@ -358,8 +359,8 @@ identifier from `identity`.
 ### Make the PR description useful first
 
 Write for someone deciding whether to merge. State the outcome and why it
-matters, then send them to the walkthrough and the code rather than retelling
-the diff. Show blockers, decisions, and missing required review.
+matters. Link to the walkthrough and code for details. Show blockers, decisions,
+and missing required review.
 Show what the change is for and what was proved in `intent` and `verification`,
 as the Explain step defines them. Provenance, usage, and the WIP Details note are
 audit material the helper keeps collapsed.
@@ -488,17 +489,16 @@ A list states each guard once, with its code link:
 
 Code checks little of this. The `walkthrough` command refuses a walkthrough
 without a commit-pinned link to a changed file, or one that does not name each
-completed required and review check. It does not check the rules above or
+completed required and review check other than `shaka/evidence`. It does not check the rules above or
 whole-diff coverage; they rest on the writer and on review, and
 `shaka enforcement` lists them as agent-enforced.
 
 ### Keep one current walkthrough
 
-Edit wording at the same revision in place. For a new commit, write a walkthrough
-from the whole PR diff at that head (`git diff BASE...HEAD`), not only the new
-commit, and update the description's link. Extending the previous
-walkthrough carries its repair history into the new one. Keep review history in the
-description's details rather than appending it to the walkthrough.
+Edit wording at the same revision in place. For a new commit, write a fresh
+walkthrough from the full PR diff at that head (`git diff BASE...HEAD`) and
+update the description's link. Keep review and repair history in the
+description's details.
 
 The walkthrough command collapses your older walkthroughs after it confirms the new
 review. Each one leads with “Superseded — read the current walkthrough:” and that

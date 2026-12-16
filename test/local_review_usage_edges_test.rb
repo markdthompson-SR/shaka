@@ -79,9 +79,9 @@ class LocalReviewUsageEdgesTest < Minitest::Test
   end
 
   def run_native_round(root, base, head, bin, ledger)
-    fake_usage_cli(bin, head, 'anthropic/claude', {})
-    out, err, status = run_review(root, base, head, bin, ledger:, reviewer: 'anthropic/claude')
-    result = assert_successful_review(out, err, status, head, 'anthropic/claude')
+    fake_usage_cli(bin, head, 'claude', {})
+    out, err, status = run_review(root, base, head, bin, ledger:, reviewer: 'claude')
+    result = assert_successful_review(out, err, status, head, 'claude')
     assert_equal File.realpath(ledger), result.fetch('ledger')
     triage_and_remove_source(ledger, result)
     result
@@ -156,7 +156,7 @@ class LocalReviewUnknownUsageCopiesTest < Minitest::Test
   COMMAND = LocalReviewCodexTest::COMMAND
 
   def test_unknown_incomplete_round_is_attached_once
-    with_captured_review(reviewer: 'openai/codex') do |ledger, result|
+    with_captured_review(reviewer: 'codex') do |ledger, result|
       triage_and_remove_source(ledger, result)
       record = result.fetch('usage_record')
       refute record.fetch('complete')
@@ -180,7 +180,7 @@ class LocalReviewPartialUsageCopiesTest < Minitest::Test
   COMMAND = LocalReviewCodexTest::COMMAND
 
   def test_incomplete_copied_snapshot_is_attached_once_but_distinct_coverage_survives
-    with_captured_review(reviewer: 'openai/codex') do |ledger, result|
+    with_captured_review(reviewer: 'codex') do |ledger, result|
       triage_and_remove_source(ledger, result)
       record = result.fetch('usage_record')
       refute record.fetch('complete')

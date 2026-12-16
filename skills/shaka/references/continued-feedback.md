@@ -3,6 +3,9 @@
 After handing a PR back for merge approval, remain responsible for new feedback
 until the PR closes or a maintainer confirms another task has taken over.
 
+In T3 Code, follow [T3 Code PR watching](t3-code.md#watch-the-pr) instead of
+step 2's `shaka pr watch` loop.
+
 Follow four steps: choose automatic or manual follow-up, start the monitor if
 supported, handle its result, and answer each new request once.
 
@@ -18,7 +21,7 @@ In Codex, follow the [native wake boundary](codex-wake.md) before claiming autom
 intake. Registration evidence and an observed later turn are separate facts. Native
 heartbeats may read GitHub directly; do not start a duplicate shell watcher.
 
-In Antigravity, do not claim automatic intake for `agy` CLI terminal sessions,
+In standalone Antigravity, do not claim automatic intake for `agy` CLI terminal sessions,
 closed or archived chats, or after a monitor times out. Desktop background
 command exit wakes have been observed, but comment-triggered Ask-handoff
 resumption is not yet verified, so use the manual fallback until observed.
@@ -106,10 +109,11 @@ handled packet. Match items by kind and ID. Check existing replies before
 answering. Handle the primary owner's feedback first. A `COMMENTED` review that
 mixes praise with a request is feedback, not merge approval.
 
-**Withdraw readiness.** For actionable feedback, run `attention --state none`
-to remove the awaiting label. Update WIP Details with the feedback URL, next
-action, and a statement that the earlier merge-ready handoff is withdrawn pending
-assessment. Do this even if no code change is needed. The monitor does not change labels.
+**Withdraw readiness.** For actionable feedback, run `attention --state none --root DIR --ref SHA`
+with the trusted settings to remove the awaiting label. Without settings, leave out those flags.
+The helper preserves `awaiting-qa` until it can verify the QA policy.
+Update WIP Details with the feedback URL, next action, and a statement that the QA or merge
+handoff is withdrawn pending assessment. Do this even if no code change is needed. The monitor does not change labels.
 
 **Answer on GitHub.** Fix the problem with evidence, explain why no change is
 needed, or request a consequential decision with a specific blocker.

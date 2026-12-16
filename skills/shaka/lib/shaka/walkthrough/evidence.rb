@@ -10,10 +10,15 @@ module Shaka
   class WalkthroughEvidence
     FILE_PAGES = 10
     TERMINAL_BUCKETS = %w[pass fail skipping cancel].freeze
+    # FinishCheck::CONTEXT passes only after the checkpoint that follows the walkthrough, so the walkthrough
+    # cannot cite its result.
+    EVIDENCE_CONTEXT = 'shaka/evidence'
 
-    def initialize(github, seam_required_checks: nil)
+    # `pull` is the snapshot the caller read; one read over REST means GraphQL is refused, so checks are read there too.
+    def initialize(github, seam_required_checks: nil, pull: {})
       @github = github
       @seam_required_checks = seam_required_checks
+      @checks = pull['readOver'] == 'rest' ? github.over_rest(first: pull) : github
     end
 
     def verify(head, body)
@@ -53,17 +58,17 @@ module Shaka
     end
 
     def gate_names
-      (completed_names(required_rows) + review_names).uniq
+      (completed_names(required_rows) + review_names).uniq - [EVIDENCE_CONTEXT]
     end
 
-    def required_rows = RequiredChecks.new(@github, seam_names: @seam_required_checks).call.fetch('checks')
+    def required_rows = RequiredChecks.new(@checks, seam_names: @seam_required_checks).call.fetch('checks')
 
     def named_gate?(body, name)
       body.match?(/(?<![A-Za-z0-9_-])#{Regexp.escape(name)}(?![A-Za-z0-9_-])/)
     end
 
     def review_names
-      completed_names(@github.checks).grep(/review/i)
+      completed_names(@checks.checks).grep(/review/i)
     end
 
     def completed_names(rows)

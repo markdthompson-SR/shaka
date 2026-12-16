@@ -1,6 +1,6 @@
 # Checkpoint verification against blast radius, #421
 
-A reader-facing summary is the [article](../../docs/articles/checkpoint-sentence-eval.md).
+See the [article](../../docs/articles/checkpoint-sentence-eval.md) for the findings and limits.
 
 Issue [#421](https://github.com/shakacode/shaka/issues/421)'s
 [order of work](https://github.com/shakacode/shaka/issues/421#issuecomment-6205960445)

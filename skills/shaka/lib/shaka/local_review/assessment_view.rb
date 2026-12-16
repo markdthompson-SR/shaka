@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require 'cgi'
-require 'json'
+require_relative '../review_attestation'
 require_relative 'assessments'
 require_relative 'attention'
 require_relative 'public_triage'
+require_relative 'triage_changes'
 
 module Shaka
   # Later judgments affect attention, never the historical review attestation or merge policy.
@@ -38,10 +38,9 @@ module Shaka
       end.join(' · ')
     end
 
-    def details
-      return [] if @history.entries.empty?
-
-      ['### Later assessments', *@history.entries.map { |entry| detail(entry) }]
+    # Later assessments, then triage changes: the history the main comment shortens only to fit.
+    def history
+      [assessments, LocalReviewTriageChanges.new(@rounds, @links).section].compact
     end
 
     def unavailable
@@ -51,16 +50,6 @@ module Shaka
         "**Assessment reference unavailable:** #{literal(entry.id)} refers to #{literal(entry.finding)}; " \
           'recover or correct its finding/recommendation mapping.'
       end
-    end
-
-    def triage_history
-      blocks = @rounds.filter_map do |round|
-        earlier = LocalReviewBundle.earlier_findings(round)
-        next if earlier.empty?
-
-        earlier_triage(round, LocalReviewPublicTriage.snapshots(earlier))
-      end
-      blocks.empty? ? [] : ['### Preserved triage', *blocks]
     end
 
     def triage_attribution
@@ -76,6 +65,15 @@ module Shaka
 
     private
 
+    def assessments
+      return if @history.entries.empty?
+
+      entries = @history.entries.map do |entry|
+        LocalReviewHistoryEntry.new(detail(entry), detail(entry, short: true), entry.data['recorded_at'])
+      end
+      LocalReviewHistorySection.new('### Later assessments', 'assessments', entries)
+    end
+
     def visible_values(data)
       values = data.slice('problem', 'remedy', 'implementation', 'attention')
                    .map { |key, value| "#{key}: #{value}" }
@@ -85,33 +83,24 @@ module Shaka
       values.join(', ')
     end
 
-    def earlier_triage(round, earlier)
-      head = round.fetch('head')
-      commit = @links ? @links.commit(head) : head[0, 7]
-      "**Earlier triage · #{commit} · #{literal(round.fetch('reviewer'))}:**\n\n#{json(earlier)}"
-    end
-
     def actor_line(round, finding)
       by = finding['by']
       LocalReviewAssessment.actor!(by) if by
       actor = by ? "#{by.fetch('name')} (#{by.fetch('role')})" : 'UNKNOWN'
-      "- #{literal(finding.fetch('id'))} · #{literal(round.fetch('reviewer'))}: " \
+      "- #{literal(finding.fetch('id'))} · #{literal(ReviewAttestation.label(round.fetch('reviewer')))}: " \
         "triaged by #{literal(actor)} at #{literal(finding.fetch('recorded_at', 'UNKNOWN'))}"
     end
 
-    def detail(entry)
+    def detail(entry, short: false)
       state = @history.active.include?(entry) ? 'current' : 'superseded'
       state += '; reference unavailable' unless @history.historically_available?(entry)
-      # Literal JSON retains each original judgment, evidence link and time without treating it as Markdown.
-      "**#{literal(entry.id)} · #{state}:**\n\n#{json(entry.data)}"
+      # Every recorded field stays, as literal text that Markdown cannot act on.
+      data = short ? entry.data.slice(*LocalReviewAssessment::CHOICES.keys) : entry.data
+      values = data.map { |key, value| "#{key}: #{LocalReviewPublicTriage.code(value)}" }.join('; ')
+      values += '; other fields stay in the private ledger' if short
+      "- #{literal(entry.id)} · #{state}: #{values}"
     end
 
-    def json(value) = "<pre>#{CGI.escapeHTML(JSON.pretty_generate(value)).gsub('|', '&#124;')}</pre>"
-
-    # Encode punctuation before GFM can treat it as links, images, or emphasis inside inline HTML.
-    def literal(value)
-      text = value.to_s.gsub(/[^\p{Alnum} ]/) { |character| "&##{character.ord};" }
-      "<code>#{text}</code>"
-    end
+    def literal(value) = LocalReviewPublicTriage.literal(value)
   end
 end

@@ -5,9 +5,9 @@
 Shaka is a free, open-source skill for AI coding agents, including Antigravity,
 Claude Code, Codex, Cursor, GitHub Copilot, OpenCode, and Pi.
 
-Give your agent a task. You get a pull request (PR) with proof: test results and
-an independent review of substantial changes. The PR also names anything still
-unverified.
+Give your agent a task. You get a pull request (PR) with test results and an
+independent review of substantial changes. The PR also says what the agent
+couldn't verify.
 
 ![A Shaka pull request opens with "Recommendation: Merge". Below it come what changed and why, the proof (tests passed, independent review, screenshots), the risk and what was not verified, and Merge or Revise buttons. Callouts read: starts with the answer, every claim has evidence, you decide.](docs/img/pr-at-a-glance.webp)
 
@@ -18,13 +18,10 @@ unverified.
 
 ## Why use Shaka?
 
-Writing code is only part of the work. You still need to know whether it works,
-what a reviewer found, and what needs your attention before merging.
-
 Shaka asks your agent to test, get an independent review for substantial changes,
 and finish the PR without repeated reminders. Each PR explains the change and
-links the evidence: test results, review findings, and screenshots when relevant.
-It also names what remains unverified. You can ask for revisions before merging.
+links to the checks and review findings, with screenshots when relevant. You can
+ask for revisions before merging.
 
 Use that record to decide what happens next. During regular retrospectives, you
 and your agents can examine results, token use, and timing to improve the PR
@@ -40,11 +37,10 @@ Even with `auto`, large or risky changes need your merge decision.
 
 ### Mostly Ruby, so your agent reads less
 
-Shaka is mostly tested Ruby code, not instructions. Ruby validates settings,
-filters untrusted comments, collects evidence, and checks merge conditions. The
-agent runs these commands without reading their code and works from their short
-output. Its instructions focus on judgment calls. Writing these checks as
-instructions would cost tokens on every task; as code, they run the same way each time.
+Ruby validates settings, filters untrusted comments, collects evidence, and
+checks merge conditions. Each check follows the same rules whenever the agent
+calls it. The agent works from the commands' short output and loads instructions
+for decisions that require judgment.
 
 | Measured in November 2026 | Size |
 | --- | --- |

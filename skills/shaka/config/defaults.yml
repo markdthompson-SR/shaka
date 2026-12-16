@@ -5,9 +5,11 @@
 review:
   startup_check: true # Probe selected local reviewers before implementation; may consume quota.
   ci_review_wait: one # Wait for one configured hosted review report before merge.
-  local_max_rounds: 8 # Committed heads one local review ledger may review.
+  # local_max_rounds has no default. Set a positive integer to cap reviewed commits.
   local_review_count: 1 # Local reviewers run on each committed head; unused when provider_coverage lists providers.
   provider_coverage: [] # One local reviewer per listed provider, in place of local_review_count.
+  # local_review_agents has no default. Name each entry by cli (claude, codex, grok, agy, openrouter, opencode);
+  # provider and model_family remain accepted. See docs/settings.md.
   # Added after the code review prompt when it exists. Naming it in config.yml makes the file required.
   custom_instructions_file: .agents/shaka/instructions/review.md
 
@@ -47,6 +49,7 @@ merge:
   # only; medium merges low and medium. High never merges this way, nor does a PR in a high_risk_areas entry.
   auto_merge_max_risk: low
   hold_labels: [hold] # A PR carrying any of these never merges through Shaka until a person removes it.
+  required_labels: [] # A flagged task uses qa-approved when no approval label names are set.
 
 branches:
   name: '{login}-{host}/{issue}-{description}' # Feature branch-name template.
@@ -78,16 +81,21 @@ project_guidance: {} # None: no repository guides for PR evidence, merge readine
 
 # Defaults for command execution and generated configuration.
 runtime:
+  qa_approval_labels: [qa-approved] # Approval labels for a flagged task without a team override.
   private_setup_include_checkout_path: false
   review_timeout_seconds: # shaka review run --timeout-seconds, by reviewer.
     default: 300
     anthropic/claude: 600 # Large diffs took 264-289 s in reviews that passed.
     deepseek/openrouter: 600
     google/gemini: 600
+    opencode: 600 # Any company's model; the model's own route sets its speed.
   pr_watch: # shaka pr watch --interval, --timeout, and --settle.
     interval_seconds: 60
     timeout_seconds: 3600
     settle_seconds: 15
+  stalls: # shaka stalls --quiet-hours and --check-wait-hours.
+    quiet_hours: 2
+    check_wait_hours: 6 # Used while checks on the head are pending.
   instruction_tokens: # bin/report-instruction-growth --tokens: each CLI counts the startup text with its model.
     models:
       claude: claude-opus-5-5

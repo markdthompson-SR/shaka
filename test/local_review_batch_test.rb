@@ -231,9 +231,9 @@ class LocalReviewBatchCommentTest < Minitest::Test
     body = render('rounds' => [round(findings: [NIT.merge('reported_as' => '1')]), claude_reporting('2')])
 
     %w[1 2].each { |number| assert_includes body, "**Collated as:** `##{number}` → `F1`" }
-    assert_includes body, "## Findings\n\n**Triage of `aaaaaaa`** · openai/codex: 1 finding · " \
-                          "anthropic/claude: 1 finding\n\n- `F1` nit: Missing test — documented nit — " \
-                          'reporters: openai/codex `#1`, anthropic/claude `#2`'
+    assert_includes body, "## Findings\n\n**Triage of `aaaaaaa`** · codex: 1 finding · " \
+                          "claude: 1 finding\n\n- `F1` nit: Missing test — documented nit — " \
+                          'reporters: codex `#1`, claude `#2`'
     assert_operator body.index('## Findings'), :<, body.index('<details>')
     assert_equal 1, body.scan('- `F1` nit').size
   end
@@ -262,8 +262,8 @@ class LocalReviewBatchCommentTest < Minitest::Test
     body = render('rounds' => rounds)
     findings = body[body.index('## Findings')...body.index('<details>')]
 
-    assert_includes findings, "**Triage of `bbbbbbb`** · openai/codex: 1 finding\n\n- `F1` nit"
-    assert_includes findings, '**Triage of `aaaaaaa`** · openai/codex: 0 findings · anthropic/claude: 0 findings'
+    assert_includes findings, "**Triage of `bbbbbbb`** · codex: 1 finding\n\n- `F1` nit"
+    assert_includes findings, '**Triage of `aaaaaaa`** · codex: 0 findings · claude: 0 findings'
   end
 
   def test_refuses_one_reviewer_reading_a_commit_twice

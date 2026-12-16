@@ -125,6 +125,8 @@ class PostImplementationFailureTest < Minitest::Test
 
         refute_predicate status, :success?
         assert_equal 'report_validation', result.fetch('failure_stage')
+        # The checkpoint publisher reads PROVIDER/FAMILY from a failed run as from a completed one.
+        assert_equal 'openai/codex', result.fetch('reviewer')
       end
     end
   end

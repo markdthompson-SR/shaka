@@ -7,7 +7,7 @@ class PrivateDeliveryTest < Minitest::Test
 
   def test_private_delivery_and_fresh_process_resumption
     with_trial do
-      assert_reviewer('anthropic/claude')
+      assert_reviewer('claude')
       published = publish_delivery
       assert_equal @ref, published['commit_id']
       resumed = invoke('handoff')
@@ -21,7 +21,7 @@ class PrivateDeliveryTest < Minitest::Test
     with_trial do
       validation, review = evidence_files
       select_private_grok
-      assert_reviewer('xai/grok')
+      assert_reviewer('grok/grok-4.7')
       publish_description(validation, review, exit_code: 1, error: 'missing or stale')
       publish_delivery
       assert_empty invoke('handoff')['owed']
@@ -86,7 +86,7 @@ class PrivateDeliveryBoundaryTest < Minitest::Test
       directory = File.join(@root, '.agents/shaka')
       FileUtils.rm_rf(directory)
       %w[reviewer walkthrough handoff].each do |command|
-        args = command == 'reviewer' ? ['--implementer', 'openai/codex'] : []
+        args = command == 'reviewer' ? ['--implementer', 'codex'] : []
         invoke(command, *args, exit_code: 1, error: 'Cannot read')
       end
       invoke_merge(error: 'Cannot read')
@@ -97,7 +97,7 @@ class PrivateDeliveryBoundaryTest < Minitest::Test
     with_trial do
       git(@root, 'add', '-f', '.agents/shaka')
       commit(@root)
-      invoke('reviewer', '--implementer', 'openai/codex', exit_code: 1, error: 'tracked private files')
+      invoke('reviewer', '--implementer', 'codex', exit_code: 1, error: 'tracked private files')
       invoke('handoff', exit_code: 1, error: 'tracked private files')
       invoke_merge(error: 'tracked private files')
     end

@@ -12,7 +12,8 @@ class RepositoryConfigurationExampleCoverageTest < Minitest::Test
   ACCEPTED_SETTINGS = {
     nil => CONFIG::Schema::REQUIRED + CONFIG::Schema::OPTIONAL,
     'review' => ['required', *CONFIG::Schema::OPTIONAL_REVIEW_KEYS],
-    'review.local_review_agents' => [*REVIEW::IDENTITY, REVIEW::PROMPT_FILE, REVIEW::MODEL, REVIEW::EFFORT],
+    'review.local_review_agents' => [CONFIG::ReviewerEntry::CLI, *REVIEW::IDENTITY, REVIEW::PROMPT_FILE, REVIEW::MODEL,
+                                     REVIEW::EFFORT],
     'merge' => ['preference', *CONFIG::MergeSchema::OPTIONAL],
     'merge.limits' => Shaka::MergeLimits::DEFAULTS.keys,
     'checkpoint' => CONFIG::PostImplementationSchema::KEYS,

@@ -28,10 +28,10 @@ module PrivateDeliveryEvidence
     output
   end
 
-  def review_result(*options, head: @ref, error: nil)
-    reviewer = invoke('reviewer', '--implementer', 'openai/codex')['reviewer']
+  def review_result(*options, head: @ref, error: nil, reviewer: nil)
+    reviewer ||= invoke('reviewer', '--implementer', 'codex')['reviewer']
     Dir.mktmpdir('review-cli', @state) do |bin|
-      write_executable(bin, reviewer.split('/').last, delivery_reviewer)
+      write_executable(bin, reviewer.split('/').first, delivery_reviewer)
       output, stderr, status = run_review_cli(bin, reviewer, head, options)
       assert_equal error.nil?, status.success?, "#{output}\n#{stderr}"
       assert_includes output + stderr, error if error
@@ -62,7 +62,7 @@ module PrivateDeliveryEvidence
                  STDIN.read
                end
       File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate(args: ARGV, prompt: prompt))
-      report = prompt[/REVIEWED [0-9a-f]{40} BY \S+ EFFORT \S+ FINDINGS/, 0] + " 0\n"
+      report = prompt[/REVIEWED [0-9a-f]{40} BY .+? EFFORT \S+ FINDINGS/, 0] + " 0\n"
       case File.basename($PROGRAM_NAME)
       when 'codex' then File.write(ARGV.fetch(ARGV.index('-o') + 1), report)
       when 'claude' then puts JSON.generate(result: report)
@@ -83,7 +83,7 @@ module PrivateDeliveryEvidence
   end
 
   def assert_reviewer(expected)
-    assert_equal expected, invoke('reviewer', '--implementer', 'openai/codex')['reviewer']
+    assert_equal expected, invoke('reviewer', '--implementer', 'codex')['reviewer']
   end
 
   def assert_stale_handoff(result)
@@ -122,11 +122,9 @@ module PrivateDeliveryFixture
   end
 
   def initialize_trial
-    git(@root, 'init', '--quiet')
     File.write(File.join(@root, 'feature'), 'feature')
-    git(@root, 'add', 'feature')
-    commit(@root)
-    @ref = git(@root, 'rev-parse', 'HEAD')
+    GitTemplateFixture.initial_commit(@root, message: 'trusted')
+    @ref = GitTemplateFixture.head_sha(@root)
     write_private
     File.write(File.join(@root, '.git/info/exclude'), "/.agents/shaka/\n")
   end

@@ -12,6 +12,7 @@ module Shaka
     def metrics
       usage_detail = UsageDetails.new(@content['usage']).detail
       ['## Shaka metrics', "#{UsageEstimate.markdown(usage_detail)}#{ThroughputStats.took(throughput)}",
+       *time_split,
        details_block('summary' => DETAILS, 'body' => records(usage_detail).join("\n\n"))]
     end
 
@@ -58,11 +59,20 @@ module Shaka
       @content.fetch('provenance') { raise Error, 'Publication description requires execution provenance.' }
     end
 
-    # The current head's intervals open the Timings section.
+    # The current head's intervals open the Timings section. With a timings comment, the rest of it lives there.
     def timings
-      @timings ||= TimingsDetails.for(@timeline, @settings.time_zone).map do |item|
+      @timings ||= TimingsDetails.for(@timeline, @settings.time_zone, comment: timings_comment).map do |item|
         details_block(item.merge('body' => "#{ThroughputStats.line(throughput)}\n\n#{item['body']}"))
       end
+    end
+
+    # Only the helper's timeline names the comment; without it the description keeps every timing, as before.
+    def timings_comment = @content['timings_comment']
+
+    def time_split
+      return [] unless @timeline && timings_comment
+
+      [TimingsDetails.new(@timeline, time_zone: @settings.time_zone).time_line(timings_comment)].compact
     end
 
     def missing_values

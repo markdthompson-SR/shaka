@@ -5,6 +5,8 @@ require_relative '../publication/rendering_preview'
 module Shaka
   # Checks self-hosted publication rendering after the final description read.
   module HandoffRendering
+    NO_PREVIEW = 'Show the change as the default-branch internal/rendering-preview.md describes, and link it.'
+
     private
 
     def rendering_fact(live)
@@ -37,7 +39,7 @@ module Shaka
 
     # Nothing can settle these, so they are never owed. Fork file names stay out: a note reads as the helper's words.
     def note_no_preview(paths)
-      @notes << "No preview exists for #{paths.join(', ')}. Say on the PR how you checked the rendering." if paths.any?
+      @notes << "No preview exists for #{paths.join(', ')}. #{NO_PREVIEW}" if paths.any?
     end
 
     # A deleted fork reports no head repository; only a named match counts as the same repository.

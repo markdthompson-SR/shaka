@@ -34,6 +34,11 @@ module TimelineStepsFixture
 
   def body(steps, dropped: 0) = region(Shaka::TimelineSteps.hidden(steps, dropped))
 
+  def carried(body) = Shaka::TimelineSteps.read(body).first
+
+  # Carried steps come back sorted, so a test counts their commits rather than reading them in order.
+  def commit_counts(steps) = steps.map { |step| step['commit'] }.tally
+
   def commands(steps) = steps.map { |step| step['command'] }
 
   def pull(body, head: REPOSITORY)

@@ -46,4 +46,4 @@ Walkthrough input:
     _Walkthrough for commit `HEAD_SHA`. This is a COMMENT, not an approval._
 
   Both inputs also need a commit-pinned link to a changed file and the names of the
-  completed required checks and review jobs, which GitHub reports at publication.
+  completed required checks, apart from `shaka/evidence`, and review jobs, which GitHub reports at publication.

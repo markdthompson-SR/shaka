@@ -24,7 +24,7 @@ module DeferredRenderingRunner
     @calls << [argv, stdin_data]
     path = argv[2]
     return @markdown if path == 'markdown'
-    return delete_answer if argv.include?('DELETE')
+    return delete_answer(argv) if argv.include?('DELETE')
     return json({ 'number' => 42 }) if path == 'repos/owner/repo/pulls/42'
     return json({ 'login' => 'agent' }) if path == 'user'
     return json(@comments) if path.start_with?('repos/owner/repo/issues/42/comments?')
@@ -37,7 +37,16 @@ module DeferredRenderingRunner
     json({ 'id' => 9, 'body' => body, 'html_url' => URL }.merge(@stored_html ? { 'body_html' => @stored_html } : {}))
   end
 
-  def delete_answer = @delete_fails ? ['', 'gh: Server Error (HTTP 500)', STATUS.new(1)] : ['', '', STATUS.new(0)]
+  # GitHub sends X-Accepted-GitHub-Permissions only when gh is asked for the response headers.
+  def delete_answer(argv)
+    return ['', '', STATUS.new(0)] unless @delete_fails
+    return ['', 'gh: Server Error (HTTP 500)', STATUS.new(1)] unless @delete_fails == :forbidden
+
+    headers = "HTTP/2.0 403 Forbidden\r\nX-Accepted-Github-Permissions: issues=write\r\n\r\n{}"
+    [argv.include?('--include') ? headers : '{}', 'gh: Resource not accessible by integration (HTTP 403)',
+     STATUS.new(1)]
+  end
+
   def json(value) = [JSON.generate(value), '', STATUS.new(0)]
 end
 
@@ -106,12 +115,15 @@ class DeferredRenderingTest < Minitest::Test
     assert_match(/no stored rendering.*deleted/, error.message)
   end
 
+  # A refused undo also names the permission GitHub accepts for the delete.
   def test_a_failed_undo_names_the_live_comment
-    @delete_fails = true
-    error = assert_raises(Shaka::Error) { publish(stored_check: ->(_) { raise Shaka::Error, 'Layout broke.' }) }
+    { true => 'Undoing the write failed', forbidden: 'issues=write' }.each do |failure, detail|
+      @delete_fails = failure
+      error = assert_raises(Shaka::Error) { publish(stored_check: ->(_) { raise Shaka::Error, 'Layout broke.' }) }
 
-    assert_includes error.message, 'Undoing the write failed'
-    assert_includes error.message, URL
+      assert_includes error.message, detail
+      assert_includes error.message, URL
+    end
   end
 
   def test_an_answering_renderer_after_a_refused_preflight_still_runs_the_check_before_writing

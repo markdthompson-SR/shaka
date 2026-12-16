@@ -23,8 +23,12 @@ module Shaka
     USAGE = 'Usage: shaka configure settings --root DIR (--ref SHA | --local)'
     SHA = /\A\h{40}\z/
 
-    # What a resolver reads: the loaded settings, config.yml as written, and the checkout.
-    Context = Data.define(:config, :raw, :root)
+    # What a resolver reads: the selected settings and the original team ref, when available.
+    Context = Data.define(:config, :raw, :root, :trusted_ref) do
+      def initialize(config:, raw:, root:, trusted_ref: nil)
+        super
+      end
+    end
 
     # One documented setting: its key and how Shaka resolves it.
     Setting = Data.define(:key, :resolve) do
@@ -43,6 +47,11 @@ module Shaka
       merge('preference'), merge('required_checks'), merge('limits'),
       merge('auto_merge_max_risk'),
       setting('merge.hold_labels') { |context| MergeHold.from(context.config).labels },
+      setting('merge.required_labels') do |context|
+        next context.config.merge['required_labels'] unless context.trusted_ref
+
+        Configuration.team_required_labels(root: context.root, ref: context.trusted_ref)
+      end,
       review('startup_check'), review('required'), review('ci_review_jobs'), review('ci_review_wait'),
       review('local_max_rounds'), review('local_review_agents'),
       *%w[local_review_count provider_coverage].map do |key|
@@ -126,7 +135,7 @@ module Shaka
 
         root = checkout_root
         config, source, settings_ref = load(root)
-        context = Context.new(config:, raw: config.explicit_settings, root:)
+        context = Context.new(config:, raw: config.explicit_settings, root:, trusted_ref: @options[:ref])
         puts JSON.pretty_generate(report(context, source, settings_ref))
         0
       end
@@ -147,7 +156,7 @@ module Shaka
         )
       end
 
-      # A selected settings preview replaces the settings, as it does for every other command.
+      # The report shows values from the selected source and resolves effective team-only settings from --ref.
       def load(root)
         raise OptionParser::InvalidArgument, 'Pass exactly one of --ref SHA and --local' unless
           @options.key?(:ref) ^ @options.key?(:local)

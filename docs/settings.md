@@ -18,8 +18,8 @@ why its prompts and reviewer count differ from the defaults.
 
 ## Which settings apply?
 
-Shaka uses one configuration source for the task. It does not combine individual
-settings with shared team settings.
+Shaka selects a configuration source for the task. For [tasks that require QA](#mergerequired_labels),
+the team’s default-branch settings determine the approval labels, including during a settings preview.
 
 | Repository setup | Settings used |
 | --- | --- |
@@ -48,7 +48,9 @@ Omitted optional values use Shaka's defaults, all listed in
 Internal runtime defaults under `runtime` in that file, including the `claude`, `codex`,
 and `agy` models for `bin/report-instruction-growth --tokens`
 ([instruction token counts](architecture.md#put-repeatable-checks-in-code)), are not
-repository settings and cannot be set in `.agents/shaka/config.yml`.
+repository settings and cannot be set in `.agents/shaka/config.yml`. For example, the
+[stall check](working-with-shaka.md#find-agents-that-went-quiet) waits 2 hours, or 6
+while checks run; ask for a different number of hours when you run it.
 An explicit task choice takes
 precedence where an option supports it, such as choosing Ask for one task.
 Each option below describes any such override. Individual settings govern
@@ -77,10 +79,8 @@ approve it, Shaka writes the result to that copy's `.agents/shaka/config.yml`.
 version: 1
 review:
   local_review_agents:
-    - provider: openai
-      model_family: codex
-    - provider: anthropic
-      model_family: claude
+    - cli: codex
+    - cli: claude
 prose_limits:
   max_description_words: 250
 pr_description:
@@ -273,9 +273,10 @@ To let the agent merge one of them anyway, approve it as you would a PR past
 [`merge.limits`](#mergelimits). The agent labels each PR it merges under `auto` `auto-merged`, so you
 can review them later ([exceptions](reference/pr-record.md#merge-approval)).
 
-Try it before you switch to `auto`. While `preference` is still `ask`, each checkpoint comment
-says whether `auto` would merge the PR, and if not, why: for example, `db/migrate/1_add_index.rb`
-is in high-risk area `database`.
+When a rule determines the rating, the checkpoint's **Risk** line names the rule and a matching
+file. If the checkpoint includes **What automatic merging would do**, expand it to see additional
+reasons automatic merging would hold the PR, such as a hold label or a size limit.
+The [QA handoff](#mergerequired_labels) reports pending approval labels.
 
 ## `merge.hold_labels`
 
@@ -299,7 +300,50 @@ settings can add merge gates but never remove one. If your file lists `[do-not-m
 
 The hold governs only Shaka. GitHub does not know about it, so it does not stop anyone from
 clicking merge, and it does not take a PR out of a merge queue it has already joined. While
-`preference` is `ask`, the ready checkpoint's Auto merge preview names a hold label the PR carries.
+`preference` is `ask`, **What automatic merging would do** tells you if a hold
+label would block a PR the checkpoint recommends merging. Check the PR's labels to see which one applies.
+
+## `merge.required_labels`
+
+**Optional team setting. Default: `[]`.** Choose the approval labels for tasks that require QA.
+An empty list uses `qa-approved`. Every required label needs to come from an account with write
+access after GitHub records the current PR head.
+Shaka reads the label names from the team's default branch, even during a settings preview.
+
+```yaml
+merge:
+  preference: ask
+  required_labels: [qa-approved]
+```
+
+Add `qa-required` to the linked issue in GitHub, Linear, Jira, or Shortcut, or include “Require QA on
+this pull request” in the initial task prompt. For an existing PR, start with `$shaka PR_URL`.
+Include the external issue URL if the PR does not name it, and any QA request. Shaka records the choice in the base repository
+under `refs/shaka/qa-required/<PR number>/decision`. The record carries forward through pushes,
+description edits, and label changes. Creating it requires repository Contents write access.
+The `qa-required` label on a PR has no effect. If GitHub confirms there is no record, the PR
+follows the usual merge path. On private repositories, the account needs Contents read access
+to check for a record, including on PRs that do not need QA. Shaka pauses merge and handoff
+when GitHub cannot confirm whether a record exists.
+
+During regular delivery, Shaka sets `awaiting-qa` and names the pending labels.
+A [Finish](working-with-shaka.md#finish-a-teammates-pr) reports pending labels at hand-back and
+waits for verified QA before recommending Merge.
+A collaborator removes and reapplies an older approval after a new push. Label names match without regard to
+case. Hold labels and Shaka's status and merge-consent labels cannot be required approvals.
+GitHub identifies the account that applied a label. Have the QA approver apply it from
+their own write-access account.
+
+A [hold label](#mergehold_labels) blocks while present. A required label blocks until Shaka
+can verify a current approval. Under Ask, the maintainer still merges on GitHub, approves in
+chat, or uses [`merge-approved`](#mergepreference) to choose Auto.
+
+Shaka checks GitHub's recorded branch activity and label events. It needs read access to
+the head repository. If GitHub reports the push and label in the same second, apply the label
+again. If GitHub cannot return activity for the current head, Shaka waits for that evidence.
+Shaka verifies QA before it submits a merge or queues the PR. GitHub binds that submission to
+the expected commit. Labels, permissions, and branch activity are separate GitHub reads.
+GitHub's own merge control and existing queue entries follow GitHub's rules.
 
 ## `review.startup_check`
 
@@ -349,8 +393,13 @@ commit being merged. The agent posts the review report as a PR comment, and the
 report's last line names the commit and the reviewer:
 
 ```text
-REVIEWED <commit> BY <provider>/<family> EFFORT <effort> FINDINGS <count>
+REVIEWED <commit> BY <cli> [MODEL <model>] PROVIDER <company> EFFORT <effort> FINDINGS <count>
 ```
+
+For example, `REVIEWED 9a67535… BY claude MODEL claude-opus-5-5 PROVIDER anthropic EFFORT medium FINDINGS 2`.
+`MODEL` appears when the reviewer's entry names a model. Reports from earlier releases, which
+name the reviewer as `provider/family`, still count. Earlier releases' `merge` refuses the new
+line, so update Shaka on every machine that merges, or pass `--review-waiver` there.
 
 `merge` counts only comments from the GitHub account running the merge, and only
 when that line ends the comment. Any reviewer counts, including the
@@ -428,7 +477,10 @@ When a PR's author already published a Shaka local review of the pushed commit
 with Claude among its reviewers, Claude makes a short pass for serious bugs the
 local reviewers missed. Every other PR gets a full review, including one only
 Codex reviewed locally. Both report only issues Claude can tie to a concrete failure,
-so routine pushes stay quiet.
+so routine pushes stay quiet. Claude's report ends with a line naming the model it says it ran as,
+and the job summary lists the models the run actually used. A copy of the workflow taken before
+this release cannot read local reviews from current Shaka, so it gives the full review to every PR
+reviewed that way; copy the workflow again to restore the short pass.
 
 The agent can offer this during [team setup](configure-repository.md#set-up). For a repository that already uses
 Shaka, ask:
@@ -446,6 +498,93 @@ secret you need to create. The workflow waits up to two minutes for the local
 review before choosing the full review; edit `LOCAL_REVIEW_WAIT_SECONDS` in it to
 change that. Only the PR author's own comment selects the short pass, so another
 person's comment cannot weaken review of someone else's PR.
+
+## Require a Shaka finish before merge
+
+Shaka's merge helper checks evidence only when an agent merges, so a person who
+clicks Merge on GitHub skips it. To require a Shaka finish on every PR, including
+PRs written with other coding agents, add the
+[evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
+and require the `shaka/evidence` status it sets on each PR's newest commit.
+
+The status passes when one of these holds, and otherwise fails with what is
+missing:
+
+- The newest counted checkpoint covers the commit and is `ready` or `opted_out`,
+  and the PR body holds Shaka's description with no merge-warning banner or open
+  **Decisions to make**. A checkpoint is
+  [opted out](#checkpoint) when the repository turns checkpoints off or the
+  user or trusted instructions skip it for one task.
+- The PR's author can write to this repository, the branch is in it, and the body
+  has a visible line `Shaka: skip — REASON`. The status repeats the reason.
+- The author is exempt. The template exempts `dependabot[bot]`.
+
+Checkpoints count from users listed under `trusted_users` in
+`.agents/shaka/trusted-github-actors.yml` on the default branch, and from the PR's
+author while the branch is in this repository and they can write here. Bots and
+teams do not count.
+
+### Turn it on
+
+Ask your agent:
+
+```text
+/shaka Add the Shaka evidence workflow from
+https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml
+```
+
+In Codex, use `$shaka` instead of `/shaka`.
+
+The agent copies it to `.github/workflows/shaka-evidence.yml` and pins
+`SHAKA_REVISION` to the Shaka commit it runs. Update the pin when you update
+Shaka. The job runs that copy of Shaka and never runs the PR's code. Then:
+
+1. On a public repository, add a policy under **Settings → Actions → Policies**
+   that allows `pull_request_target` and `issue_comment` for that workflow file.
+   GitHub blocks every run until you do.
+2. Merge the workflow into the default branch. GitHub runs it only from there,
+   whatever branch a PR targets.
+3. Recheck each open PR by editing its body, so every head has a status.
+4. In the default branch's ruleset, require `shaka/evidence` with
+   **GitHub Actions** as its source. Skip this on a branch with a merge queue,
+   because the workflow does not report on queued commits.
+
+Until step 4 the status blocks no merge on GitHub. Shaka's Auto merges wait for
+it once it has reported on the PR's newest commit. It updates when a PR opens or
+changes and when a collaborator comments. Edit the PR body to recheck by hand.
+
+### When the status fails
+
+Someone whose checkpoint counts asks their agent on the PR:
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/NUMBER
+```
+
+A contributor from a fork asks a listed teammate. For a PR that Shaka is still
+delivering, whose description shows WIP Details, or one that changes Shaka's
+settings, use `/shaka` with the PR URL instead.
+
+For an urgent merge, add a line such as `Shaka: skip — production outage` to
+the PR body, outside any comment or code block. It counts only when the PR's
+author can write here and the branch is in this repository.
+
+### What the check does not prove
+
+The check proves that a checkpoint covers the commit and that the PR body has
+Shaka's marked description region, which may be empty or date from an earlier
+commit. It does not prove
+that the checkpoint was careful. The author or a listed user could post a
+checkpoint by hand, and a writer's own PR can carry the skip line, whose reason
+stays visible. It also has these limits:
+
+- GitHub keeps one status per commit, so open PRs that share their newest commit
+  share it.
+- An earlier result stays until a recheck succeeds: after a run that fails or
+  never starts, or after you remove someone's write access or delist a user.
+- A PR's own workflow job named `shaka/evidence` passes the rule until Shaka
+  writes its status. Require approval before workflows from outside contributors
+  run, and review changes under `.github/workflows`.
 
 ## `review.ci_review_wait`
 
@@ -466,15 +605,25 @@ checks (`UNSTABLE`) for `none` and `one`; `all` requires `CLEAN`.
 
 ## `review.local_max_rounds`
 
-**Optional. Default: `8`.** A positive integer, validated by `shaka seam check`.
+**Optional. No default limit.** Set a positive integer to limit the number of distinct
+commits reviewed in one local review ledger. For example, `3` allows the initial commit
+and two revisions. All reviewers of a commit count together.
 
-This bounds the commits reviewed in one local review ledger. For example, `3` lets
-an initial review and two follow-up reviews run before the helper refuses another.
-With [`local_review_count`](#reviewlocal_review_count) above 1, all the reviewers of one
-commit together use one of these turns, so `3` with two reviewers allows six reviews
-across three commits.
-The runner reads the setting from the supplied trusted `--settings-ref` (or
-`--criteria-ref`). Without a reference, it uses the default of eight.
+If your settings already say `local_max_rounds: 8`, that limit still applies. Remove the
+key to let the agent decide when to continue without a round cap. Shaka sets no default
+spending limit. Your instructions and provider limits still apply.
+
+Older examples marked eight as the default. An existing review ledger can also
+record eight without showing whether you chose it. Shaka keeps that limit until
+it validates updated settings. If you have no settings yet, ask your agent to
+[configure the repository](configure-repository.md) without a round limit.
+To continue on the same ledger, have the agent use the updated `--settings-ref`.
+Omitting the key with `--criteria-ref` alone keeps the recorded limit.
+
+The agent compares findings with earlier repairs and names what another review should
+verify. If related failures keep returning, the agent uses the independent checkpoint
+to reconsider the approach. It can defer optional work and asks you about consequential
+tradeoffs. A repair still needs validation and review.
 
 If the cap leaves an unfixed defect, the agent stops before pushing and tells you.
 You can reassess the task, split it, or choose to push anyway. An authorized push
@@ -511,16 +660,13 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
       model: claude-opus-5-5
       effort: medium
-    - provider: openai
-      model_family: codex
+    - cli: codex
       model: gpt-6-sol
       effort: medium
-    - provider: xai
-      model_family: grok
+    - cli: grok
       model: grok-4.7
       effort: medium
 ```
@@ -530,21 +676,74 @@ then follows your list order among available reviewers. These settings choose
 the available choices; [`local_review_count`](#reviewlocal_review_count) chooses how
 many run, or [`provider_coverage`](#reviewprovider_coverage) names which providers do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
-whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set, and
-names the skipped reviewer with setup steps. When none is set up, a fresh session
-of the model that wrote the change reviews it.
+whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set. A
+[fallback](#choose-reviewers-for-your-machine) from the machine can take its slot. When the
+round still falls short, the agent names the missing reviewers with setup steps, once per
+session. When none can run, a fresh session of the model that wrote the change reviews it.
+
+Name each reviewer by its `cli`, and Shaka knows the provider and model family it
+runs. Entries written with `provider` and `model_family` instead, as earlier
+releases required, keep working. An entry may also give either of those beside
+`cli`; `shaka seam check` refuses one that names a different provider or family.
+
+To compare models, list one CLI more than once with a different `model` in each entry.
+Each entry is its own reviewer: Shaka selects, runs, records, and counts them separately,
+and the review comment names each as `cli/model`, such as `claude/claude-sonnet-5-5`.
+An entry without a `model` is a separate reviewer too, not a stand-in for every model.
+Entries that differ only in letter case or `effort` are one reviewer, and `shaka seam check`
+refuses them; to run one reviewer at another effort, ask your agent for that effort in the task.
+A reviewer's `model` becomes part of its name in review comments, so it must be letters and digits
+joined by `.`, `:`, `/`, `+`, `-`, or a single `_`, optionally ending in a bracketed suffix, such as
+`claude-opus-5-5` or `claude-opus-5-5[1m]`.
+
+```yaml
+review:
+  local_review_agents:
+    - cli: claude
+      model: claude-sonnet-5-5
+    - cli: claude
+      model: claude-opus-5-5
+```
 
 ### Model and effort values
 
-Use these provider and family pairs for Shaka's supported local reviewers:
+Use these values for Shaka's supported local reviewers:
 
-| Reviewer | `provider` | `model_family` | Effort values Shaka recognizes |
+| Reviewer | `cli` | Same as `provider` and `model_family` | Effort values Shaka recognizes |
 | --- | --- | --- | --- |
-| Claude Code | `anthropic` | `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Codex | `openai` | `codex` | `low`, `medium`, `high`, `xhigh` |
-| Gemini via Antigravity CLI | `google` | `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
-| Grok | `xai` | `grok` | `low`, `medium`, `high` |
-| DeepSeek via OpenRouter API | `deepseek` | `openrouter` | `low`, `high`, `max` |
+| Claude Code | `claude` | `anthropic`, `claude` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Codex | `codex` | `openai`, `codex` | `low`, `medium`, `high`, `xhigh` |
+| Gemini via Antigravity CLI | `agy` | `google`, `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
+| Grok | `grok` | `xai`, `grok` | `low`, `medium`, `high` |
+| DeepSeek via OpenRouter API | `openrouter` | `deepseek`, `openrouter` | `low`, `high`, `max` |
+| OpenCode, for a model from one of these companies | `opencode` | the model's company, `opencode` | the model's variant names |
+
+OpenCode reaches models from several companies, so an OpenCode entry always names its
+`model` the way OpenCode does, as `ROUTE/MODEL`, and Shaka reads the company from the name
+after the route. `anthropic/claude-opus-5-5` and `github-copilot/claude-opus-5-5` are both
+Anthropic's model: the first reaches it directly, the second through GitHub Copilot. Shaka
+recognizes model names starting `claude-`, `gpt-`, `gemini-`, `grok-`, and `deepseek-`, and
+`shaka seam check` refuses any other, because a wrong company would claim a different-provider
+review or [`provider_coverage`](#reviewprovider_coverage) that did not happen.
+
+```yaml
+- cli: opencode
+  model: anthropic/claude-opus-5-5
+  effort: high
+```
+
+Shaka launches it as `--model anthropic/claude-opus-5-5#high`: `effort` becomes the OpenCode
+variant, so write it there and never as `#` in `model`. Variant names differ by model;
+OpenCode refuses one it does not know, and the review reports that failure. The reviewer is named
+`opencode/anthropic/claude-opus-5-5`.
+
+Shaka runs OpenCode with its own private server, without your global or project
+configuration, and with every tool denied except reading files in an export of the reviewed
+commit. Sign in with `opencode auth login`: those credentials still load, but providers you
+defined only in your global `opencode.json` do not. A system-wide OpenCode configuration
+that an administrator installs, in `/etc/opencode` or `/Library/Application Support/opencode`,
+still loads and can loosen these limits, and MCP servers from integrations saved in OpenCode
+itself may still start, with their tools denied. Tested with OpenCode 2.1.0.
 
 DeepSeek is an optional reviewer alongside your existing reviewers. Add this entry to your trusted
 reviewer list when you want Shaka to send the prompt and diff to OpenRouter and
@@ -552,8 +751,7 @@ its selected upstream provider. Start with low effort; high-effort trials on a
 large diff sometimes consumed the completion budget without returning a report.
 
 ```yaml
-- provider: deepseek
-  model_family: openrouter
+- cli: openrouter
   model: deepseek/deepseek-v4.1-flash
   effort: low
 ```
@@ -592,8 +790,9 @@ whether they are supported.
 
 Set `model` and `effort` to control review cost. Omit either to use the reviewer's
 default for that setting; Grok requires a model from the configuration or the
-task. A task can request a different model or effort for one review. Without a
-reviewer list, Shaka uses a fresh review context with the model that implemented
+task, and OpenCode requires one in its entry. A task can request a different model or effort for one review. Without a
+reviewer list, Shaka uses a [fallback](#choose-reviewers-for-your-machine) from the machine
+when one exists, and otherwise a fresh review context with the model that implemented
 the change.
 
 ### Use these settings from Cursor
@@ -606,8 +805,9 @@ The same repository settings apply when you work in
 
 Cursor is the coding host. Reviewer entries identify the model provider and
 reviewer CLI, so use `xai` / `grok` for Grok, including when your implementation
-was written in Cursor. Shaka's local review runner supports the four CLIs and the
-OpenRouter API adapter in the table. Cursor supplies the coding host rather than a reviewer CLI.
+was written in Cursor. Shaka's local review runner supports the CLIs and the
+OpenRouter API adapter in the table. When you use Cursor, choose a reviewer
+from that list.
 
 ### Understand a reviewer warning
 
@@ -643,6 +843,8 @@ with the account that should pay for reviews:
 - Gemini (Antigravity): follow the [Antigravity setup](https://antigravity.google/docs/get-started),
   then run `agy` and sign in. Shaka runs `agy` with shell, write, MCP, and URL actions denied
   and a default 600-second review timeout (file reads are not confined to the commit export).
+- OpenCode: follow the [OpenCode docs](https://opencode.ai/docs/), then run
+  `opencode auth login` for the route your entry's model uses.
 
 Then list that provider in `local_review_agents`. The next review picks it, and the
 published review names it in its summary table instead of the fallback notice.
@@ -651,28 +853,63 @@ records your choice, so no edit is needed.
 
 ### Choose reviewers for your machine
 
-A repository may list reviewers you never use. Without a machine list, Shaka warns about
-every listed reviewer that your machine is missing, except reviewers that
-[`provider_coverage`](#reviewprovider_coverage) never selects on its own. List the
-reviewers you run in `~/.agents/shaka/local-reviewers.yml`, and Shaka warns only about
-those and the providers `provider_coverage` names, in every repository:
+Machines and cloud environments have different CLIs and models, so a repository cannot
+list every reviewer you might run. List the reviewers your machine has in
+`~/.agents/shaka/local-reviewers.yml`. One file serves every repository:
 
 ```yaml
 version: 1
 reviewers:
-  - provider: anthropic
-    model_family: claude
+  - cli: claude
     model: claude-opus-5-5
     effort: high
-  - provider: openai
-    model_family: codex
+  - cli: grok
+    model: grok-4.7
 ```
 
-A `model` or `effort` here applies only where the repository leaves that reviewer's
-value unset, and a model or effort you name for one task wins over both. The list cannot
-add a reviewer the repository does not list. `shaka doctor` shows the list and names
-entries the current repository does not use. If the file is malformed, `shaka doctor`
-names it and local reviews refuse to start until you fix it.
+Name each reviewer by `cli`, as in [`local_review_agents`](#reviewlocal_review_agents), or
+by the older `provider` and `model_family` pair. In each repository, an entry either fills
+in a listed reviewer's settings or adds a fallback reviewer.
+
+**Fill in settings.** A machine entry matches a repository entry for the same CLI unless
+both name a model and the models differ (case does not matter). A model you name for one
+task counts as the repository's here. In the example, a repository entry for `claude` with
+no model, or with `claude-opus-5-5`, matches the first entry. A matching entry's `model` or
+`effort` applies only where the repository leaves that reviewer's value unset, and a model
+or effort you name for one task wins over both. When more than one entry matches, the
+first in the file applies.
+
+**Add a fallback.** An entry no repository entry matches is a fallback: a CLI the repository
+does not list, such as `grok` for a repository that lists only Claude and Codex, or another
+model of a listed CLI, such as `codex` with `gpt-6-astra` beside a repository entry for
+`gpt-6.2-sol`. The repository's reviewers run first. A fallback takes a slot only when they
+cannot fill the round: a CLI is missing, a review failed in a way that marks its reviewer
+unavailable, the round needs more reviewers than the repository lists, or no runnable repository
+reviewer covers a provider. A runnable repository reviewer always keeps its slot.
+[`local_review_count`](#reviewlocal_review_count), [`provider_coverage`](#reviewprovider_coverage),
+and the preference for a provider that did not write the change then apply to the combined
+list, so a `grok` fallback covers `xai`. Listing an entry is your choice of that reviewer, so a
+fallback for another model of a listed CLI may run after your account refuses the repository's
+model. An entry is a fallback only when:
+
+- Shaka has an adapter for its CLI.
+- Its run accepts its model and effort.
+- `provider_coverage` is unset or names its provider.
+
+Whether the CLI is installed is checked separately, each time a round is chosen.
+
+Values from this file get no special hiding. The published review names a fallback like
+any reviewer, with the effort the run used and the model its usage reports, and anyone who
+can read the pull request sees them.
+
+`shaka doctor` lists every reviewer the repository configures that your machine lacks,
+with setup steps, each time it runs, except reviewers `provider_coverage` leaves out. It also
+names your fallbacks, says why any other entry is not one, and lists a fallback whose CLI is
+missing. During a task, the agent mentions missing reviewers only when your machine cannot
+run as many as the round needs, and then once per session. If the file is malformed, `shaka doctor`
+names it and local reviews refuse to start until you fix it. They also refuse a file that resolves
+inside the repository being reviewed, because a branch must not choose its own reviewers. For a cloud environment,
+[write the file from its setup script](cloud-sessions.md#reviewers-in-the-cloud).
 
 ### Run Codex reviews in a container
 
@@ -680,15 +917,17 @@ On Linux, Codex's read-only sandbox needs unprivileged user namespaces. A contai
 without them, such as a default Docker container, fails every command the Codex
 reviewer tries with `bwrap: No permissions to create a new namespace`. The reviewer
 still answers from the diff in its prompt, so it reads no callers, tests, or
-configuration. The PR description's [Verification](reference/pr-record.md#verification-results)
-then names it on the Setup gaps line.
+configuration. **Code Review** names the reviewer on the Setup gaps line when
+the review records the sandbox failure. A description backed by current
+results also shows that warning under [Verification](reference/pr-record.md#verification-results).
 
 Run Codex reviews where its sandbox can start, such as on the host instead of in the
 container.
 
 ## `review.local_review_count`
 
-**Optional. Default: 1.** How many reviewers from `local_review_agents` read each
+**Optional. Default: 1.** How many reviewers from `local_review_agents`, or
+[fallbacks](#choose-reviewers-for-your-machine) when those cannot fill the round, read each
 commit before its findings are fixed. To name which providers review instead, use
 [`provider_coverage`](#reviewprovider_coverage); the two cannot both be set. With more than one reviewer, the agent starts
 those reviews concurrently.
@@ -703,19 +942,20 @@ review:
   ci_review_jobs: [claude-review]
   local_review_count: 2
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
 ```
 
 The first reviewer comes from a provider that did not write the change whenever one
 can run, here Codex. The others follow the list order, so the second is Claude in a
 fresh session, without the implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
-missing or signed out, fewer reviewers read that commit, and from the next commit the next
-listed reviewer takes its place. The PR description's [Verification](reference/pr-record.md#verification-results)
-says how many completed.
+missing or signed out, fewer reviewers read that commit unless a
+[fallback](#choose-reviewers-for-your-machine) takes its place, and from the next commit the next
+listed reviewer takes its place. **Code Review** says how many of the configured
+reviewers completed when the review records include the policy. The PR
+description also shows this count when it includes current validation and
+review results.
 
 Each extra reviewer adds cost and may increase elapsed time. The PR's
 review comment shows every reviewer's rounds, and one review of the final commit is
@@ -726,7 +966,8 @@ task.
 
 **Optional. Default: none.** Name the providers whose reviewers read every commit. Shaka runs
 one local reviewer for each listed provider: the first entry from that provider in
-`local_review_agents` that works on the machine. A provider that did not write the change
+`local_review_agents` that works on the machine, or else a
+[fallback](#choose-reviewers-for-your-machine) from that provider. A provider that did not write the change
 goes first. This replaces [`local_review_count`](#reviewlocal_review_count), so set one or
 the other.
 
@@ -737,21 +978,22 @@ Ask your agent:
 ```yaml
 review:
   local_review_agents:
-    - provider: anthropic
-      model_family: claude
-    - provider: openai
-      model_family: codex
+    - cli: claude
+    - cli: codex
   provider_coverage: [anthropic, openai]
 ```
 
 When Claude writes the change, Codex reviews it, then a fresh Claude session. Reviewers listed
 in `local_review_agents` from other providers run only when a task asks for one by name.
 Shaka does not warn when one of them is not set up on your machine; `shaka doctor` lists it as
-optional.
+optional. A machine entry from another provider is not a
+[fallback](#choose-reviewers-for-your-machine) in that repository.
 
-When a listed provider cannot review, the agent copies Shaka's gap report into the published
-review, which shows it near the top with the reason: that provider is not listed in `local_review_agents`, not set up on the machine, or
-unavailable. The PR description's [Verification](reference/pr-record.md#verification-results) names the provider too. Shaka does not substitute another provider, and the gap never blocks merging.
+**Code Review** names missing providers when the review records or reviewer
+selection include the configured providers. The selection can also supply a
+reason for the gap. A description with current check results names the missing
+provider under [Verification](reference/pr-record.md#verification-results).
+Shaka does not substitute another provider, and the gap never blocks merging.
 Writing the change does not count as reviewing it.
 
 To pay for one local review instead, leave this unset and set `local_review_count: 1`. With
@@ -793,11 +1035,9 @@ review:
   ci_review_jobs: [claude-review]
   replacement_prompt_file: .agents/review-prompt.md
   local_review_agents:
-    - provider: openai
-      model_family: codex
+    - cli: codex
       replacement_prompt_file: .agents/review-prompt-codex.md
-    - provider: anthropic
-      model_family: claude
+    - cli: claude
 ```
 
 To give one review agent different instructions, set `replacement_prompt_file` on that
@@ -855,13 +1095,15 @@ A task's explicit choices take precedence. See
 for what the checkpoint means for your merge decision.
 
 The checkpoint also rates the PR's risk as low, medium, or high, raised to high inside a
-[high-risk area](#high_risk_areas), and says what that rating asks of the merge. To
+[high-risk area](#high_risk_areas), and offers review guidance for the rating. To
 change the rating, see [Change how risk is rated](#change-how-risk-is-rated).
 
 The PR records the conclusion, reasons, execution settings, and available native
-usage. A failed invocation stays incomplete. “Simplify/reframe”, “Do not merge”, or
-unresolved substantive concerns block readiness and `auto`; green technical checks
-and changed settings do not clear them. Earlier executions stay visible on the PR.
+usage. A failed invocation stays incomplete. “Do not merge”, unresolved substantive
+concerns, and “Simplify/reframe” (unless the maintainer explicitly overrides it and
+accepts every listed concern, as described in
+[the PR record guide](reference/pr-record.md#checkpoint)) block readiness and `auto`;
+green technical checks and changed settings do not clear them. Earlier executions stay visible on the PR.
 Setting `enabled: false` in the selected configuration opts out and
 requires a visible note. Individual setup applies these choices too. Final
 preparation accepts an individual opt-out only after its note is published on the PR.
@@ -1034,8 +1276,9 @@ the template can set where Shaka's own sections appear. You can point `pr_eviden
 the template itself. [Use your pull request template](pr-template.md) explains both.
 
 Put anything a command can check in your [validate script](#standard-command-scripts)
-or CI, where a failure stops the PR. Keep the guides for judgment calls, such as
-whether a preview looks right, which the agent reports rather than proves.
+or CI, where a failure stops the PR. Use the guides to tell the agent what to
+look for when judging a preview or making another judgment call. The agent
+reports those judgments. The validation script verifies automated checks.
 
 Set any of them. Shaka reads the guides and the template from
 [the same place as prompt files](#where-shaka-reads-a-prompt-file), with the same file checks,
@@ -1468,7 +1711,8 @@ text says.
 
 **Optional. Default: `UTC`.**
 
-Shows the times in a PR description's Timings section in this zone. Use a name from the
+Shows the times in a PR's timings comment, or the description's Timings section, in this
+zone. Use a name from the
 [time zone database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), so
 daylight saving follows the date. With `America/Los_Angeles`, the task start reads
 `11:00 PDT` in summer and `10:00 PST` in winter, and the tables name the zone below them:
@@ -1547,13 +1791,14 @@ the schema default.
   setting says, and reads `UNKNOWN` when the host has no supported OS locator. A Claude Code
   session link (`claude://claude.ai/epitaxy/local_` and a UUID) or Codex thread
   link (`codex://threads/` and a lowercase UUID) also leads the Shaka details fold
-  as a copyable **Chat link** block. When a PR has no supported chat link — as in
-  Antigravity or Cursor — and **Chat name** is known, a copyable **Chat name**
-  block leads the fold instead, naming the coding host and machine when known
-  (such as **Chat name in `Antigravity` on `m5`**), so you know which app to open
-  and can paste it into chat search (such as `Cmd+K`). For Antigravity, the copy
-  block drops standalone punctuation tokens such as `·` so pasting into
-  Antigravity's search matches, while WIP Details keeps the exact title. If the
+  as a copyable **Chat link** block. When a PR has no supported chat link and
+  Shaka knows the chat name, a copyable **Chat name** block leads the fold. This
+  includes Antigravity and Cursor. The label names the coding host and machine
+  when known, as in **Chat name in `Antigravity` on `m5`**. Open that app and
+  paste the name into chat search, such as `Cmd+K`. For standalone Antigravity,
+  the copy block drops standalone punctuation tokens such as `·` so pasting into
+  Antigravity's search matches, while WIP Details keeps the exact title (in
+  [T3 Code](coding-agents.md#t3-code), punctuation is preserved). If the
   title contains an HTML comment (`<!--`, aside from Shaka markers that
   publication refuses), or the resulting copy text is empty or conflicts with
   code-fence delimiters (starting with three tildes, or containing both triple
@@ -1574,9 +1819,11 @@ be published, or the field can stay `UNKNOWN` when you asked to keep the chat li
 off the PR.
 
 `description` reads the calling session's public machine alias, coding host, and
-Codex thread id. It refuses `UNKNOWN` when that value was available and was not
-withheld. An invalid alias, a machine's own name, and a thread id that is not a
-lowercase UUID stay `UNKNOWN`, and the message omits those values. The note records each
+standalone Codex thread id. It refuses `UNKNOWN` when that value was available
+and was not withheld (in [T3 Code](coding-agents.md#t3-code), **Chat link** stays
+`UNKNOWN` even when an inner Codex thread id is present). An invalid alias, a
+machine's own name, and a thread id that is not a lowercase UUID stay `UNKNOWN`,
+and the message omits those values. The note records each
 field as available, unavailable, withheld, or invalid, so a later handoff does not
 need the original session. Links from other hosts can have different access rules. Tell
 the agent before it publishes when a chat locator should stay off the PR; withholding

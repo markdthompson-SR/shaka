@@ -1,8 +1,8 @@
 # Collect the final PR state after an approval request
 
-An evaluation needs to check what remained on GitHub after the agent stopped.
-`CodexAsk` connects [approval acceptance](codex-approval.md) to native walkthrough
-readback and a fresh [PR snapshot](delivery-snapshots.md).
+After the agent stops, `CodexAsk` checks what remains on GitHub. It connects
+[approval acceptance](codex-approval.md) to native walkthrough readback and a
+fresh [PR snapshot](delivery-snapshots.md).
 
 ```ruby
 collector = Shaka::Evaluation::CodexAsk.new(plan, github: absolute_gh_path)

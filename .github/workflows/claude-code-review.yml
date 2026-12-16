@@ -39,8 +39,11 @@ jobs:
           # Shaka publishes its local review 13-82s after opening the PR or pushing.
           LOCAL_REVIEW_WAIT_SECONDS: 120
           LOCAL_REVIEW_POLL_SECONDS: 10
-        # The short pass needs the author's local review of this exact head with Claude among its reviewers,
-        # named on the line Shaka writes under the title. All other PRs get the full review.
+        # The short pass needs the author's local review of this exact head with a Claude model among its reviewers,
+        # named on the line Shaka writes under the title, and the comment must close with its REVIEWED line, as
+        # Shaka's own merge check requires. All other PRs get the full review. Shaka names the
+        # reviewers in a JSON marker; reviews published by earlier releases, still open on some PRs, name
+        # them as PROVIDER/FAMILY words and close with BY PROVIDER/FAMILY.
         run: |
           set -euo pipefail
           depth=full
@@ -51,13 +54,19 @@ jobs:
           while :; do
             if gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$REVIEW_PR/comments" > "$comments" 2> /dev/null &&
               found=$(jq -r --arg head "$REVIEW_HEAD" --arg author "$PR_AUTHOR" '
+                def claude_reviewed:
+                  ([capture("\\A<!-- shaka:reply:local-[^\n]* -->\n# Local Adversarial Review\n\n" +
+                    "<!-- shaka:local-reviewers (?<marker>[^\n]*) -->\n")][0].marker // "") as $marker |
+                  ($marker | test("\\A" + $head + " ([^\n]* )?anthropic/[^ \n]+( [^\n]*)?\\z")) or
+                  (($marker | try fromjson catch null) | type == "object" and .head == $head and
+                    (.reviewers | type == "array") and any(.reviewers[]; type == "object" and
+                      (.provider | type == "string") and (.provider | ascii_downcase) == "anthropic"));
                 [.[][] | select(.user.login == $author) | select((.body // "") |
                   startswith("<!-- shaka:reply:local-") and
-                  test("(^|\n)REVIEWED " + $head + " BY [^\n ]+ EFFORT [^\n ]+ FINDINGS [0-9]+"))] |
+                  test("(^|\n)REVIEWED " + $head + " BY ([^\n ]+|[A-Za-z0-9-]+( MODEL [^\\s#]+)? PROVIDER [^\\s/]+)" +
+                    " EFFORT [^\n ]+ FINDINGS [0-9]+[[:space:]]*\\z"))] |
                 last // empty |
-                if (.body | test("\\A<!-- shaka:reply:local-[^\n]* -->\n# Local Adversarial Review\n\n" +
-                  "<!-- shaka:local-reviewers " + $head + " ([^\n]* )?anthropic/[^ \n]+( [^\n]*)? -->\n"))
-                then "shaka \(.html_url)" else "full" end
+                if (.body | claude_reviewed) then "shaka \(.html_url)" else "full" end
               ' "$comments" 2> /dev/null) && [ -n "$found" ]; then
               depth=${found%% *}
               [ "$depth" = full ] || report=${found#* }
@@ -71,7 +80,7 @@ jobs:
 
       - name: Run Claude Code Review
         id: claude-review
-        uses: anthropics/claude-code-action@acfe7992852970efb4fee683d63d628e3e52df67 # v1.0.286
+        uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         with:
@@ -133,8 +142,9 @@ jobs:
             with the review depth, head SHA, and checkout SHA. List each issue in one line,
             or say that you found no issues; do not summarize the PR. End the comment with
             this exact plain-text line (replace placeholders):
-            REVIEWED <full head SHA> BY anthropic/claude FINDINGS <integer>
-            Use 0 when there are no findings.
+            REVIEWED <full head SHA> BY claude MODEL <model> PROVIDER anthropic FINDINGS <integer>
+            For <model>, write the model ID you are running as, such as claude-opus-5-5, or UNKNOWN if
+            you do not know it. Use 0 when there are no findings.
             Only post GitHub comments - don't submit review text as messages.
 
           claude_args: |
@@ -157,6 +167,13 @@ jobs:
             echo "::$2::Claude review UNAVAILABLE: $1"
           }
           if [ -n "$EXECUTION_FILE" ] && [ -f "$EXECUTION_FILE" ]; then
+            # The models the action billed are the only record of what ran; the closing line is Claude's own claim.
+            jq -r -s '
+            flatten | map(select(type == "object" and .type == "result")) | last |
+            (.modelUsage // {}) | if type == "object" then keys else [] end |
+            map(gsub("[^][A-Za-z0-9_.:/-]"; "?")) | "Observed model: " + (if length > 0 then join(", ") else "UNKNOWN" end)
+            ' "$EXECUTION_FILE" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null ||
+              printf 'Observed model: UNKNOWN\n' >> "$GITHUB_STEP_SUMMARY"
             jq -r -s '
             flatten | map(select(type == "object" and .type == "result")) | last |
             (.permission_denials // []) | map(.tool_name // "UNKNOWN" |
@@ -188,9 +205,11 @@ jobs:
             unavailable "Could not verify the PR report for this run." error
             exit 1
           fi
+          # No EFFORT field, so Shaka never reads this report as a local review.
           if ! jq -e --arg head "$REVIEW_HEAD" --arg started "$REVIEW_STARTED_AT" '
             [.[][] | select(.user.login == "claude[bot]" and .created_at >= $started) |
-             select((.body // "") | test("(^|\\n)REVIEWED " + $head + " BY anthropic/claude FINDINGS [0-9]+[[:space:]]*\\z"))] |
+             select((.body // "") | test("(^|\\n)REVIEWED " + $head + " BY claude MODEL [^\\s#]+ PROVIDER anthropic" +
+               " FINDINGS [0-9]+[[:space:]]*\\z"))] |
             length > 0
           ' "$comments" > /dev/null; then
             unavailable "No Claude report with the required closing attestation was posted for this head during this run." error

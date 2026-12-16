@@ -10,7 +10,9 @@ require_relative 'managed_region'
 require_relative 'merge_warning_region'
 require_relative 'rendered_prose'
 require_relative 'deferred_rendering'
+require_relative 'comment_attachments'
 require_relative '../github/description_publishing'
+require_relative '../github/publisher_login'
 
 module Shaka
   # Publishes rendered Markdown, checking GitHub's own rendering before anything is written
@@ -18,6 +20,7 @@ module Shaka
   module Publishing
     include DescriptionPublishing
     include DeferredRendering
+    include CommentAttachments
 
     VERBATIM = 'Quoted text.'
     REPLY_PAGES = 20
@@ -41,13 +44,6 @@ module Shaka
       return confirmed(written, content) if html
 
       checked_after_write(existing, written, target, Pending.new(content, stored_check))
-    end
-
-    # gh uploads each "PATH#ALT TEXT" attachment, rewriting a body reference to the file;
-    # the REST API alone cannot upload images.
-    def post_comment(body, attachments: [])
-      argv = %W[gh pr comment #{@number} --repo #{@repository} --body-file -]
-      capture(argv + attachments.flat_map { |attachment| ['--attach', attachment] }, input: publishable(body))
     end
 
     def prepared_reply(target, mark, trust_config, machine_path)
@@ -89,7 +85,7 @@ module Shaka
       comment['body'].to_s.start_with?(mark) && comment.dig('user', 'login') == account
     end
 
-    def viewer = @viewer ||= api('user')['login']
+    def viewer = @viewer ||= GitHub::PublisherLogin.new(self).call
 
     # Only the marked region is ours; anything a person or another bot added stays.
     def merge(existing, body)

@@ -2,6 +2,7 @@
 
 require_relative 'evidence'
 require_relative 'risk'
+require_relative '../publication/risk_review'
 
 module Shaka
   # A separate judgment from the verdict: whether the description's checks prove what its intent rests on,
@@ -13,19 +14,23 @@ module Shaka
 
     private
 
-    def checks(report) = "#{adequacy(report)}\n\n#{risk(report)}"
+    def checks(report)
+      verdict = adequacy(report)
+      rating = risk_rating(report)
+      preview = auto_merge_line if @state == 'ready'
+      [verdict, rating, RiskReview.checkpoint_guidance(@risk_assessment, auto_merge: preview)].join("\n\n")
+    end
 
-    # The preview reads the same risk rating merge.auto_merge_max_risk does.
     def auto_merge_line
-      @previews[:auto_merge]&.call(verdict: @adequacy&.fetch('verdict'), assessment: @risk_assessment)
+      @previews[:auto_merge]&.call(verdict: @adequacy&.fetch('verdict'))
     end
 
     # Without a risk preview, as in a test, changed files count as unread and the rating as high.
-    def risk(report)
+    def risk_rating(report)
       rating = report.fetch('risk')
       rate = @previews[:risk] || ->(value) { PostImplementationRisk.assess(value, {}, nil) }
       @risk_assessment = rate.call(rating.fetch('rating'))
-      PostImplementationRisk.section(@risk_assessment, rating.fetch('reasons'))
+      RiskReview.checkpoint_rating(@risk_assessment, rating.fetch('reasons'))
     end
 
     def adequacy(report)

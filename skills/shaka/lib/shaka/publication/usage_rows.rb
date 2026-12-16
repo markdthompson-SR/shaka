@@ -54,6 +54,9 @@ module Shaka
     # A sum over values some of which went unreported, or an estimate marked partial.
     Amount = Struct.new(:value, :lower_bound)
 
+    # A complete estimate, read as the total reads it: neither unreported nor marked partial.
+    def self.priced?(text) = AMOUNT.match(text.to_s)&.then { |match| match[3].nil? } || false
+
     # Earlier reports shown below the table are not parsed, so the total is a minimum.
     def initialize(columns, earlier: false)
       @earlier = earlier

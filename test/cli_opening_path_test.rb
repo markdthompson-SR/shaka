@@ -106,13 +106,14 @@ class CliOpeningPathTest < Minitest::Test
     trace = File.join(dir, 'candidate-git-called')
     write_executable(bin, 'git', "File.write(#{trace.inspect}, '')")
     Dir.mkdir(external = File.join(dir, 'external-bin'))
-    File.symlink(File.join(bin, 'git'), File.join(external, 'git'))
+    # Windows selects only git.exe, so the link it could run is that one.
+    %w[git git.exe].first(WINDOWS ? 2 : 1).each { |name| File.symlink(File.join(bin, name), File.join(external, name)) }
     with_candidate_path(external) { yield trace }
   end
 
   def with_candidate_path(bin)
     original = ENV.fetch('PATH')
-    ENV['PATH'] = "#{bin}::#{original}"
+    ENV['PATH'] = [bin, '', original].join(File::PATH_SEPARATOR)
     yield
   ensure
     ENV['PATH'] = original

@@ -95,7 +95,7 @@ change one variable at a time. Use existing pull requests and native records to 
 correctness, corrections, repairs and elapsed time. A green unit suite establishes mechanics;
 fresh-task behavior and useful deliveries establish different outcomes.
 
-Use `shaka usage` and its current guide rather than copying rates or accounting rules here.
+Use `shaka usage` and its current guide as the source for rates and accounting rules.
 Keep estimates separate from actual charges. Count shared responses once, including failed
 supervisor, worker and reviewer attempts. Missing evidence is UNKNOWN, never zero. Publish
 aggregate metadata, not sessions.

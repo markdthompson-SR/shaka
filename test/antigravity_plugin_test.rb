@@ -180,6 +180,8 @@ end
 class AntigravityPluginManifestTest < Minitest::Test
   include AntigravityPluginTestSupport
 
+  GITHUB_UPDATE = 'agy plugin install https://github.com/shakacode/shaka'
+
   def test_root_manifest_matches_contract_and_ships_no_hooks_file
     manifest = JSON.parse(File.read(File.join(REPO_ROOT, 'plugin.json')))
     assert_equal({ 'name' => 'shaka', 'version' => Shaka::VERSION }, manifest.slice('name', 'version'))
@@ -187,16 +189,32 @@ class AntigravityPluginManifestTest < Minitest::Test
     refute_path_exists File.join(REPO_ROOT, 'hooks.json')
   end
 
-  def test_healthy_plugin_identity_update_check_and_public_settings
+  def test_healthy_plugin_identity_and_update_check
     with_temp_home do |home|
       plugin = create_minimal_plugin(home)
       identity = Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)
       assert_equal ['antigravity_plugin', Shaka::VERSION], [identity.dig('source', 'kind'), identity['version']]
-      assert_equal 'antigravity_plugin',
-                   Shaka::Evidence::PublicSettings.safe('installation.source', 'antigravity_plugin')
-      assert_equal 'Antigravity plugin', Shaka::PublicationSettings::INSTALLATIONS['antigravity_plugin']
       update = Shaka::UpdateCheck.new(source: identity['source'], branch: 'main', helper: '/h').result
       assert_equal %w[custom antigravity_plugin], update.values_at('status', 'reason')
+      assert_includes update['guidance'], GITHUB_UPDATE
+      assert_includes update['guidance'], 'repeat the original install command'
+    end
+  end
+
+  def test_public_settings_display_plugin_source
+    assert_equal 'antigravity_plugin',
+                 Shaka::Evidence::PublicSettings.safe('installation.source', 'antigravity_plugin')
+    assert_equal 'Antigravity plugin', Shaka::PublicationSettings::INSTALLATIONS['antigravity_plugin']
+  end
+
+  def test_healthy_plugin_status_leaves_source_selection_to_the_user
+    with_temp_home do |home|
+      copy_real_plugin(home)
+      report = Shaka::Install::Status.new(source: REPO_ROOT, home:).call
+      assert_equal 'A10', report['state']
+      assert_nil report['next_command']
+      assert_includes report['decision'], GITHUB_UPDATE
+      assert_includes report['decision'], 'repeat the original install command'
     end
   end
 
@@ -218,9 +236,10 @@ class AntigravityPluginManifestTest < Minitest::Test
       plugin = copy_real_plugin(home)
       out, status = run_plugin_helper(home, plugin, 'install', '--verify', shaka_ruby: nil)
       assert_predicate status, :success?, out
-      assert_equal 'A10', Shaka::Install::Status.new(source: REPO_ROOT, home:).call['state']
       out, status = run_plugin_helper(home, plugin, 'install', '--update', shaka_ruby: nil)
-      assert_equal [false, true], [status.success?, out.include?('agy plugin update shaka')]
+      refute_predicate status, :success?
+      assert_includes out, "Next: For an official GitHub install, run `#{GITHUB_UPDATE}`"
+      assert_includes out, 'repeat the original install command'
       assert_copied_checkout_records_rejected(plugin, home)
     end
   end

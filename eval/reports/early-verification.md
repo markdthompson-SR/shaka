@@ -6,9 +6,9 @@ with caller-level reproduction before production edits and an explicit check of
 the fix's safety assumption. It keeps the existing delivery gates.
 
 The isolated comparison shows a useful difference in this fixture: the candidate
-tested chunk boundaries before editing and preserved empty-chunk delivery. Both
-arms already wrote a failing receiver test before editing. Earlier testing alone
-is therefore a tie; broader effectiveness is unknown.
+tested chunk boundaries before editing and preserved empty-chunk delivery.
+Both arms wrote a failing receiver test before editing. They tied on whether
+testing started before the edit. Broader effectiveness remains unknown.
 
 ## Comparison
 

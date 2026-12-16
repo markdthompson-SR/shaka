@@ -94,7 +94,7 @@ class CliDescriptionHumanCommentsTest < Minitest::Test
     write_fake_commands(dir)
     File.write(File.join(dir, 'content.json'), JSON.generate(description_content.merge(content)))
     File.write(File.join(dir, 'comments.json'), JSON.generate(comments))
-    Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir }, *COMMAND, 'description',
+    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir }, *COMMAND, 'description',
                    'owner/repo', '1', '--root', ROOT, '--content-file', File.join(dir, 'content.json'),
                    '--comments', File.join(dir, 'comments.json'))
   end

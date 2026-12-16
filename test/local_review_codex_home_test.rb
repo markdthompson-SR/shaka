@@ -64,7 +64,7 @@ class LocalReviewCodexHomeTest < Minitest::Test
     File.write(File.join(bin, 'codex-plan.json'), JSON.generate(plan))
     write_executable(bin, 'codex', FAKE_CODEX)
     output, error, status = run_review(root, base, head, bin, env: { 'CODEX_HOME' => home })
-    result = assert_successful_review(output, error, status, head, 'openai/codex')
+    result = assert_successful_review(output, error, status, head, 'codex')
     yield result, JSON.parse(File.read(File.join(trace_dir, 'trace.json')))
   ensure
     cleanup_artifacts(result)

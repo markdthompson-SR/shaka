@@ -68,11 +68,12 @@ branch with one open PR, you can just say `tour` (or `/shaka tour`).
 The agent starts with a short numbered agenda, explains one concept at a time, and pauses for your
 questions. You can use short replies (case-insensitive) as you go:
 
-- `n` — move to the next concept (`next`)
-- `p` — move to the previous concept in the agenda (`previous`, or `b` for `back`)
-- `2`, `3`, … — jump to a numbered concept from the agenda
-- `s` — skip the next concept and move to the one after it, or finish with a summary if none remain (`skip`)
-- `q` — end the walkthrough early and summarize what was covered (`quit`)
+- Use `n` or `next` to move to the next concept.
+- Use `p` or `previous` to go back. `b` and `back` also work.
+- Enter a number from the agenda to jump to that concept.
+- Use `s` or `skip` to skip the next concept and advance to the one after it.
+  The agent summarizes if none remain.
+- Use `q` or `quit` to end early and get a summary of what the walkthrough covered.
 
 You can also ask questions or ask to go deeper, stay brief, or reorder at any pause.
 Larger PRs get a lightweight coverage map that connects concepts to changed files and
@@ -117,6 +118,22 @@ Skills such as
 [AI Hero's `/retro`](https://github.com/mattpocock/skills/blob/main/skills/engineering/retro/SKILL.md)
 and [Poteto's `/reflect`](https://github.com/cursor/plugins/blob/main/pstack/skills/reflect/SKILL.md)
 can help turn those lessons into improvements.
+
+## Choose checks that match the change
+
+Ask your agent to plan verification from the diff and your repository's rules.
+
+> Before running checks, classify the changed files by what consumes them. Name
+> the required checks and the smallest focused checks that exercise the change.
+> Say what each check would prove and what would remain unverified
+
+For a wording edit, inspecting the diff and resolving links may be enough.
+If instructions change what an agent does, rehearse the affected decision from
+its normal entry point. If a script, test input, or CI configuration changes,
+include the code checks that cover it. Shaka runs your repository's configured
+validation commands and honors its required checks. The prompt helps choose
+additional evidence. Each repository decides whether its validator has a focused
+path for prose-only changes.
 
 <a id="request-changes-or-authorize-merging"></a>
 <a id="supporting-reference"></a>

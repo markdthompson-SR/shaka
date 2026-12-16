@@ -1,8 +1,7 @@
 # Keep Shaka up to date
 
-Shaka has no automatic updates: it never installs one on its own. An
-installation from a GitHub branch checks for updates about once a day, the first
-time you use Shaka in a chat.
+When you install from a GitHub branch, Shaka checks for updates about once a day.
+It checks on the first use in a chat and leaves installation to you.
 If you want to update daily, schedule `install --update`, or schedule a daily
 check and update between chats.
 
@@ -15,11 +14,10 @@ instead.
 
 ## Get a reminder when a Claude Code or Antigravity chat starts
 
-Installing Shaka for Claude Code or Antigravity turns on a startup reminder, a lighter option
-than a scheduled job. It runs no check of its own. When a new chat starts, it
-reads the last saved check result and adds its guidance when that check found
-an update or another change to act on. If no check has run in the last day, it
-reminds you to run one.
+Installing Shaka for Claude Code or Antigravity turns on a startup reminder.
+When a new chat starts, the reminder only reads the last saved check result. It
+shows the guidance if there's an update or another change to act on. If no
+check has run in the last day, it reminds you to run one.
 
 The installer adds the reminder as a `SessionStart` hook in
 `~/.claude/settings.json` (Claude Code) or `~/.gemini/config/hooks.json`

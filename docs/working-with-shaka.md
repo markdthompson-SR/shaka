@@ -101,7 +101,9 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | --- | --- |
 | `is:open label:awaiting-answer` | Answer **Decisions to make** in the PR description. |
 | `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
+| `is:open label:awaiting-qa` | Review the current head, apply the [required approval labels](settings.md#mergerequired_labels) named in the handoff, and resume the task. |
 | `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
+| `is:open label:ready-for-shaka` | A teammate asked for a finish. [Finish the PR](#finish-a-teammates-pr). |
 
 A label does not wake the agent. See [merge and queue details](reference/pr-record.md#merge-messages).
 
@@ -111,22 +113,49 @@ When the agent posts with your GitHub account, an unsubmitted review from that
 account blocks its walkthrough: GitHub shows a pending review only to its author and
 allows one per person. The agent then asks you under **Decisions to make** to submit
 or discard it, which sets `awaiting-answer`. If the walkthrough already covers the
-current commit, a PR awaiting merge keeps its label, and the agent's message to you
+current commit, a PR awaiting merge or QA keeps its label, and the agent's message to you
 names the pending review.
+
+## Find agents that went quiet
+
+You start a few agents in the evening. By morning, one PR still says its agent is
+working, but the agent hasn't touched it for hours. Ask:
+
+```text
+/shaka find stalled agent PRs
+```
+
+Ask from a chat on your own machine. Claude Code cloud sessions can't run the GitHub
+query the check needs.
+
+The agent lists each open PR whose WIP Details says the agent is working, or that
+its session ended, but shows no sign of the agent for 2 hours, or 6 while checks
+run. For each one, it says when the agent was last seen, what it was doing, and
+what WIP Details recorded. It skips PRs from forks and PRs waiting on you, such as
+for an answer or a merge, and marks any PR where it can't be sure.
+
+To leave a note on each confirmed stall, add "and post alerts". Each stall gets
+one comment under your account. While the PR is open, the next check that posts
+alerts marks it cleared once the agent is active again or WIP Details records a
+deliberate wait, such as for your answer or merge. A check that can't be sure, or
+a PR whose WIP Details is gone, leaves the comment as it is. To pick a PR back up,
+[resume unfinished work](#resume-unfinished-work).
 
 ## Resume unfinished work
 
-Return to the original chat: in the PR description, open **🤙 Shaka details**.
+To return to the original chat, open **🤙 Shaka details** in the PR description.
 When a **Chat link** block appears first, copy it and paste it into your browser's
-address bar on the machine that holds the chat; the label names it when known, such
-as **Chat link on `laptop`**. When a **Chat name** block appears instead — such as
-in Antigravity, Cursor, or when a chat link is withheld — its label names the
-coding tool and machine when known (such as **Chat name in `Antigravity` on
-`laptop`**). Copy that block into the app's chat search (such as `Cmd+K`); for
-Antigravity, Shaka omits standalone punctuation like `·` from the copy block so
-search matches while WIP Details keeps the exact title. When neither
+address bar on the machine that holds the chat. When Shaka knows the machine, the
+label names it, as in **Chat link on `laptop`**. If the PR shows a **Chat name**
+block, its label names the coding tool and machine when known, as in
+**Chat name in `Antigravity` on `laptop`**. Paste it into the app's chat search, such as `Cmd+K`. For
+Antigravity, Shaka omits standalone punctuation like `·` so search matches.
+WIP Details keeps the exact title. When neither
 block appears, read **WIP Details → Chat link** or **Chat name** inside the fold,
 or below Shaka metrics on PRs published before this layout.
+
+If either chat uses Shaka’s usage stop hook, check the
+[Cursor handoff guidance](coding-agents.md#cursor-usage-hook-handoffs) before switching.
 
 If you need a new chat, make sure the previous agent has stopped,
 then give Shaka the PR:
@@ -179,6 +208,48 @@ implementation; the finished work still follows your merge choice.
 ```
 
 The agent reports findings and verification gaps without changing or merging the PR.
+
+### Finish a teammate's PR
+
+When a teammate opens a PR with another coding agent, you can still give it the description and
+checkpoint your own Shaka PRs get. A finish adds both to the original PR. Taking the PR over would
+instead rerun the whole workflow and treat the PR as Shaka's own work.
+
+```text
+/shaka Finish https://github.com/OWNER/REPO/pull/N
+```
+
+To add review or screenshots, append "with review" or "with screenshots" to the prompt.
+
+| | Finish | Takeover |
+| --- | --- | --- |
+| Description region | Written | Written |
+| Checkpoint | Published for the head | Published for the head |
+| Local validation | No; reads hosted check results | Yes |
+| Adversarial review | Only when asked, such as "with review" | Yes |
+| UI evidence (screenshots, visual diff) | Only when asked, such as "with screenshots" | When the change needs it |
+| Code fixes | Added as commits on the PR's branch, or described when Shaka cannot push there | Committed |
+| Merge | Never | Per merge preference |
+
+The agent keeps the author's commits, text, and discussion. It writes its own region of the
+description and posts a checkpoint comment. It works out the task from the PR, its linked issues,
+and its commits, and says what it could not find, such as the original prompt. When something needs
+a fix, the agent adds an ordinary commit on top of the PR's own branch and lists it in the
+description. It never rewrites the author's commits. When it cannot push there, as for a PR from a
+fork, whose code it never runs, it describes the fix for the author instead. Then it hands the PR
+back for you to merge.
+
+When the checkpoint finds a problem that should hold the merge, the agent adds a warning above the
+description and turns the PR into a draft, as on any Shaka PR. When it needs your decision first, it
+asks under **Decisions to make** and adds the `awaiting-answer` label.
+
+The PR must be open and ready for review. A ready checkpoint would mark a draft ready, so the agent
+asks the author to mark it ready first. The one exception is a draft that an earlier finish's
+blocked checkpoint made, which a new finish can update. A finish works only on github.com. For a PR
+that changes your Shaka settings, use the full workflow.
+
+Teammates can ask for a finish by adding the `ready-for-shaka` label. Someone still runs the prompt,
+and a finish works without the label. The agent removes the label when it hands the PR back.
 
 ### Review documentation together
 
@@ -375,6 +446,16 @@ The harness has to run without a person wherever those scripts run, including CI
 runs them. One that waits for a sign-in code, for example, can't be part of validation;
 keep reporting those runs in **Companion skill results**.
 
+### Pair T3 Code's review council with Shaka
+
+In T3 Code, the separate `/council` companion skill runs parallel delegates across
+three providers for early design and diff feedback, while Shaka runs commit-bound
+local adversarial reviews and the post-implementation checkpoint. Run `/council`
+before Shaka's adversarial review (except when breaking a tie between Shaka reviewers)
+so you do not invalidate a reviewed commit, or finish a council-reviewed PR with
+`/shaka Finish`. See [Use T3 Code's review council with Shaka](t3-review-council.md)
+for prompts, privacy boundaries, and tradeoffs.
+
 ## Review a session for improvements
 
 ```text
@@ -392,7 +473,9 @@ timing records and local logging controls.
 /shaka retrospective of PR timings since 2026-11-01: rank what to speed up
 ```
 
-The agent adds up the timings that merged PRs carry in their descriptions. It ranks
+The agent adds up the timings that merged PRs carry in their timings comment and
+in the description itself, which holds them on PRs published before the comment
+did. It ranks
 where the time went, such as validation phases, local review, and the agent's own
 model and tool time, then shows how each week compares. PRs opened from forks are
 left out, because their authors can edit those numbers.
@@ -408,6 +491,39 @@ Give Shaka the repository and the PR numbers or range you want to review.
 The agent groups published review findings by cause, links the evidence, and
 reports which checks or guidance could help. It waits for you to choose any
 follow-up work.
+
+## Combine retrospectives from several chats or machines
+
+When the evidence sits in chats on different machines or coding hosts, ask the
+agent in each chat to save its evidence on one retrospective issue:
+
+```text
+/shaka retrospective of this session: save the evidence records on a new retrospective issue in OWNER/REPO
+```
+
+The agent proposes an issue labeled `retrospective`, or uses the one you name, and
+shows you the issue, label, and comment before it creates or posts anything. Give
+the other chats that issue's link. Then ask one agent to combine what they posted.
+Combining uses only the comments Shaka's comment reader admits, and the agent names
+any it withheld:
+
+```text
+/shaka retrospective of the records on https://github.com/OWNER/REPO/issues/N
+```
+
+Pasted summaries lose track of where each result came from, so the same chat can
+be counted twice. Each record names its source chat or page, links back to it, and
+says whether a search found nothing or never ran. When combining, the agent counts
+each chat link or page once however many comments mention it, and lists chats
+without a link as unresolved instead of counting them. It keeps every record visible,
+marks repeats and disagreements, and keeps unsearched sources apart from searches
+that found nothing. Two spellings of one link still count as two sources, and
+evidence that exists only in Shaka's call log stays in the chat report.
+
+The procedure tells the agent to write each record as if the issue were public,
+because a private repository can become public later, and to list anything it
+left out when it shows you the comment. Find past retrospectives by filtering
+issues on the `retrospective` label.
 
 ## Suggest improvements to Shaka
 

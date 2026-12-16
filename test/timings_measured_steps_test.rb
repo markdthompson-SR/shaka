@@ -39,6 +39,24 @@ class TimingsMeasuredStepsTest < Minitest::Test
     assert_includes body, '**Models:** openai · gpt-6.1-sol · medium · **Machines:** m5, UNKNOWN'
   end
 
+  # Each review keeps the commit it judged, so the totals say how many commits the review rounds covered.
+  def test_review_totals_count_the_commits_they_judged
+    reviews = [%w[b a], %w[c a], %w[d e]].map { |id, sha| STEPS.last.merge('id' => id * 16, 'commit' => sha * 12) }
+    body = Shaka::TimingsDetails.new(timeline_with(STEPS.first, *reviews)).detail['body']
+
+    assert_includes body, '**Measured steps:** Validation 13m (1 run) · Local review 2m 54s (3 runs on 2 commits)'
+  end
+
+  # A row carried from before reviews kept their commit leaves the count unknown, so the totals omit it.
+  def test_review_totals_omit_the_commit_count_when_a_row_lacks_it
+    reviews = [STEPS.last, STEPS.last.merge('id' => 'c' * 16, 'commit' => 'a' * 12)]
+    body = Shaka::TimingsDetails.new(timeline_with(*reviews)).detail['body']
+
+    assert_includes body, '**Measured steps:** Local review 1m 56s (2 runs)'
+  end
+
+  def timeline_with(*steps) = { 'opened' => OPENED, 'merged' => OPENED + 3600, 'labels' => [], 'steps' => steps }
+
   def test_all_passing_steps_leave_no_step_table
     timeline = { 'opened' => OPENED, 'merged' => OPENED + 3600, 'labels' => [], 'steps' => [STEPS.first] }
     body = Shaka::TimingsDetails.new(timeline).detail['body']
@@ -106,5 +124,5 @@ class TimingsMeasuredStepsTest < Minitest::Test
 
   private
 
-  def carried(body) = Shaka::TimelineSteps.carried("<!-- shaka:begin -->\n#{body}\n<!-- shaka:end -->")
+  def carried(body) = Shaka::TimelineSteps.read("<!-- shaka:begin -->\n#{body}\n<!-- shaka:end -->").first
 end

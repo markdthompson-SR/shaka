@@ -4,11 +4,12 @@ require 'digest'
 require 'json'
 require_relative '../../skills/shaka/lib/shaka/workflow_version'
 require_relative 'artifact'
+require_relative 'candidate'
 
 module ShakaRelease
   # Maintainer-only checks; a pass identifies inputs for a separate human publication decision.
   class Preflight
-    REMOTE = 'https://github.com/shakacode/shaka.git'
+    REMOTE = Candidate::REMOTE
 
     def initialize(root:, shaka:, **inputs)
       @root = root
@@ -16,6 +17,8 @@ module ShakaRelease
       @gem = inputs.fetch(:gem)
       @validation = inputs.fetch(:validation)
       @notes = inputs.fetch(:notes)
+      # A Candidate when releasing a tagged candidate that main may have moved past.
+      @candidate = inputs[:candidate]
       @shaka = shaka
     end
 
@@ -23,7 +26,7 @@ module ShakaRelease
       check_source
       check_validation
       artifact = Artifact.new(root: @root, path: @gem).check
-      version = artifact.fetch('version')
+      version = artifact.fetch('version').tap { @candidate&.check_version(it) }
       notes = check_notes(version)
       refuse 'release tag already exists' unless git('ls-remote', '--tags', REMOTE, "refs/tags/v#{version}").empty?
       check_source
@@ -38,12 +41,14 @@ module ShakaRelease
       changelog.split(/^## \[#{Regexp.escape(version)}\][^\n]*\n/, 2)[1]&.split(/^## |^\[[^\]]+\]:/, 2)&.first
     end
 
-    # A clean checkout at remote main, at the commit under release.
+    # A clean checkout at the commit under release, which is remote main or the candidate's commit.
     def check_source
       refuse 'commit must be a full SHA matching HEAD' unless @commit.match?(/\A[0-9a-f]{40}\z/) &&
                                                               git('rev-parse', 'HEAD').strip == @commit
       refuse 'requires a clean checkout' unless git('status', '--porcelain', '--untracked-files=all').empty?
       check_index_flags
+      return @candidate.check(@commit) if @candidate
+
       remote = git('ls-remote', '--exit-code', REMOTE, 'refs/heads/main').split
       refuse 'commit differs from remote main' unless remote == [@commit, 'refs/heads/main']
     end

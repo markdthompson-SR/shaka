@@ -81,3 +81,31 @@ class MergeFinalCheckpointTest < Minitest::Test
     assert_equal 'Reason.', @client.mutations.first.last['body']
   end
 end
+
+class MergeDescriptionGateTest < Minitest::Test
+  include MergeFixtures
+
+  WARNING = "#{Shaka::MergeWarningRegion::OPEN}\n> **Not ready to merge**\n" \
+            "#{Shaka::MergeWarningRegion::CLOSE}\n\nSummary".freeze
+  DECISIONS = "#{Shaka::Publishing::OPEN_MARK}\n#{Shaka::PublicationSections::MARKER}\n" \
+              "## Decisions to make\n- Ship?\n#{Shaka::Publishing::CLOSE_MARK}".freeze
+  UNWRAPPED_DECISIONS = "#{Shaka::PublicationSections::MARKER}\n## Decisions to make\n- Ship?".freeze
+  OUTSIDE_DECISIONS = "#{Shaka::Publishing::OPEN_MARK}\nClean.\n#{Shaka::Publishing::CLOSE_MARK}\n\n" \
+                      "#{UNWRAPPED_DECISIONS}".freeze
+  MALFORMED_REGION = "#{Shaka::Publishing::OPEN_MARK}\nSummary\n#{Shaka::Publishing::OPEN_MARK}".freeze
+
+  def test_merge_refuses_a_pr_with_a_merge_warning_banner_or_open_decisions
+    [[WARNING, /merge warning banner/], [Shaka::MergeWarningRegion::OPEN, /malformed merge warning/],
+     [DECISIONS, /Decisions to make/], [UNWRAPPED_DECISIONS, /Decisions to make/],
+     [OUTSIDE_DECISIONS, /Decisions to make/], [MALFORMED_REGION, /malformed Shaka managed-region/]]
+      .each do |body, pattern|
+      @client.snapshots = [snapshot.merge('body' => body)]
+      assert_blocked(pattern)
+    end
+  end
+
+  def test_a_warning_banner_arriving_before_submission_blocks_merge
+    @client.snapshots = [snapshot.merge('body' => 'Clean'), snapshot.merge('body' => WARNING)]
+    assert_blocked(/merge warning banner/)
+  end
+end

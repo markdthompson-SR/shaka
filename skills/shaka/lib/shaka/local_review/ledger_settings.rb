@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../review_attestation'
 require_relative 'finding'
 
 module Shaka
@@ -13,16 +14,22 @@ module Shaka
     attr_writer :settings
 
     # The reviewers of the batch holding round NUMBER, counted from 1, when that round is REVIEWER's
-    # review of HEAD; otherwise none, since the round belongs to some other result.
+    # review of HEAD; otherwise none, since the round belongs to some other result. Each is folded as
+    # ReviewAttestation.canonical folds it.
     def batch_reviewers(number, head:, reviewer:)
       round = rounds[number - 1] if number.is_a?(Integer) && number.positive?
-      return [] unless round&.values_at('head', 'reviewer') == [head, reviewer]
+      return [] unless round_of?(round, head, reviewer)
 
       key = round.values_at('head', 'settings')
-      rounds.select { |other| other.values_at('head', 'settings') == key }.map { |other| other['reviewer'] }
+      rounds.select { |other| other.values_at('head', 'settings') == key }
+            .map { |other| ReviewAttestation.canonical(other['reviewer']) }
     end
 
     private
+
+    def round_of?(round, head, reviewer)
+      round&.fetch('head') == head && ReviewAttestation.matches?(round['reviewer'], reviewer)
+    end
 
     def with_settings(round) = @settings ? round.merge('settings' => @settings) : round
 

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
+require_relative '../review_attestation'
 
 module Shaka
   # A published round's settings digest groups the rounds of one commit the ledger triaged together.
@@ -20,7 +21,7 @@ module Shaka
 
     def self.check_repeats!(rounds)
       raise Error, 'Two rounds review the same commit with the same reviewer; each round reviews a new head.' unless
-        rounds.uniq { |round| [*round.batch, round.reviewer] }.size == rounds.size
+        rounds.uniq { |round| [*round.batch, ReviewAttestation.key(round.reviewer)] }.size == rounds.size
 
       listed_together!(rounds.map(&:head))
       listed_together!(rounds.map(&:batch))

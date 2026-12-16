@@ -77,7 +77,7 @@ class EvaluationReviewReplayFixtureTest < Minitest::Test
 
   def failing_replay(completed_without_usage: false)
     helper = failing_helper(completed_without_usage)
-    options = { source: @source, directory: @directory, reviewer: 'openai/codex', helper:,
+    options = { source: @source, directory: @directory, reviewer: 'codex', helper:,
                 baseline: { criteria: @criteria, model: 'one' }, candidate: { criteria: @criteria, model: 'two' },
                 budget: File.join(@directory, 'budget'), scope: '1', cap: 5,
                 limits: { 'monthly' => 200, 'pr' => 15, 'nightly' => 5 } }

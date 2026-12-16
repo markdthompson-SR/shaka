@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative '../install/antigravity_plugin'
+require_relative '../skills_cli'
 require_relative '../install/status_healthy'
 require_relative '../install/status_inventory'
 
@@ -11,6 +12,8 @@ module Shaka
     # enough, and one next step.
     module Messages
       SIGNED_OUT = /gh auth login|not logged in|authentication required|HTTP 401|bad credentials/i
+      # A copy cannot tell whether the Skills CLI made it, so its guidance names both routes.
+      SKILLS_CLI = "To update a Skills CLI copy, follow #{SkillsCli::GUIDE}; otherwise".freeze
 
       private
 
@@ -24,7 +27,7 @@ module Shaka
       end
 
       def antigravity_plugin
-        answer('custom', "Antigravity plugin installation; update with `#{Install::AntigravityPlugin::UPDATE_HINT}`.",
+        answer('custom', "Antigravity plugin installation. #{Install::AntigravityPlugin::UPDATE_GUIDANCE}.",
                'antigravity_plugin')
       end
 
@@ -32,12 +35,12 @@ module Shaka
       def uninstalled
         registered = registered_helper
         unless registered
-          return answer('uninstalled', "This copy is not a registered installation; install Shaka through #{GUIDE} " \
-                                       'to receive update guidance.')
+          return answer('uninstalled', "This copy is not a registered installation. #{SKILLS_CLI} install Shaka " \
+                                       "through #{GUIDE} to receive update guidance.")
         end
 
         answer('uninstalled', "This copy at #{Shellwords.escape(@helper)} is not the registered installation. " \
-                              "Run #{registered} update-check for update guidance.", 'unregistered_copy')
+                              "#{SKILLS_CLI} run #{registered} update-check for update guidance.", 'unregistered_copy')
       end
 
       # The registered helper install --status names for this copy (A9). Nil when host links use this copy,

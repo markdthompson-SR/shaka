@@ -18,7 +18,8 @@ module Shaka
                   'STARTUP_FAILURE' => 'fail' }.freeze
 
       # The reader Status and RequiredChecks expect, answered over REST.
-      def over_rest = RestView.new(self)
+      # `first`, a snapshot the caller already verified, pins the checks to that head and base.
+      def over_rest(first: nil) = RestView.new(self, first:)
 
       # The snapshot for a caller that reads only state, head, and base, which REST reports too.
       def state_snapshot
@@ -63,7 +64,7 @@ module Shaka
 
       def state_fields(pull)
         merged = pull['merged'] == true
-        { 'id' => pull['node_id'], 'number' => pull['number'], 'url' => pull['html_url'],
+        { 'id' => pull['node_id'], 'number' => pull['number'], 'url' => pull['html_url'], 'body' => pull['body'],
           'state' => merged ? 'MERGED' : pull['state'].to_s.upcase, 'isDraft' => pull['draft'], 'merged' => merged,
           # Before merge, REST's merge_commit_sha names a test merge, not a merge commit.
           'mergeCommit' => merged ? { 'oid' => pull['merge_commit_sha'] } : nil,
@@ -72,7 +73,8 @@ module Shaka
 
       def ref_fields(pull)
         { 'author' => pull['user'] && { 'login' => pull.dig('user', 'login') },
-          'headRefOid' => pull.dig('head', 'sha'), 'baseRefName' => pull.dig('base', 'ref'),
+          'headRefOid' => pull.dig('head', 'sha'), 'headRefName' => pull.dig('head', 'ref'),
+          'baseRefName' => pull.dig('base', 'ref'),
           'headRepository' => repository_name(pull['head']), 'baseRepository' => repository_name(pull['base']) }
       end
 
@@ -142,8 +144,9 @@ module Shaka
       # Status reads the snapshot first; checks and rules then use that head and base, so one call
       # reads each list once and a head that moves meanwhile still fails Status's comparison.
       class RestView
-        def initialize(github)
+        def initialize(github, first: nil)
           @github = github
+          @first = first
         end
 
         def snapshot

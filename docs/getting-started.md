@@ -1,9 +1,7 @@
 # Start here
 
-Install Shaka, give your coding agent a small task, and review the pull request
-(PR) it produces.
-
-Use a project you already work on. If you want a practice project, follow
+Install Shaka, give your coding agent a small task in a project you already
+work on, and review its pull request (PR). If you want a practice project, follow
 [Shaka in pictures](shaka-in-pictures.md).
 
 <a id="getting-started"></a>
@@ -18,6 +16,7 @@ Use the latest published stable release (1.0.0 or later). If none is published, 
 ```
 
 Prefer to install it manually? Follow [manual installation](manual-installation.md).
+Already use the Skills CLI? [Install with `npx skills add`](manual-installation.md#install-with-the-skills-cli).
 
 After installation, check the setup:
 
@@ -34,6 +33,14 @@ before starting your task.
 
 If your agent doesn't recognize `/shaka` or `$shaka`, start a new chat and try again.
 If Shaka still doesn't appear, restart your coding tool.
+
+Ask `/shaka help` to browse topics, example prompts, and guides.
+From a terminal, run the installed helper with `help`. The path is in
+[Verify and update](manual-installation.md#verify-and-update).
+Run `shaka help` when `shaka` is on `PATH`.
+On native Windows, a checkout install uses the PowerShell example in that section.
+The extensionless launcher does not start there.
+Use a native Antigravity plugin from chat with `/shaka help`.
 
 Shaka never installs updates on its own. To keep a branch install current, ask your agent to
 set up a [daily update or update check](keep-shaka-up-to-date.md). For a pinned release,

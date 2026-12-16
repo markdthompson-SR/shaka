@@ -20,10 +20,13 @@ class HandoffReviewTest < Minitest::Test
 
   def open_finding = { 'id' => 'f1', 'summary' => 'A defect.', 'class' => 'defect', 'disposition' => 'open' }
 
-  def reviewed_handoff(required: 'meaningful_changes', **pull)
+  def reviewed_handoff(required: 'meaningful_changes', required_labels: nil, waiver: nil, **pull)
     defaults = { state: 'OPEN', head: HEAD, labels: ['awaiting-resume'], body: description,
                  reviews: [walkthrough(HEAD)], checks: [check('pass')], comments: [] }
-    Shaka::Handoff.new(HandoffFakeGitHub.new(defaults.merge(pull)), review: { required: }).call(head: HEAD)
+    github = HandoffFakeGitHub.new(defaults.merge(pull))
+    handoff = Shaka::Handoff.new(github, review: { required:, waiver: })
+    handoff.required_labels = Shaka::MergeRequiredLabels.new(github, required_labels) if required_labels
+    handoff.call(head: HEAD)
   end
 
   def test_a_merge_wait_with_open_findings_is_owed
@@ -31,6 +34,32 @@ class HandoffReviewTest < Minitest::Test
 
     assert(result['owed'].any? { |item| item.include?('1 finding') })
     assert_includes result['status'], 'local review owed'
+  end
+
+  def test_an_existing_qa_wait_with_new_open_findings_is_owed
+    result = reviewed_handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'],
+                              comments: [review([open_finding])])
+
+    assert_equal Shaka::Handoff::OWED_EXIT, Shaka::Handoff.exit_status(result)
+    assert(result.fetch('owed').any? { |item| item.include?('1 finding') })
+    assert_includes result.fetch('status'), 'local review owed'
+  end
+
+  def test_a_qa_wait_without_current_review_reports_it_without_owing_it
+    result = reviewed_handoff(labels: ['awaiting-qa'], required_labels: ['qa-approved'])
+
+    assert(result.fetch('notes').any? { |item| item.include?("No published local review covers #{HEAD}") })
+    assert_includes result.fetch('status'), 'no local review'
+    refute(result.fetch('owed').any? { |item| item.include?('local review') })
+  end
+
+  def test_a_qa_wait_respects_the_review_waiver_and_keeps_open_findings_owed
+    qa = { labels: ['awaiting-qa'], required_labels: ['qa-approved'], waiver: 'Authorized for this head' }
+    waived = reviewed_handoff(**qa)
+    refute_includes waived.fetch('status'), 'local review owed'
+
+    findings = reviewed_handoff(**qa, comments: [review([open_finding])])
+    assert_includes findings.fetch('status'), 'local review owed'
   end
 
   def test_a_merge_wait_with_no_published_review_says_so_without_owing_it

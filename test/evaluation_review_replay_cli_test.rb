@@ -9,7 +9,7 @@ class EvaluationReviewReplayCliTest < Minitest::Test
   def test_rejects_a_directory_as_the_installed_helper
     Dir.mktmpdir do |directory|
       _, error, status = Open3.capture3(RbConfig.ruby, CLI, '--helper', directory, '--state', directory,
-                                        '--reviewer', 'openai/codex', '--criteria', 'a' * 40, '--baseline-model', 'a',
+                                        '--reviewer', 'codex', '--criteria', 'a' * 40, '--baseline-model', 'a',
                                         '--candidate-model', 'b', '--budget', directory, '--pr', '1', '--cap', '1',
                                         '--case', 'unknown')
 
@@ -63,7 +63,7 @@ class EvaluationReviewReplayCliTest < Minitest::Test
       File.write(helper, "#!/bin/sh\n")
       File.chmod(0o700, helper)
       _, error, status = Open3.capture3(RbConfig.ruby, CLI, '--helper', helper, '--state', directory,
-                                        '--reviewer', 'openai/codex', '--criteria', 'a' * 40, '--baseline-model', 'a',
+                                        '--reviewer', 'codex', '--criteria', 'a' * 40, '--baseline-model', 'a',
                                         '--candidate-model', 'b', '--preview', *)
       [error, status]
     end

@@ -2,6 +2,7 @@
 
 require_relative '../doctor/installation_identity'
 require_relative '../configuration/paths'
+require_relative '../review_attestation'
 
 module Shaka
   module Evidence
@@ -19,7 +20,6 @@ module Shaka
         'overrides.command' => %w[setup test validate validate_local trigger_hosted_ci],
         'overrides.effort' => %w[none minimal low medium high xhigh max ultra],
         'overrides.machine_effort' => %w[none minimal low medium high xhigh max ultra],
-        'overrides.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter google/gemini],
         'opening_check.reviewer' => %w[anthropic/claude openai/codex xai/grok deepseek/openrouter google/gemini],
         'opening_check.effort' => %w[none minimal low medium high xhigh max ultra]
       }.freeze
@@ -32,7 +32,8 @@ module Shaka
                     overrides.arguments overrides.model overrides.machine_model opening_check.model local_changes
                     defaults_changed].freeze
       FIELDS = (ENUMS.keys + BOOLEANS + NUMBERS + REDACTED +
-                %w[source.revision source.configuration installation.version installation.revision]).freeze
+                %w[overrides.reviewer source.revision source.configuration installation.version
+                   installation.revision]).freeze
 
       module_function
 
@@ -82,6 +83,12 @@ module Shaka
         **ENUMS.transform_values { |values| ->(value) { values.include?(value) } },
         **BOOLEANS.to_h { |field| [field, ->(value) { [true, false].include?(value) }] },
         **NUMBERS.to_h { |field| [field, ->(value) { value.is_a?(Integer) && value.between?(0, 1_000_000) }] },
+        # Two models on one CLI are two reviewers, so the value keeps a model that follows the reviewer-name rule.
+        'overrides.reviewer' => lambda do |value|
+          ReviewAttestation.parse(value).to_s == value
+        rescue Error
+          false
+        end,
         'source.revision' => ->(value) { value.to_s.match?(/\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z/) },
         'installation.revision' => ->(value) { value.to_s.match?(/\A[0-9a-f]{40}(?:[0-9a-f]{24})?\z/) },
         'source.configuration' => ->(value) { %w[ABSENT private/local preview/local trusted/team].include?(value) },
@@ -100,6 +107,7 @@ module Shaka
 
       def canonical_value(field, value)
         return value unless value.is_a?(String) && field.end_with?('.reviewer')
+        return ReviewAttestation.stored(value)&.to_s || value if field == 'overrides.reviewer'
 
         value.split('/', -1).map { |part| part.strip.downcase }.join('/')
       end

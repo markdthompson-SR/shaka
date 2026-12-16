@@ -28,7 +28,7 @@ module Shaka
       # Any walkthrough this account published, bound to its commit or not, makes later heads owe one.
       def published? = reviews.any? { |review| own_walkthrough?(review) }
 
-      def account = @account ||= @github.api('user')['login']
+      def account = @account ||= @github.viewer_login
 
       private
 
@@ -59,7 +59,7 @@ module Shaka
         revision = walkthrough_reader.revision
         unless revision
           return unless walkthrough_due?
-          return owe('no walkthrough', 'Publish a walkthrough before asking for merge.') if merge_requested?
+          return owe('no walkthrough', 'Publish a walkthrough before handing off this PR.') if readiness_wait?
 
           return note('no walkthrough', 'No walkthrough yet; one is required before merge.')
         end
@@ -75,7 +75,7 @@ module Shaka
       # as its links line says, or for an unsubmitted review GitHub would refuse it beside.
       # The label can drift from that list, and a merge request never waits.
       def deciding?
-        return false if merge_requested?
+        return false if readiness_wait?
         return true if walkthrough_reader.pending?
 
         body = @github.api("repos/#{@github.repository}/pulls/#{@github.number}")['body'].to_s

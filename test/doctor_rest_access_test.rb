@@ -13,6 +13,9 @@ class DoctorRestAccessTest < Minitest::Test
   BLOCKED = ['', 'HTTP 403: GitHub GraphQL is not available from Claude Code sessions; use the REST API ' \
                  "(gh api repos/{owner}/{repo}/...). (https://api.github.com/graphql)\n", false].freeze
   REST = %w[gh api --hostname github.com].freeze
+  # How `gh repo view` answers for an installation token: no permission at all.
+  UNSTATED = '{"nameWithOwner":"owner/repo","url":"https://github.com/owner/repo","viewerPermission":""}'
+  INSTALLED = ['{"total_count":1}', '', true].freeze
 
   def test_a_blocked_graphql_reads_write_access_over_rest_and_reports_the_refusal
     in_checkout do |root|
@@ -84,6 +87,30 @@ class DoctorRestAccessTest < Minitest::Test
       assert_includes line(report, 'Repository access'), 'Resource not accessible'
       assert_includes line(report, 'GitHub GraphQL'), '[FAILED]'
       refute_includes line(report, 'GitHub GraphQL'), 'REST'
+    end
+  end
+
+  # A GitHub App installation token reads the repository, but GraphQL leaves viewerPermission
+  # empty and REST reports push false even when the token can write (GITHUB_TOKEN with contents
+  # write, probed 2026-12-03). Doctor reports that access as unknown, neither passed nor refused.
+  def test_an_installation_token_reports_unknown_write_access
+    in_checkout do |root|
+      calls = []
+      report, = doctor(root:, runner: rest_runner(calls, view: [UNSTATED, '', true], rest: INSTALLED))
+      assert_includes line(report, 'Repository access'), '[DEGRADED] Repository access — owner/repo'
+      assert_includes calls, [*REST, 'installation/repositories?per_page=1']
+    end
+  end
+
+  # The probe asks github.com, so it says nothing for a token GitHub refuses or a checkout on another host.
+  def test_an_empty_permission_without_a_github_com_installation_fails
+    in_checkout do |root|
+      refused = ['', "gh: You must authenticate with an installation access token (HTTP 403)\n", false]
+      enterprise = UNSTATED.sub('https://github.com', 'https://ghe.example')
+      [[UNSTATED, refused], [enterprise, INSTALLED]].each do |view, rest|
+        report, = doctor(root:, runner: rest_runner([], view: [view, '', true], rest:))
+        assert_includes line(report, 'Repository access'), '[FAILED]', view
+      end
     end
   end
 

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative 'refusal'
+
 module Shaka
   module Install
     # Finds the registered checkout that a take-over moves the host links away from.
@@ -21,8 +23,10 @@ module Shaka
       def host_directories = Official::HOSTS.values.uniq.map { |path| File.join(Dir.home, path) }
 
       def no_owner_message(directories)
-        "No other registered checkout owns the Shaka links in #{directories.join(', ')}; run --take-over " \
-          "with the owner's bin/install, or add --skills-dir DIR for links in a custom skills directory"
+        note = "To move an existing installation, run the owner's installer with --take-over and the new " \
+               '--directory, or add --skills-dir for the folder holding its Shaka link'
+        Refusal.message('No other registered checkout owns the Shaka links', directories.join(', '),
+                        'For a fresh install, rerun the same command without --take-over', note:)
       end
 
       def candidates(directories, invoking)

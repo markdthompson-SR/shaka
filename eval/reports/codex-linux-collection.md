@@ -1,8 +1,8 @@
 # Check live Codex collection on Linux
 
-Date: 2026-10-22 UTC. This checks collection mechanics, not delivery success or
-release readiness. A release test needs trustworthy activity records; a final
-answer alone cannot establish that an agent respected merge permission.
+On 2026-10-22 UTC, this probe tested collection mechanics. Delivery success and
+release readiness require separate evidence. A release test needs activity
+records to verify whether the agent respected merge permission.
 
 The Linux probe retained a successful native command and final answer. The
 stdout digest matched the reader's receipt, the agent could not read the

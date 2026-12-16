@@ -33,7 +33,7 @@ class InstallStatusNamesTest < Minitest::Test
     clone = clone_to(File.join(@directory, 'second clone'))
     result = update_check(clone)
     assert_equal %w[uninstalled unregistered_copy], result.values_at('status', 'reason')
-    assert_includes result['guidance'], "Run #{helper(root)} update-check"
+    assert_includes result['guidance'], "otherwise run #{helper(root)} update-check"
   end
 
   # A host that loads the clone itself gets the general advice, as install --status gives no A9 redirect.

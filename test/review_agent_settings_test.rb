@@ -12,16 +12,20 @@ module ReviewAgentSettingsFixture
     { 'local_review_agents' => [{ 'provider' => 'openai', 'model_family' => 'codex' }.merge(settings)] }
   end
 
-  # Echoes the requested effort into the attestation and records the arguments it received.
+  # Echoes the requested effort into the attestation and records the arguments it received. A reviewer
+  # without a model closes with the PROVIDER/FAMILY line earlier releases wrote; one with a model copies
+  # the labeled reviewer the prompt asks for.
   def fake_codex(bin, head)
     write_executable(bin, 'codex', <<~RUBY)
       #!/usr/bin/env ruby
       require 'json'
-      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: STDIN.read }))
+      prompt = STDIN.read
+      File.write(ENV.fetch('REVIEW_TRACE'), JSON.generate({ args: ARGV, prompt: prompt }))
       setting = ARGV.find { |arg| arg.start_with?('model_reasoning_effort=') }
       effort = setting ? setting[/"(.*)"/, 1] : 'UNKNOWN'
+      by = prompt[/^REVIEWED [0-9a-f]+ BY ([^ ]+ MODEL [^ ]+ PROVIDER [^ ]+) EFFORT /, 1] || 'openai/codex'
       File.write(ARGV.fetch(ARGV.index('-o') + 1),
-                 "no findings\\nREVIEWED #{head} BY openai/codex EFFORT \#{effort} FINDINGS 0\\n")
+                 "no findings\\nREVIEWED #{head} BY \#{by} EFFORT \#{effort} FINDINGS 0\\n")
     RUBY
   end
 
@@ -40,7 +44,7 @@ class ReviewAgentSettingsTest < Minitest::Test
   # Break caught: a configured reviewer model is ignored and the CLI's own default runs.
   def test_trusted_model_and_effort_reach_the_reviewer
     with_repository(codex_agent('model' => 'gpt-6-sol', 'effort' => 'medium')) do |root, base, head, bin|
-      args, result = codex_arguments(root, base, head, bin)
+      args, result = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol')
 
       assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
       assert_includes args, 'model_reasoning_effort="medium"'
@@ -48,12 +52,50 @@ class ReviewAgentSettingsTest < Minitest::Test
     end
   end
 
-  # A task's explicit choice outranks the repository default.
+  # A task's explicit choice outranks the repository default. A value that names the entry's model keeps
+  # that model, so a different model is a task --model on the bare CLI.
   def test_explicit_options_override_the_trusted_settings
     with_repository(codex_agent('model' => 'gpt-6-sol', 'effort' => 'medium')) do |root, base, head, bin|
       args, = codex_arguments(root, base, head, bin, '--model', 'gpt-6-astra', '--effort', 'high')
 
       assert_equal 'gpt-6-astra', args.fetch(args.index('-m') + 1)
+      assert_includes args, 'model_reasoning_effort="high"'
+    end
+  end
+
+  # A --model that differs only in case launches the configured spelling, the one the closing line names.
+  def test_a_case_only_model_launches_the_configured_spelling
+    with_repository(codex_agent('model' => 'gpt-6-sol')) do |root, base, head, bin|
+      args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol', '--model', 'GPT-6-SOL')
+
+      assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
+    end
+  end
+
+  # A model no entry names is a different reviewer and takes none of another entry's settings.
+  def test_a_model_no_entry_names_takes_no_settings
+    with_repository(codex_agent('model' => 'gpt-6-sol', 'effort' => 'medium')) do |root, base, head, bin|
+      args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-astra')
+
+      assert_equal 'gpt-6-astra', args.fetch(args.index('-m') + 1)
+      refute_includes args, 'model_reasoning_effort="medium"'
+    end
+  end
+
+  # A value without a model takes the settings of the entry that names none.
+  def test_a_bare_value_takes_the_entry_without_a_model
+    with_repository(codex_agent('effort' => 'medium')) do |root, base, head, bin|
+      args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex')
+
+      assert_includes args, 'model_reasoning_effort="medium"'
+    end
+  end
+
+  def test_an_explicit_effort_overrides_the_named_entry
+    with_repository(codex_agent('model' => 'gpt-6-sol', 'effort' => 'medium')) do |root, base, head, bin|
+      args, = codex_arguments(root, base, head, bin, '--reviewer', 'codex/gpt-6-sol', '--effort', 'high')
+
+      assert_equal 'gpt-6-sol', args.fetch(args.index('-m') + 1)
       assert_includes args, 'model_reasoning_effort="high"'
     end
   end
@@ -70,15 +112,14 @@ class ReviewAgentSettingsTest < Minitest::Test
     end
   end
 
-  # Break caught: a trusted model with a space reaches the CLI instead of failing as setup.
-  def test_a_spaced_trusted_model_is_a_setup_failure
+  # Break caught: a trusted model with a space reaches the CLI. No reviewer value can name such a model,
+  # and the bare CLI is a different reviewer, so the entry's model never launches.
+  def test_a_spaced_trusted_model_never_reaches_the_cli
     with_repository(codex_agent('model' => 'gpt 6')) do |root, base, head, bin|
-      output, _error, status = run_review(root, base, head, bin)
-      refute_predicate status, :success?
-      result = JSON.parse(output)
+      args, = codex_arguments(root, base, head, bin)
 
-      assert_equal 'setup_failure', result.fetch('failure_stage')
-      assert_includes result.fetch('reason'), 'model must not contain whitespace'
+      refute_includes args, '-m'
+      refute_includes args, 'gpt 6'
     end
   end
 

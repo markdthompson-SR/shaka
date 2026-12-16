@@ -117,8 +117,8 @@ class StatusTest < Minitest::Test
   private
 
   def rest_pull
-    response({ 'number' => 42, 'state' => 'open', 'merged' => false, 'mergeable_state' => 'clean',
-               'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } })
+    response({ 'number' => 42, 'state' => 'open', 'body' => 'Untrusted PR prose', 'merged' => false,
+               'mergeable_state' => 'clean', 'head' => { 'sha' => HEAD }, 'base' => { 'ref' => 'main' } })
   end
 
   # The REST reads Status makes, in order: pull, check runs, statuses, branch, rulesets, pull again.
@@ -128,5 +128,26 @@ class StatusTest < Minitest::Test
     [rest_pull, response({ 'total_count' => runs.size, 'check_runs' => runs }),
      response({ 'sha' => HEAD, 'total_count' => 0, 'statuses' => [] }), response({ 'protected' => false }),
      response(rules), rest_pull]
+  end
+end
+
+class StatusBodyVisibilityTest < Minitest::Test
+  include GitHubHelper
+
+  def snapshot_with_body
+    res = snapshot_response
+    data = JSON.parse(res[0])
+    data['data']['repository']['pullRequest']['body'] = 'PR body'
+    [JSON.generate(data), *res[1..]]
+  end
+
+  def status(include_body: false)
+    github = client(snapshot_with_body, response([]), *no_configured_requirements, snapshot_with_body)
+    Shaka::Status.new(github, include_body:).call
+  end
+
+  def test_status_omits_pr_body_by_default_and_includes_it_when_requested
+    refute status.key?('body')
+    assert_equal 'PR body', status(include_body: true)['body']
   end
 end

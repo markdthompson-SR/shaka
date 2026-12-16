@@ -26,7 +26,7 @@ module Shaka
         owed -= excluded
         return if owed.empty?
 
-        withdraw_merge_wait if (owed - doubtful).any?
+        withdraw_readiness_wait if (owed - doubtful).any?
         owe("#{owed.length} unanswered thread#{'s' if owed.length > 1}",
             "Reply on review threads waiting for an answer: #{owed.join(', ')}.")
       rescue Error => e
@@ -36,12 +36,14 @@ module Shaka
       # A thread waiting for an answer is feedback the person clicking merge has not seen settled, so the
       # merge wait comes off until the agent assesses it. Only a thread whose authors screening allowed counts,
       # so an author whose permission or trust settings went unread cannot take the PR out of the merge queue.
-      def withdraw_merge_wait
-        return unless merge_requested?
+      def withdraw_readiness_wait
+        return unless readiness_wait?
 
-        @owed << 'Review threads wait for an answer while awaiting-merge-approval is set. Before working on ' \
-                 'actionable feedback, run `attention --state none` and withdraw the merge-ready handoff in WIP ' \
-                 'Details, even when no code changes; a reply alone settles non-actionable feedback.'
+        wait = merge_requested? ? Attention::LABELS.fetch('merge') : Attention::QA_LABEL
+        @owed << "Review threads wait for an answer while #{wait} is set. Before working on " \
+                 'actionable feedback, run `attention --state none --root DIR --ref SHA` with trusted settings ' \
+                 'and withdraw the handoff in WIP Details, even when no code changes; a reply alone settles ' \
+                 'non-actionable feedback.'
       end
 
       def thread_notes(answered, unknown)

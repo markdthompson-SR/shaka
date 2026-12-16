@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative 'merge_test'
+require 'shaka/merge_required_labels'
+require 'shaka/task_qa'
 
 # Under Auto every check on the head must pass, not only the required ones, and a confirmed
 # merge carries the auto-merged label.
@@ -37,6 +39,17 @@ class MergeAutoTest < Minitest::Test
     assert_equal 'MERGED', result.fetch('state')
     assert_equal 'applied', result.fetch('auto_merged_label')
     assert_includes @client.api_calls, ['POST', LABELS, { labels: ['auto-merged'] }]
+  end
+
+  def test_qa_activated_during_the_final_findings_read_blocks_merge
+    @merge = Shaka::Merge.new(@client, review: { required: 'none' })
+    @merge.auto = true
+    record_qa_during_review
+    @merge.required_label_policy = lambda do
+      Shaka::MergeRequiredLabels.new(@client, ['qa-approved']) if Shaka::TaskQa.new(@client).required?
+    end
+
+    assert_blocked(/Waiting for required labels.*qa-approved/)
   end
 
   def test_refuses_a_failing_or_pending_check_that_is_not_required
@@ -110,7 +123,95 @@ class MergeAutoTest < Minitest::Test
 
   private
 
+  def record_qa_during_review
+    refs = []
+    record = { 'ref' => 'refs/shaka/qa-required/42/decision', 'object' => { 'type' => 'commit', 'sha' => 'b' * 40 } }
+    @client.define_singleton_method(:issue_comments) do
+      refs.replace([record])
+      comments
+    end
+    @client.define_singleton_method(:api_list) { |_path| refs.dup }
+  end
+
   def passing(name) = { 'name' => name, 'state' => 'SUCCESS', 'bucket' => 'pass' }
 
   def merge = @merge.call(head: HEAD, base: BASE, walkthrough: 17)
+end
+
+class MergeAutoFinalReviewTest < Minitest::Test
+  include MergeFixtures
+
+  def test_auto_refuses_findings_published_during_the_final_risk_check
+    @merge.auto = true
+    @merge.risk_gate = risk_gate_that_publishes_findings
+
+    assert_blocked(/The local review still has 1 finding/)
+  end
+
+  def test_enqueue_reports_an_independently_queued_head_without_resubmitting
+    ready = snapshot.merge('isMergeQueueEnabled' => true)
+    @client.snapshots = [ready, ready.merge('isInMergeQueue' => true, 'mergeQueueEntry' => queue_entry)]
+    @client.queue_settings['squashMergeCommitMessage'] = 'PR_BODY'
+
+    result = @merge.call(head: HEAD, base: BASE, walkthrough: 17)
+
+    assert_equal 'merge_queue', result.fetch('submission')
+    assert_equal HEAD, result.fetch('headRefOid')
+    assert_empty @client.mutations
+  end
+
+  def test_enqueue_reports_an_entry_created_during_an_unsafe_defaults_read
+    ready = snapshot.merge('isMergeQueueEnabled' => true)
+    queued = ready.merge('isInMergeQueue' => true, 'mergeQueueEntry' => queue_entry)
+    @client.snapshots = [ready, ready, queued]
+    @client.queue_settings['squashMergeCommitMessage'] = 'PR_BODY'
+
+    assert_queue_result(@merge.call(head: HEAD, base: BASE, walkthrough: 17), queue_entry)
+    assert_empty @client.mutations
+  end
+
+  def test_enqueue_refuses_queue_defaults_that_change_during_final_preparation
+    @client.snapshots = [snapshot.merge('isMergeQueueEnabled' => true)]
+    @merge.risk_gate = risk_gate_that_changes_queue_defaults
+
+    assert_blocked(/merge queue copies the PR description/)
+  end
+
+  def test_a_base_change_that_grows_the_diff_during_qa_proof_still_needs_confirmation
+    ready = snapshot
+    @client.snapshots = [ready, ready, ready.merge('changedFiles' => 30)]
+    client = @client
+    approval = Object.new
+    approval.define_singleton_method(:verify_and_refresh!) do |_pull, **, &check|
+      check.call
+      client.snapshot
+    end
+    @merge.required_label_policy = -> { approval }
+
+    assert_blocked(/PR exceeds merge limits \(changed_files 30 > 29\)/)
+  end
+
+  private
+
+  def risk_gate_that_changes_queue_defaults
+    reads = 0
+    risk_gate = Object.new
+    risk_gate.define_singleton_method(:verify!) do |client, _head|
+      client.queue_settings['squashMergeCommitMessage'] = 'PR_BODY' if (reads += 1) == 2
+    end
+    risk_gate
+  end
+
+  def risk_gate_that_publishes_findings
+    body = "<!-- shaka:reply:local-review-loop-abc-def -->\n# Local Adversarial Review\n\n" \
+           "<!-- shaka:local-reviewers #{HEAD} openai/codex -->\n\n" \
+           "**Reviewed revision:** #{HEAD}\n\n**Outcome:** 1 finding needs attention.\n\n" \
+           "REVIEWED #{HEAD} BY openai/codex EFFORT high FINDINGS 1\n"
+    reads = 0
+    risk_gate = Object.new
+    risk_gate.define_singleton_method(:verify!) do |client, _head|
+      client.comments << { 'body' => body, 'user' => { 'login' => 'shaka-agent' } } if (reads += 1) == 2
+    end
+    risk_gate
+  end
 end

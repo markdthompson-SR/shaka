@@ -8,6 +8,8 @@ module Shaka
   class CodexUsage
     include ResponseCount
 
+    CUSTOM_PROVIDERS = true
+
     HOST = 'Codex'
     NOTE = 'Cached input is part of input; reasoning output is part of output.'
     LATEST_SCOPE = 'latest turn only per source; earlier turns excluded'

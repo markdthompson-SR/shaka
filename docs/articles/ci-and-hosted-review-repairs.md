@@ -8,16 +8,14 @@ GitHub. The agent collected the data, classified the CI failures and hosted Clau
 findings, and drafted the text. A second agent classified the CodeRabbit, Greptile, and
 `react_on_rails` Claude threads.*
 
-Two terms recur below:
-
 - Local review is the review an agent runs through Shaka before pushing a commit.
 - Hosted Claude review is the GitHub Actions job that reviews pushed commits on
   ready PRs from the same repository, except Dependabot's.
 
-CI and repair counts cover `shakacode/shaka`. One section compares hosted reviewers on
-`shakacode/react_on_rails`, because Greptile does not run on `shaka`. All sources are
-public GitHub data: Actions runs and logs, PR comments, and review threads. The window
-is 2026-10-02 to 2026-10-31 UTC.
+The study covers 2026-10-02 to 2026-10-31 UTC. CI and repair counts cover
+`shakacode/shaka`. The three-reviewer comparison uses `shakacode/react_on_rails`
+because Greptile does not run on `shaka`. All sources are public GitHub data,
+including Actions runs and logs, PR comments, and review threads.
 
 ## Main results
 

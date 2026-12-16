@@ -5,12 +5,10 @@ description: Establish the current Claude Code session as the Shaka Master Contr
 
 # Master Control Tower
 
-Set up the current Claude Code session as the Master Control Tower (MCT) for this
-installation, and keep the repository towers it coordinates discoverable. Invoke
-`/mct-claude` with no arguments. This setup request authorizes the session title and
-pin operations below. It does not authorize backlog
-implementation, new worker sessions, scheduled work, or merge authority in any
-repository.
+Use `/mct-claude` with no arguments to set up the current Claude Code session as
+the Master Control Tower (MCT). Setup authorizes its title and pin operations.
+Backlog implementation, new worker sessions, scheduled work, and merges require
+separate authority.
 
 **Host.** This skill uses Claude Code's desktop session tools
 (`mcp__ccd_session_mgmt__*` and `mcp__ccd_sidebar__*`). If they are unavailable,

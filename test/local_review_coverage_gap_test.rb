@@ -9,6 +9,8 @@ class LocalReviewCoverageGapTest < Minitest::Test
 
   GAP = { 'provider' => 'anthropic', 'reason' => Shaka::ReviewCoverage::UNAVAILABLE }.freeze
   BOTH = %w[anthropic openai].freeze
+  CODEX_MARKER = %(shaka:local-reviewers {"head":"#{LocalReviewCommentFixture::HEAD}",) \
+                 '"reviewers":[{"cli":"codex","provider":"openai"}]} -->'.freeze
 
   def test_names_each_gap_and_its_reason_near_the_top
     header = loop_body('rounds' => [round], 'provider_coverage' => coverage([GAP])).split('**Reviewed commits:**').first
@@ -61,8 +63,29 @@ class LocalReviewCoverageGapTest < Minitest::Test
     claude = round(reviewer: 'anthropic/claude', report: report(reviewer: 'anthropic/claude'))
     body = loop_body('rounds' => [round, claude])
 
-    marker = "<!-- shaka:local-reviewers #{HEAD} openai/codex anthropic/claude -->"
+    reviewers = '[{"cli":"codex","provider":"openai"},{"cli":"claude","provider":"anthropic"}]'
+    marker = %(<!-- shaka:local-reviewers {"head":"#{HEAD}","reviewers":#{reviewers}} -->)
     assert body.start_with?("# Local Adversarial Review\n\n#{marker}\n\n"), body
+  end
+
+  def test_current_batch_reports_count_shortfall_and_sandbox_gap
+    earlier = round(EARLIER, reviewer: 'anthropic/claude', report: report(EARLIER, reviewer: 'anthropic/claude'))
+    current = round(HEAD, findings: []).merge(
+      'report' => report(HEAD, findings: 0),
+      'review_policy' => { 'local_review_count' => 2, 'provider_coverage' => [] },
+      'commands' => { 'ran' => 2, 'sandbox_failed' => 2 }
+    )
+    header = loop_body('rounds' => [earlier, current]).split('**Reviewed commits:**').first
+
+    assert_includes header, CODEX_MARKER
+    assert_includes header, '**Setup gaps:** 1 of 2 configured reviewers completed.'
+    assert_includes header, '`codex` could not start its sandbox'
+  end
+
+  def test_saved_provider_policy_names_missing_provider_without_selection_metadata
+    current = round.merge('review_policy' => { 'provider_coverage' => BOTH, 'local_review_count' => 2 })
+
+    assert_includes loop_body('rounds' => [current]), 'no local review of this commit from `anthropic`'
   end
 
   private

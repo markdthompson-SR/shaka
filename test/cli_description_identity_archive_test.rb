@@ -52,7 +52,7 @@ class CliDescriptionIdentityArchiveTest < Minitest::Test
     write_fake_commands(dir)
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
-    environment = SESSION_ENV_CLEARED.merge('PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir)
+    environment = SESSION_ENV_CLEARED.merge('PATH' => FakeCommand.path(dir), 'HOME' => dir)
     Open3.capture3(environment, *COMMAND, 'description', 'owner/repo', '1', '--root', ROOT, '--content-file', content)
   end
 

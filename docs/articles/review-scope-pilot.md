@@ -12,8 +12,8 @@ has every run, cost and deviation.*
 1. **Re-reviewing only new commits missed known problems.** Of 5 problems that past
    reviewers found and the agent fixed, the new-commits policy missed 2 that full
    re-review found. Full re-review missed none that the new-commits policy found. The
-   preregistered bar allowed a difference below 2, so the trial stops here and Shaka keeps
-   re-reviewing the whole diff.
+   preregistered bar allowed a difference below 2. The trial stops here, and
+   Shaka keeps re-reviewing the whole diff.
 2. **One miss is the case the trial was built to catch.** On
    [#902](https://github.com/shakacode/shaka/pull/902), the code behind one problem was
    written in the first cycle, and no later diff contained it until the fix. The new-commits

@@ -54,7 +54,7 @@ class ReviewPolicyTest < Minitest::Test
     with_repository('review' => review_policy('local_review_agents' => twice)) do |root|
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
 
-      assert_includes message, 'review.local_review_agents repeats openai/codex'
+      assert_includes message, 'review.local_review_agents repeats codex'
     end
   end
 
@@ -87,7 +87,7 @@ class ReviewPolicyTest < Minitest::Test
     with_repository('review' => review_policy('local_review_agents' => cased)) do |root|
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
 
-      assert_includes message, 'review.local_review_agents repeats openai/codex'
+      assert_includes message, 'review.local_review_agents repeats codex'
     end
   end
 
@@ -208,6 +208,49 @@ class CiReviewJobsTest < Minitest::Test
       message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
 
       assert_includes message, 'review.ci_review_jobs repeats claude-review'
+    end
+  end
+end
+
+# A reviewer is its CLI and model, so two models on one CLI are two reviewers; effort never tells them apart.
+class ReviewPolicyReviewerIdentityTest < Minitest::Test
+  include RepositoryConfigTestHelpers
+
+  CODEX = { 'provider' => 'openai', 'model_family' => 'codex' }.freeze
+
+  def test_one_cli_may_list_two_models
+    two = [CODEX.merge('model' => 'gpt-6-sol'), CODEX.merge('model' => 'gpt-6-astra')]
+    with_repository('review' => review_policy('local_review_agents' => two)) do |root|
+      assert_equal 2, Shaka::RepositoryConfig.load(root:).review.fetch('local_review_agents').size
+    end
+  end
+
+  def test_refuses_one_model_listed_twice_with_different_case_or_effort
+    efforts = [CODEX.merge('model' => 'gpt-6-sol', 'effort' => 'low'),
+               CODEX.merge('model' => 'GPT-6-Sol', 'effort' => 'high')]
+    with_repository('review' => review_policy('local_review_agents' => efforts)) do |root|
+      message = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message
+
+      assert_includes message, 'review.local_review_agents repeats codex/gpt-6-sol'
+    end
+  end
+
+  # Claude Code names its long-context variants with a bracketed suffix, which renders literally.
+  def test_accepts_a_model_with_a_bracketed_suffix
+    agents = [CODEX.merge('model' => 'claude-opus-5-5[1m]')]
+    with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
+      Shaka::RepositoryConfig.load(root:)
+    end
+  end
+
+  # A reviewer's model is part of its published name, so it must read the same in a value and render literally.
+  def test_rejects_a_model_that_would_not_read_literally
+    %w[gpt#6 vendor/_preview_ gpt*6 www.example.com https://e.test].each do |model|
+      agents = [CODEX.merge('model' => model)]
+      with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
+        assert_includes assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }.message,
+                        'must be letters and digits', model
+      end
     end
   end
 end

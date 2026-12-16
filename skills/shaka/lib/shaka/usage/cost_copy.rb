@@ -20,7 +20,8 @@ module Shaka
     end
 
     def rate_intro(columns)
-      sentences = [rate_card_intro(columns), anthropic_intro(columns), google_intro(columns)].compact
+      sentences = [rate_card_intro(columns), custom_intro(columns), anthropic_intro(columns),
+                   google_intro(columns)].compact
       sentences.join(' ') unless sentences.empty?
     end
 
@@ -39,6 +40,16 @@ module Shaka
     def openai_sentence
       "Standard Codex credit and OpenAI API-equivalent rates, verified #{@rate_card.openai_verified}. " \
         'API-equivalent estimates use 30-minute cache-write rates'
+    end
+
+    # The gateway's own charge is not recorded, so the estimate says what it assumed.
+    def custom_intro(columns)
+      providers = priced_columns(columns).select { |column| gateway_priced?(column) }
+                                         .map { |column| safe(column[:provider]) }
+      return if providers.empty?
+
+      "USD amounts shown for usage through #{providers.uniq.join(', ')} use OpenAI API list rates for the " \
+        'configured model; that provider may bill differently, and Codex credits do not apply.'
     end
 
     def cursor_sentence
@@ -74,12 +85,15 @@ module Shaka
     end
 
     def openai_rated?(column)
-      column[:provider] == 'openai' && @rate_card.openai_model?(column[:model])
+      (column[:provider] == 'openai' || gateway_priced?(column)) && @rate_card.openai_model?(column[:model])
     end
+
+    # A gateway column is described at list rates only when some of its responses were priced.
+    def gateway_priced?(column) = column[:custom] && !column[:api].nil?
 
     def cursor_rated?(column)
       model = column[:model].to_s.delete_suffix('-fast')
-      column[:provider] == 'cursor' && @rate_card.cursor_model?(model, column[:billing])
+      !@custom_providers && column[:provider] == 'cursor' && @rate_card.cursor_model?(model, column[:billing])
     end
 
     # Rate-card copy describes the provider and model pair's rate card, as it does for every

@@ -54,7 +54,7 @@ module Shaka
         end
 
         raise ArgumentError, Refusal.message('This Shaka installation is managed as an Antigravity plugin',
-                                             target, AntigravityPlugin::UPDATE_HINT)
+                                             target, AntigravityPlugin::UPDATE_GUIDANCE)
       end
 
       def print_antigravity_coexistence

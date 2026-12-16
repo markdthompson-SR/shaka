@@ -28,7 +28,7 @@ class LocalReviewUsageBridgeTest < Minitest::Test
   end
 
   def test_codex_inclusive_input_is_kept_without_inventing_a_native_total
-    with_captured_review(reviewer: 'openai/codex') do |ledger, result|
+    with_captured_review(reviewer: 'codex') do |ledger, result|
       content = triage_and_remove_source(ledger, result)
       assert_codex_counters(content.dig('rounds', 0, 'usage_record'))
       assert_includes Shaka::LocalReviewComment.new(content).loop_summary, 'totals not combined'
@@ -48,7 +48,7 @@ class LocalReviewUsageBridgeTest < Minitest::Test
   end
 
   def test_missing_source_is_unknown_and_legacy_scalar_publication_still_works
-    with_captured_review(reviewer: 'openai/codex', missing: true) do |ledger, result|
+    with_captured_review(reviewer: 'codex', missing: true) do |ledger, result|
       refute result.key?('usage_record')
       content = triage_and_remove_source(ledger, result, { 'findings' => [], 'tokens' => '500', 'estimate' => '$0.02' })
       summary = Shaka::LocalReviewComment.new(content).loop_summary

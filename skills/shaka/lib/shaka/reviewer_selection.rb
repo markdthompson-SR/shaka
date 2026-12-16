@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'review_attestation'
 
 module Shaka
   # Chooses which local reviewers to run on one head.
@@ -36,10 +37,11 @@ module Shaka
       { 'provider' => provider.strip, 'model_family' => family.strip }
     end
 
-    # not_set_up lists reviewers whose CLI or API key this machine lacks; they are skipped like
-    # unavailable ones but reported under their own reason so the gap stays visible.
+    # Reviewers are repository entries; implementers and unavailable are ReviewAttestation::Reviewer values.
+    # not_set_up lists the PROVIDER/FAMILY of each CLI this machine lacks, or lacks an API key for; its
+    # reviewers are skipped like unavailable ones but reported under their own reason so the gap stays visible.
     def initialize(reviewers:, implementers:, unavailable: [], not_set_up: [], count: 1)
-      @reviewers = reviewers || []
+      @reviewers = (reviewers || []).map { |entry| ReviewAttestation.reviewer(entry) }
       @implementers = implementers
       @unavailable = unavailable
       @not_set_up = not_set_up
@@ -68,8 +70,8 @@ module Shaka
 
     def reason(entry)
       return UNAVAILABLE if unavailable?(entry)
-      return NOT_SET_UP if listed?(@not_set_up, entry)
-      return SAME_PROVIDER if providers.include?(fold(entry['provider']))
+      return NOT_SET_UP if @not_set_up.any? { |family| family.casecmp?(ReviewAttestation.family(entry)) }
+      return SAME_PROVIDER if providers.include?(fold(entry.provider))
 
       AVAILABLE
     end
@@ -123,20 +125,15 @@ module Shaka
       "#{text} Also run #{rest.join(', ')} on the same commit: this round needs #{order.size} reviews."
     end
 
-    def unavailable?(entry) = listed?(@unavailable, entry)
-
-    def listed?(list, entry) = list.any? { |blocked| key(blocked) == key(entry) }
-
-    # Compare components and fold case: an identity read from display metadata may be spelled
-    # differently than the seam spells it, and a miss would pick a less preferred reviewer.
-    def key(entry) = entry.values_at(*IDENTITY).map { |part| fold(part) }
+    # One model of a CLI being unavailable leaves its other models available.
+    def unavailable?(entry) = @unavailable.any? { |blocked| ReviewAttestation.same?(blocked, entry) }
 
     def fold(value) = value.to_s.downcase
 
-    def providers = @providers ||= @implementers.map { |entry| fold(entry['provider']) }.uniq
+    def providers = @providers ||= @implementers.map { |entry| fold(entry.provider) }.uniq
 
     def implementer = identity(available_implementer || @implementers.first)
 
-    def identity(entry) = entry.values_at(*IDENTITY).join('/')
+    def identity(entry) = entry.to_s
   end
 end

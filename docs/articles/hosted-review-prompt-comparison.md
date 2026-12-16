@@ -10,12 +10,13 @@ review's short, general prompt for a strict one: report only problems you can pr
 from the code. After that, hosted Claude said "no issues" on every review. CodeRabbit
 kept finding real bugs on the same commits.
 
-[PR #1016](https://github.com/shakacode/shaka/pull/1016) counted those misses. I wanted
-to know whether the strict prompt caused them.
+[PR #1016](https://github.com/shakacode/shaka/pull/1016) counted the misses. I
+compared the prompts to see whether the stricter wording explained them.
 
 ## The short answer
 
-Not as far as this test can tell. Both prompts ran only on the newer model.
+The study couldn't establish whether the strict prompt caused the misses. Both
+prompts missed most bugs on the newer model, the only model we tested.
 
 - I picked the 17 commits where hosted Claude said "no issues" and CodeRabbit later
   found a bug, 21 bugs in all. The old prompt caught 3 of them. The current prompt

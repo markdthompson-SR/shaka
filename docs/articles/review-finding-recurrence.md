@@ -13,7 +13,7 @@ classification.*
    defects and risks, the agent assigned 406 (24%) to 18 kinds that each appear on 3 or
    more PRs. That share is what one reader observed, not a bound: missed findings push
    it up, and repeated or loosely fitting ones push it down.
-2. **The largest kind needs judgment, not a lint rule.** Docs or instructions that
+2. **The largest kind still needs judgment.** Docs or instructions that
    describe behavior the code lacks were raised on 53 PRs and fixed on 47. A test that
    checks names would catch about 1 in 10 of them.
 3. **The most promising check fell short once mapped.** A follow-up,

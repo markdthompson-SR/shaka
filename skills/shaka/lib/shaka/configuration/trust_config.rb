@@ -28,9 +28,10 @@ module Shaka
         }
       GRAPHQL
 
+      # A nil machine_path reads only the repository's default-branch list, as a CI job must.
       def initialize(github, machine_path: MACHINE_PATH)
         @github = github
-        @machine_path = File.expand_path(machine_path)
+        @machine_path = machine_path && File.expand_path(machine_path)
       end
 
       def default_base_oid
@@ -67,7 +68,7 @@ module Shaka
       end
 
       def machine_config
-        return unless File.exist?(@machine_path)
+        return unless @machine_path && File.exist?(@machine_path)
         raise Error, 'Machine trust config is not a file.' unless File.file?(@machine_path)
 
         settings.parse(File.binread(@machine_path), scope: 'machine')

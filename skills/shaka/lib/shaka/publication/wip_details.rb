@@ -68,7 +68,7 @@ module Shaka
 
     # The published chat name for the copy block, or nil when UNKNOWN, contains an HTML comment, or cannot sit
     # in a safe code fence. Antigravity's FTS5 search rejects standalone punctuation tokens such as `·`, so
-    # Antigravity copy blocks keep only tokens containing a letter or digit while WIP Details keeps the raw title.
+    # its standalone copy blocks keep tokens containing a letter or digit while WIP Details keeps the raw title.
     def chat_name
       detail
       raw = @spec['task'].strip

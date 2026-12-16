@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative '../reviewer_selection'
+require_relative '../review_attestation'
 require_relative 'evidence'
 
 module Shaka
@@ -40,7 +40,7 @@ module Shaka
     def report_result(path, head)
       return missing_reviewer(head) if @options[:reviewer].to_s.empty?
 
-      reviewer = ReviewerSelection.parse(@options.fetch(:reviewer)).values.map(&:downcase).join('/')
+      reviewer = ReviewAttestation.parse(@options.fetch(:reviewer))
       text = File.read(path, encoding: 'UTF-8')
       unless LocalReviewEvidence.valid?(text, head:, reviewer:)
         return { 'status' => 'not_completed', 'head' => head,
@@ -48,7 +48,7 @@ module Shaka
                  'same_model_fallback_available' => true }
       end
 
-      { 'status' => 'reported', 'head' => head, 'reviewer' => reviewer,
+      { 'status' => 'reported', 'head' => head, 'reviewer' => reviewer.to_h,
         'evidence' => 'host_report', 'cli_invocation_verified' => false, 'report' => path }
     end
 

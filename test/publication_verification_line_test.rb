@@ -31,15 +31,15 @@ class PublicationVerificationLineTest < Minitest::Test
   def test_bound_results_render_one_validation_and_review_line_before_the_checks
     rendered = render(bound(review: [CLAUDE, CODEX]), 'review' => URL)
 
-    line = '**Validation and review:** `validate` passed; local review by anthropic/claude, ' \
-           "openai/codex (host-reported) ([attestation](#{URL})) at `abcdef1`."
+    line = '**Validation and review:** `validate` passed; local review by claude, ' \
+           "codex (host-reported) ([attestation](#{URL})) at `abcdef1`."
     assert_includes rendered, line
   end
 
   # https://github.com/shakacode/shaka/issues/1325: a routine run showed a summary and then the line in the fold.
   def test_a_passing_validation_and_completed_review_show_the_line_once
     rendered = render(bound, 'review' => URL)
-    line = "**Validation and review:** `validate` passed; local review by anthropic/claude ([attestation](#{URL})) " \
+    line = "**Validation and review:** `validate` passed; local review by claude ([attestation](#{URL})) " \
            'at `abcdef1`.'
     assert_includes rendered, "#{VERIFIED}#{line}\n\n<details>"
     assert_equal 1, rendered.scan('**Validation and review:**').size
@@ -76,7 +76,7 @@ class PublicationVerificationLineTest < Minitest::Test
   def test_a_failed_validation_is_reported_with_its_exit_code
     rendered = render(bound(validation: [VALIDATE.merge('exit_code' => 1)]))
 
-    assert_includes rendered, '`validate` failed (exit 1); local review by anthropic/claude at `abcdef1`.'
+    assert_includes rendered, '`validate` failed (exit 1); local review by claude at `abcdef1`.'
     assert_includes render(bound(validation: [VALIDATE.merge('exit_code' => nil)])), '`validate` failed; local review'
   end
 
@@ -97,7 +97,7 @@ class PublicationVerificationLineTest < Minitest::Test
   def test_a_reviewer_shortfall_keeps_the_line_visible_and_names_the_missing_provider
     rendered = render(bound(shortfall: SHORTFALL), 'review' => URL)
 
-    line = '**Validation and review:** `validate` passed; local review by anthropic/claude ' \
+    line = '**Validation and review:** `validate` passed; local review by claude ' \
            "([attestation](#{URL})) at `abcdef1`."
     gaps = "**Setup gaps:** 1 of 2 configured reviewers completed; `openai` did not ([review comment](#{URL}))."
     assert_includes rendered, "#{VERIFIED}#{line}\n\n#{gaps}\n\n"

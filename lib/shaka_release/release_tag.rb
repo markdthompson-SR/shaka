@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'candidate'
 require_relative 'preflight'
 require_relative 'shell'
 
@@ -8,10 +9,12 @@ module ShakaRelease
   class ReleaseTag
     include Shell
 
-    def initialize(root:, commit:, version:, env: {})
+    # `candidate` is the approved vVERSION.rc.N tag name, or nil for a release of main's tip.
+    def initialize(root:, commit:, version:, candidate: nil, env: {})
       @root = root
       @commit = commit
       @name = "v#{version}"
+      @candidate = Candidate.new(root:, name: candidate, env:) if candidate
       # Clears inherited repository overrides, as preflight does, so Git reads only this checkout.
       @env = env.merge(Shaka::WorkflowVersion::GIT_ENVIRONMENT)
     end
@@ -26,11 +29,11 @@ module ShakaRelease
       refs["refs/tags/#{@name}^{}"] || refuse("remote tag #{@name} is not annotated; prepare a new version")
     end
 
-    # The tag is the first step users can see, so the approved commit must still be main, and a
-    # local tag of the same name must not point elsewhere. Dry runs check this too.
-    def check_source
-      main = git('ls-remote', '--exit-code', Preflight::REMOTE, 'refs/heads/main').split.first
-      refuse 'remote main moved after approval; prepare and approve again' unless main == @commit
+    # The tag is the first step users can see, so the approved commit must still be main, or the
+    # commit the approved candidate tag names on main, and a local tag of the same name must not
+    # point elsewhere. Dry runs check this too, with `fetch: false` so they write nothing.
+    def check_source(fetch: true)
+      check_main(fetch)
       refuse "local tag #{@name} points at another commit; delete it and rerun" unless [nil, @commit].include?(local)
       refuse "local tag #{@name} is not annotated; delete it and rerun" if local && !annotated?
       refuse 'the approved commit is not in this checkout; fetch main and rerun' unless
@@ -48,6 +51,14 @@ module ShakaRelease
     end
 
     private
+
+    def check_main(fetch)
+      return @candidate.check(@commit, fetch:) if @candidate
+
+      main = git('ls-remote', '--exit-code', Preflight::REMOTE, 'refs/heads/main').lines.map(&:split)
+      refuse 'remote main moved after approval; prepare and approve again' unless
+        main.include?([@commit, 'refs/heads/main'])
+    end
 
     def local
       return nil unless system(@env, 'git', '-C', @root, 'rev-parse', '--verify', '--quiet', "refs/tags/#{@name}",

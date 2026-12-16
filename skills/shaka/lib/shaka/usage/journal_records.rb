@@ -65,6 +65,10 @@ module Shaka
 
   # Reduces immutable response snapshots, preserving attribution without counting copies again.
   module UsageJournalRecords
+    # The paragraph that lists the roles a shared record merged.
+    ROLES = /Attribution categories: ([^\n]*)\.\z/
+    ROLES_PARAGRAPH = /(?:\A|\n\n)#{ROLES}/
+
     module_function
 
     def parse(body)
@@ -164,9 +168,11 @@ module Shaka
     def attribution(old, record)
       categories = (categories(old) + categories(record)).uniq.sort
       note = pricing_note(old, record)
-      return { 'note' => note, 'contribution' => old['contribution'] } if categories == categories(old).sort
+      if categories == categories(old).sort && roles_kept?(old, note, categories)
+        return { 'note' => note, 'contribution' => old['contribution'] }
+      end
 
-      note = note.to_s.sub(/\n\nAttribution categories: [^\n]*\.\z/, '')
+      note = note.to_s.sub(ROLES_PARAGRAPH, '')
       { 'contribution' => 'shared-planning',
         'note' => "#{note}\n\nAttribution categories: #{categories.join(', ')}." }
     end
@@ -177,8 +183,15 @@ module Shaka
       adopted ? record['note'] : old['note'] || record['note']
     end
 
+    # A note adopted for its price must still list every role a shared record already listed.
+    def roles_kept?(old, note, categories)
+      return true unless old['contribution'] == 'shared-planning' && old['note'].to_s.match?(ROLES)
+
+      note.to_s[ROLES, 1] == categories.join(', ')
+    end
+
     def categories(record)
-      prior = record['note'].to_s[/Attribution categories: ([^\n]*)\.\z/, 1]
+      prior = record['note'].to_s[ROLES, 1]
       return [record['contribution']] unless record['contribution'] == 'shared-planning' && prior
 
       prior.split(', ').intersection(UsageRecordCarry::CONTRIBUTIONS)

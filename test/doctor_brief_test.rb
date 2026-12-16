@@ -32,6 +32,7 @@ class DoctorBriefTest < Minitest::Test
     assert_includes report, 'Shaka start check: DEGRADED'
     assert_includes report, '[DEGRADED] Installation — 0.1.0 at '
     assert_includes report, 'was not set up by the Shaka installer'
+    assert_includes report, 'To update a Skills CLI copy, follow https://github.com/shakacode/shaka/blob/main/docs/manual-installation.md#install-with-the-skills-cli'
     assert_includes report, 'docs/getting-started.md#1-install-shaka'
     refute blocked
   end

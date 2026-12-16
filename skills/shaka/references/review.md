@@ -5,8 +5,8 @@ problems locally, then let the repository's GitHub reviewers examine the publish
 branch. A fresh session of the implementation model is a valid reviewer; prefer
 another provider when available.
 
-Use `shaka reviewer` to select an identity and follow [local invocation](local-review.md).
-Relay its `setup_notices` once per task and recommend the stated setup action.
+Use `shaka reviewer` to select an identity, as [choose a local reviewer](#choose-a-local-reviewer)
+describes, and follow [local invocation](local-review.md).
 These read-only checks establish missing tools or keys, not sign-in or quota;
 `shaka reviewer` already skips a reviewer they find missing.
 Run the selected reviewer. Do not substitute a more expensive model on the current
@@ -33,7 +33,7 @@ Pass the trusted SHA to `merge --ref`; use `--ci-review-wait MODE` only
 for a recorded task override.
 
 Independent review evidence is either a published
-`REVIEWED <sha> BY <provider>/<family>` attestation or a verified named CI report
+closing `REVIEWED` attestation ([format](local-review.md)) or a verified named CI report
 for that head. The identity line on a `shaka reply` names the publisher and comes
 first. Under it, a reply that addresses a review has one line per review. Pass each
 comment URL in the reply content `reviews` list. The helper reads that comment's closing
@@ -103,25 +103,37 @@ for the selected identity and record which CLI or fresh coding-agent session ran
 ## Choose a local reviewer
 
 ```text
-shaka reviewer [--root DIR] [--ref REF] --implementer PROVIDER/FAMILY [--implementer ...]
-                                        [--unavailable PROVIDER/FAMILY ...] [--count N]
+shaka reviewer [--root DIR] [--ref REF] --implementer CLI[/MODEL] [--implementer ...]
+                                        [--unavailable CLI[/MODEL] ...] [--count N]
 ```
 
-Pass `--implementer` once per provider and model family that produced part of the change, counting
-a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used, so the
-preference order comes from that snapshot rather than from the branch under review or a ref that
-has since moved. Pass `--unavailable` only with recorded evidence that the selected local path
-cannot run. For every listed CLI (`anthropic/claude`, `openai/codex`, `xai/grok`, and `google/gemini`), the only qualifying evidence is that the
+Its `reviewers` values are `CLI[/MODEL]`, such as `codex/gpt-6.2-sol`; pass them unchanged to
+`doctor --reviewer` and `review run --reviewer`. A value without a model names only an entry without
+one, so `codex` does not get the model, effort, or prompt of `codex/gpt-6.2-sol`.
+Pass `--implementer` once per CLI and model that produced part of the change, counting
+a delegated worker. Pass `--ref` with the immutable commit that intake resolved and that `seam check` used.
+When rebasing refreshes trusted review settings, use the refreshed commit for reviewer selection on the rebased head.
+`--unavailable` marks one reviewer, so a CLI-wide outage lists each of that CLI's values.
+Pass `--unavailable` only with recorded evidence that the selected local path
+cannot run. For every listed CLI (`claude`, `codex`, `grok`, and `agy`), the only qualifying evidence is that the
 documented CLI is missing from `PATH`, or that the documented reviewer command ran with its shown
 flags and itself reported a failure such as missing credentials, exhausted quota, or a provider
-outage. Added or removed flags do not establish unavailability. A helper-side setup or evidence-write
-failure does not qualify, even when `attempted` is true; neither does a current-host Task or subagent.
+outage. An `account_model_refused` result from `shaka review run` or the startup probe also
+qualifies while this machine's reviewer list has a fallback, because listing it is the user's choice; consent for its provider still applies. Added or
+removed flags do not establish unavailability. A helper-side setup or evidence-write failure does not
+qualify, even when `attempted` is true; neither does a current-host Task or subagent.
 
 Distinguish settings from availability. A malformed flag or model needs correction;
 an explicit account model refusal establishes lack of access to that model, not a provider
 outage. Keep the configured model and effort. Ask the user before trying another model,
-changing effort, or substituting a reviewer after an account refusal; show current provider
-pricing for paid alternatives. A timeout alone needs diagnosis, not automatic escalation.
+changing effort, or substituting a reviewer after an account refusal, unless a fallback in
+this machine's reviewer list is that substitute; show current provider pricing for paid
+alternatives. A timeout alone needs diagnosis, not automatic escalation.
+
+When `shaka reviewer` returns `shortfall`, this machine cannot run as many reviewers as the
+round needs: say so once per session, naming its `setup_notices` actions or a reviewer this
+machine has to add to `~/.agents/shaka/local-reviewers.yml`. A reviewer in `fallbacks` comes
+from that file. Resolve [review consent](review-consent.md) for its provider before running it.
 
 Three outcomes, none of them an error:
 
@@ -165,14 +177,16 @@ quota, or provider failure rather than an invalid flag/model. A checkout with un
 untracked files returns `dirty_worktree` before any reviewer starts: commit the fix, or ignore or
 remove the files, and run again. None of `report_validation`, `setup_failure`, and `dirty_worktree`
 permits a skip. The `skip_evidence` field says `confirmed`,
-`requires_cause_review`, or `not_eligible` accordingly. Do not publish raw diagnostics, which may
+`requires_cause_review`, or `not_eligible` accordingly; an `account_model_refused` failure says
+`confirmed` only while this machine's reviewer list has another fallback. Do not publish raw diagnostics, which may
 contain secrets. If every CLI path fails and the host can open a fresh context, run the implementation model there and
 use `shaka review check` on its report.
 That check labels the evidence `host_report`: it checks the attestation, not the host's launch
 transcript. If no review completed, run `shaka review check --head SHA --not-run-reason TEXT` so
 the failure stays visible; it exits nonzero and never presents a missing review as ready.
 
-An omitted `--effort` records `EFFORT UNKNOWN` in the report while omitting the CLI effort flag.
+Without `--effort`, the run uses the effort its repository entry or fallback names; with none,
+it records `EFFORT UNKNOWN` in the report and omits the CLI effort flag.
 Report, usage, and diagnostic tempfiles are private local evidence; inspect them as needed and
 remove them when the PR record no longer needs them.
 
@@ -184,18 +198,16 @@ subagent a CLI attempt.
 
 During planning, check whether each reviewer needed to satisfy the gate runs on draft pull
 requests, reading its trusted workflow rather than the seam: the standard reviewer workflow
-guards on `draft == false`, so the review-ready path is the usual one. Run the
-trusted seam's `validate_local` command before review when it is available; otherwise
-run its `validate` command. Obtain both executable paths from
-`shaka seam check --root ROOT --ref TRUSTED_SHA` and run those paths from the candidate checkout.
-The optional `trigger_hosted_ci` command requires `validate_local`; after batching fixes,
-run the full `validate` script and then the trigger, or skip that local run when the workflow's
-Review step lets a required hosted check stand in for it. This follows the React on Rails pattern: draft
-creation and review do not request its broad hosted matrix.
+guards on `draft == false`, so the review-ready path is the usual one. Follow Verify
+to select local checks before review, including
+[documentation-only validation](documentation-verification.md#skip-code-validation-for-documentation-only-changes).
+After batching fixes, follow Review to run any deferred full validation and
+`trigger_hosted_ci` from the candidate checkout. Review also says when a
+required hosted check can supply full validation.
 
 This ordering applies only to optional staged suites. Never suppress an always-on
 required, security, or trust check. A later fix invalidates affected review and CI
-evidence, so re-review the changed head and rerun every check the repository requires.
+evidence. Follow Verify for the current review and affected checks.
 The active Shaka owner enforces this sequence and records its GitHub evidence. Seam validation
 checks configuration shape; it deliberately does not add the workflow ledger or policy engine
 excluded from this pilot. Likewise, `review.required: none` disables a repository-named gate, not the adversarial review
@@ -240,7 +252,7 @@ It covers late reports, bounded waits, and the remaining owner's handoff.
    `shaka reply`, adding `--comment ROOT_ID` for an inline thread. Briefly explain
    declined findings; do not implement speculative requests or create follow-up
    issues merely because a bot suggested them.
-3. After changes, run the affected checks and the repository's validation. Obtain review
+3. After changes, use Verify to select checks for the new head. Obtain review
    of the fix and affected behavior on the new commit, using the existing workflow
    or its documented re-review mechanism. A stale finding may still apply; check it
    before resolving the thread with `shaka resolve`. Do not call an unreviewed fix independently reviewed.

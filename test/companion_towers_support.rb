@@ -8,7 +8,8 @@ require 'rbconfig'
 module CompanionTowersSupport
   SKILLS = { 'shaka' => 'shaka source', 'rct' => 'rct source', 'mct' => 'codex mct source',
              'mct-claude' => 'mct source', 'rct-claude' => 'rct-claude source',
-             'mct-antigravity' => 'mct-antigravity source', 'rct-antigravity' => 'rct-antigravity source' }.freeze
+             'mct-antigravity' => 'mct-antigravity source', 'rct-antigravity' => 'rct-antigravity source',
+             'mct-t3' => 'mct-t3 source', 'rct-t3' => 'rct-t3 source' }.freeze
 
   def setup
     @directory = Dir.mktmpdir('workflows-companion-towers')

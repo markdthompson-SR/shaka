@@ -82,7 +82,7 @@ module PrivateTrialPublicationHelpers
     path = trial_content(dir)
     flags = result_flags(dir, validation, review)
     # description reads the calling session. A fixture owner is not this developer's chat.
-    _output, error, status = Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir,
+    _output, error, status = Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir,
                                               **SESSION_ENV_CLEARED }, *COMMAND,
                                             'description', 'shakacode/shaka', '1', '--root', root, '--ref', ref,
                                             '--content-file', path, *flags)

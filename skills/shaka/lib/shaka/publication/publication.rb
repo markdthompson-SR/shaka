@@ -22,6 +22,7 @@ require_relative 'missing_values'
 require_relative 'intent_verification'
 require_relative 'risk_review'
 require_relative 'quoted_markers'
+require_relative 'raw_html'
 require_relative 'template_layout'
 require_relative '../publication_sections'
 
@@ -36,7 +37,7 @@ module Shaka
                          environment: nil, host_name: nil)
       new(content, description: true, workflow_version:, pull:, settings:, timeline:, environment:, host_name:)
         .render(%i[steps intent_verification human_comments evidence metrics],
-                lead: %i[lead], closing: %i[credit]).tap { QuotedMarkers.refuse!(content) }
+                lead: %i[lead], closing: %i[credit])
     end
 
     def self.comment(content) = new(content).render([])
@@ -50,7 +51,7 @@ module Shaka
                    environment: nil, host_name: nil)
       raise Error, 'Publication content must be an object.' unless content.is_a?(Hash)
 
-      @content = content
+      @content = description ? TimingsDetails.linked(content, timeline) : content
       @description = description
       @workflow_version = workflow_version
       @pull = pull
@@ -67,7 +68,10 @@ module Shaka
       blocks = [*opening, *('# Code Walkthrough' if title), *lead.flat_map { send(it) }]
       summary = PublicationText.required(@content['summary'], 'summary')
       body = [@description ? "## Summary\n\n#{summary}" : summary, *parts.flat_map { send(it) }]
-      "#{[*blocks, *arranged(body), *closing.flat_map { send(it) }].join("\n\n")}\n"
+      output = "#{[*blocks, *arranged(body), *closing.flat_map { send(it) }].join("\n\n")}\n"
+      QuotedMarkers.refuse!(@content) if @description
+      RawHtml.refuse!(@content)
+      output
     end
 
     private

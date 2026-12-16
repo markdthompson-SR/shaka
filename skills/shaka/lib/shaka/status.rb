@@ -15,11 +15,13 @@ module Shaka
 
     # rest_fallback reads over REST when GitHub refuses GraphQL; `shaka pr` and the merge-approval label
     # ask for it. base_checks adds BaseChecks's report, which only `shaka pr` asks for.
-    def initialize(github, seam_required_checks: nil, rest_fallback: false, base_checks: false)
+    # include_body retains the PR body for internal readiness checks and omits untrusted prose from `shaka pr`.
+    def initialize(github, seam_required_checks: nil, rest_fallback: false, base_checks: false, include_body: false)
       @github = github
       @seam_required_checks = seam_required_checks
       @rest_fallback = rest_fallback
       @base_checks = base_checks
+      @include_body = include_body
     end
 
     def call
@@ -43,7 +45,8 @@ module Shaka
       raise Error, 'PR head changed while reading status; retry.' unless current['headRefOid'] == first['headRefOid']
       raise Error, 'PR base changed while reading status; retry.' if current['baseRefName'] != first['baseRefName']
 
-      current.merge(checks, compared || {})
+      result = current.merge(checks, compared || {})
+      @include_body ? result : result.except('body')
     end
 
     # Like required checks, an unreadable base comparison is reported rather than failing the read.

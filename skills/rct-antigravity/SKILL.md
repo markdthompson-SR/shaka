@@ -5,13 +5,12 @@ description: Establish the current Antigravity conversation as the Repository Co
 
 # Repository Control Tower
 
-Set up the current Antigravity 2.0 conversation as the Repository Control Tower
-(RCT) for exactly one repository, and record its registration for the Master
-Control Tower. Invoke `/rct-antigravity` with no arguments from a conversation
-opened in the intended checkout. This setup request authorizes stamping this
-conversation's title, pin state, and tag below. It does not authorize backlog
-implementation, new delivery conversations, scheduled work, or broader merge
-authority.
+Use `/rct-antigravity` with no arguments in an Antigravity 2.0 conversation opened
+in the intended checkout. Set up this conversation as the Repository Control
+Tower (RCT) for that one repository and record its registration for the Master
+Control Tower. Setup authorizes stamping the conversation's title, pin state,
+and tag. Backlog implementation, new delivery conversations, scheduled work,
+and broader merge authority require separate authorization.
 
 **Trusted source.** Before running any helper, resolve this installed skill and its
 sibling `shaka` skill to their real paths outside every candidate checkout. If

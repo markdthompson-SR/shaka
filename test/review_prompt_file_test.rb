@@ -30,7 +30,7 @@ module ReviewPromptFileFixture
       Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'REVIEW_TRACE' => File.join(root, 'trace.json'),
                        'HOME' => home },
                      *COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
-                     '--reviewer', 'openai/codex', '--criteria-ref', base, *options)
+                     '--reviewer', 'codex', '--criteria-ref', base, *options)
     end
   end
 
@@ -303,7 +303,7 @@ class ReviewPromptSourceTest < Minitest::Test
     sources = { {} => 'Shaka default',
                 { 'replacement_prompt_file' => '.agents/review-prompt.md' } =>
                   'review.replacement_prompt_file .agents/review-prompt.md',
-                { 'local_review_agents' => agents } => 'openai/codex replacement_prompt_file .agents/codex-prompt.md' }
+                { 'local_review_agents' => agents } => 'codex replacement_prompt_file .agents/codex-prompt.md' }
     sources.each { |review, source| assert_prompt_source(review, source) }
   end
 

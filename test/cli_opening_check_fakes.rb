@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative 'support/fake_command'
+require_relative 'support/git_template_fixture'
+
 # Fake model and GitHub commands for the command-level opening check tests.
 module CliOpeningCheckFakes
   USAGE_COLUMN = {
@@ -21,7 +24,7 @@ module CliOpeningCheckFakes
     options.concat(ref_option(root, ref, reviewer))
     options.push('--opening-reviewer', reviewer) if reviewer
     options.push('--opening-model', model) if model
-    Open3.capture3({ 'PATH' => "#{dir}:#{ENV.fetch('PATH')}", 'HOME' => dir },
+    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir },
                    *self.class::COMMAND, 'description', 'owner/repo', '1', *options)
   end
 
@@ -31,18 +34,14 @@ module CliOpeningCheckFakes
   end
 
   def commit(root)
-    system('git', '-C', root, 'init', '-q', exception: true)
+    return GitTemplateFixture.initial_commit(root, message: 'trusted') unless File.exist?(File.join(root, '.git'))
+
     system('git', '-C', root, 'add', '.', exception: true)
     system('git', '-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com',
            'commit', '-qm', 'trusted', exception: true)
   end
 
-  def fixture_ref(root)
-    sha, status = Open3.capture2('git', '-C', root, 'rev-parse', 'HEAD')
-    raise 'fixture has no HEAD commit' unless status.success?
-
-    sha.strip
-  end
+  def fixture_ref(root) = GitTemplateFixture.head_sha(root)
 
   def ref_option(root, ref, reviewer)
     return [] unless ref.nil? ? reviewer : ref
@@ -63,11 +62,7 @@ module CliOpeningCheckFakes
       'provenance' => provenance, 'usage' => USAGE, 'details' => [] }
   end
 
-  def write_executable(dir, name, source)
-    path = File.join(dir, name)
-    File.write(path, "#!#{RbConfig.ruby}\n#{source}")
-    File.chmod(0o755, path)
-  end
+  def write_executable(dir, name, source) = FakeCommand.write(dir, name, source)
 
   def fake_gh
     <<~RUBY

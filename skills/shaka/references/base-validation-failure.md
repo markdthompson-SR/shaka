@@ -45,10 +45,12 @@ Run the normal evidence verification and retain its nonzero `not_ready` result.
 Failed validation stays failed; binding or copying it cannot establish readiness.
 A verified base failure permits the push despite that validation blocker only.
 Mark an adopted PR draft before pushing. Then push with `branch push --root DIR`; without an
-adopted PR, create one with `gh pr create --draft --body ''`. Publish the description without `--validation-result` or
+adopted PR, create one with `pr open OWNER/REPO --head BRANCH --base BASE --title TITLE --draft`. Publish the description without `--validation-result` or
 `--review-result`: the existing renderer requires ready evidence when those flags
-are supplied. Its UNKNOWN settings columns remain UNKNOWN. Publish the completed
-review separately through the normal review publication command.
+are supplied. If intake decided this task requires QA, run `record-qa OWNER/REPO NUMBER --head SHA`
+for the draft before writing the description.
+Its UNKNOWN settings columns remain UNKNOWN. Publish the completed review separately
+through the normal review publication command.
 
 Lead the description with the blocked status and reason. Record the failed check
 in `verification.merge_limitations` and put the comparison evidence in details. Keep WIP Details
@@ -62,6 +64,10 @@ Either the separate repair lands or the maintainer explicitly accepts this exact
 failure for this task. Acceptance identifies the check, diagnostic, affected head,
 reason, and remaining risk; retain that decision in the task and PR. A comment
 that merely acknowledges the failure is not acceptance or merge consent.
+
+When a later head changes only documentation, follow
+[documentation-only validation](documentation-verification.md#skip-code-validation-for-documentation-only-changes)
+before requesting renewed acceptance or repeating a check.
 
 After the repair lands, update the task branch and rerun affected validation and
 review on the new head. After explicit acceptance, rerun the check, record its

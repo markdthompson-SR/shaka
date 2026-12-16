@@ -94,7 +94,8 @@ module Shaka
 
       'This copy of Shaka was not set up by its installer, so it ran the first ruby on PATH, which the ' \
         "current project or system selects. Install Shaka with the official installer (#{GUIDE}), " \
-        "which records its own Ruby, or set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter."
+        "which records its own Ruby, or set SHAKA_RUBY to a Ruby #{MINIMUM} interpreter. For a copy made by " \
+        '`npx skills add`, export SHAKA_RUBY where your coding agent inherits it, such as your shell profile.'
     end
   end
 end

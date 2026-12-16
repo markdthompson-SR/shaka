@@ -4,8 +4,8 @@
 <a id="use-shaka-across-projects"></a>
 
 Set up shared settings so people working in the same repository use the same
-checks, reviewers, and merge choices. Use one Shaka installation across projects;
-each repository keeps its own settings.
+checks, reviewers, and merge choices. Each repository keeps its own settings.
+You can use one Shaka installation for all of them.
 
 To try Shaka on your own first, choose **Just for me** in
 [Start here](getting-started.md#2-set-up-your-project).
@@ -18,8 +18,8 @@ Examples use `/shaka`. In Codex, use `$shaka` instead.
 
 Shaka uses the checks GitHub requires for the branch a PR targets, plus any you
 list in Shaka settings. If GitHub requires none, the agent can suggest checks to
-list. Shaka waits for listed checks on tasks using those settings, including an explicit preview. GitHub does not enforce that
-separate list when you merge there yourself.
+list. Shaka waits for listed checks on tasks using those settings, including an
+explicit preview. GitHub enforces only its own list when you merge there.
 
 You can use **Ask** without a required check. `auto` needs at least one.
 See [required-check settings](settings.md#mergerequired_checks) and
@@ -75,8 +75,8 @@ for checkout ownership and script setup.
 
 A PR's [timings](reference/timings.md) can split each validation run into its
 phases, such as tests and lint, so you can see which one to speed up. When Shaka
-runs a script, `SHAKA_PHASE_LOG` names a file. Have the script append one JSON
-line per phase:
+runs a script, `SHAKA_PHASE_LOG` names the log file if Shaka can create one.
+Have the script append one JSON line per phase:
 
 ```sh
 start=$(date +%s)
@@ -91,7 +91,7 @@ The script records the phase even when the tests fail, then exits with their sta
 Shaka keeps up to eight phases per run. A name starts with a lowercase letter,
 then lowercase letters, digits, `-`, or `_`, up to 24 characters; Shaka skips a
 line it cannot use. Shaka's own [`bin/validate`](https://github.com/shakacode/shaka/blob/main/bin/validate)
-reports its four phases this way.
+reports its phases this way.
 
 Your test runner can also name the test classes that failed, so you can tell a
 flaky test from a real failure. Append one line such as

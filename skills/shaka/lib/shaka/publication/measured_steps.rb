@@ -36,9 +36,19 @@ module Shaka
       groups = steps.group_by { |step| TimelineSteps::NAMES.fetch(step['command']) }
       parts = groups.map do |name, group|
         runs = group.size == 1 ? '1 run' : "#{group.size} runs"
-        "#{name} #{RunSummary.duration(group.sum { |step| step['duration_ms'] })} (#{runs})"
+        "#{name} #{RunSummary.duration(group.sum { |step| step['duration_ms'] })} (#{runs}#{commits(group)})"
       end
       "**Measured steps:** #{parts.join(' · ')}"
+    end
+
+    # Reviews and checkpoints name the commit they judged. A row carried from before they did leaves the
+    # count unknown, so it is left out.
+    def commits(group)
+      judged = group.map { |step| step['commit'] }
+      return if judged.include?(nil)
+
+      count = judged.uniq.size
+      " on #{count} #{count == 1 ? 'commit' : 'commits'}"
     end
 
     # Where validation time went inside the runs whose command reported its phases.

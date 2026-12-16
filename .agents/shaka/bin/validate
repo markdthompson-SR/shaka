@@ -1,41 +1,90 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Keep timing self-contained when Shaka copies this command into an older checkout.
+validation_phase() {
+  local name=$1 status=0 elapsed
+  shift
+  if [[ -z ${SHAKA_MANAGED_PHASE_LOG:-} ]]; then
+    "$@"
+    return
+  fi
+
+  (
+    # Capture Bash's elapsed time separately from both command output and the logger.
+    local stdout=3 stderr=4 TIMEFORMAT=%3R
+    { exec 3>&1; } 2>/dev/null || stdout=-
+    exec 4>&2 || stderr=-
+    elapsed=$({ time "$@" >&"$stdout" 2>&"$stderr" 3>&- 4>&-; } 2>&1) || status=$?
+    # Bash can print a closed-descriptor diagnostic before the elapsed time.
+    elapsed=${elapsed##*$'\n'}
+    if [[ "$elapsed" =~ ^([0-9]+)[.,]([0-9][0-9][0-9])$ ]]; then
+      env -u RUBYLIB ruby --disable-rubyopt -rjson -e '
+        log, phase, duration = ARGV
+        flags = File::WRONLY | File::APPEND
+        flags |= File::NONBLOCK if File.const_defined?(:NONBLOCK)
+        flags |= File::NOFOLLOW if File.const_defined?(:NOFOLLOW)
+        begin
+          File.open(log, flags) do |file|
+            stat = file.stat
+            if stat.file? && stat.nlink == 1
+              file.puts JSON.generate("phase" => phase, "duration_ms" => Integer(duration))
+            end
+          end
+        rescue SystemCallError => error
+          warn "Could not append to the validation phase log: #{error.message}"
+        end
+      ' "$SHAKA_MANAGED_PHASE_LOG" "$name" "$((10#${BASH_REMATCH[1]} * 1000 + 10#${BASH_REMATCH[2]}))" || :
+    fi
+    exit "$status"
+  )
+}
+
 root=$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_PREFIX -u GIT_CEILING_DIRECTORIES git -C "$(dirname -- "$0")" rev-parse --show-toplevel) || exit $?
 base=${SHAKA_BASE_REF:-origin/main}
 comparison=$(git -C "$root" merge-base "$base" HEAD 2>/dev/null || true)
+
+
 classifier=$(mktemp)
 unset RUBYOPT RUBYLIB
 export BUNDLE_GEMFILE="$root/Gemfile"
 trap 'rm -f "$classifier"' EXIT
 if git -C "$root" show "${base}:bin/docs-only-change" >"$classifier" 2>/dev/null &&
    chmod +x "$classifier" && (cd "$root" && "$classifier" "$base"); then
-  git -C "$root" diff --check "$comparison" HEAD --
-  git -C "$root" diff --cached --check HEAD --
-  git -C "$root" diff --check --
+  check_tracked_whitespace() {
+    git -C "$root" diff --check "$comparison" HEAD -- || return
+    git -C "$root" diff --cached --check HEAD -- || return
+    git -C "$root" diff --check --
+  }
+  validation_phase whitespace check_tracked_whitespace
+
   inventory=$(mktemp)
   output=$(mktemp)
   errors=$(mktemp)
   trap 'rm -f "$classifier" "$inventory" "$output" "$errors"' EXIT
-  git -C "$root" ls-files --others --exclude-standard -z >"$inventory"
-  while IFS= read -r -d '' path; do
-    status=0
-    : >"$output"
-    : >"$errors"
-    git -C "$root" diff --no-index --check /dev/null "$path" >"$output" 2>"$errors" || status=$?
-    cat "$output"
-    if [[ "$status" -gt 1 ]]; then
-      cat "$errors" >&2
-      exit "$status"
-    elif [[ -s "$errors" ]]; then
-      cat "$errors" >&2
-      exit 1
-    fi
-  done <"$inventory"
-  ruby "$root/bin/check-docs-navigation"
+  check_untracked_whitespace() {
+    local path status
+    git -C "$root" ls-files --others --exclude-standard -z >"$inventory" || return
+    while IFS= read -r -d '' path; do
+      status=0
+      : >"$output" || return
+      : >"$errors" || return
+      git -C "$root" diff --no-index --check /dev/null "$path" >"$output" 2>"$errors" || status=$?
+      cat "$output" || return
+      if [[ "$status" -gt 1 ]]; then
+        cat "$errors" >&2 || return
+        return "$status"
+      elif [[ -s "$errors" ]]; then
+        cat "$errors" >&2 || return
+        return 1
+      fi
+    done <"$inventory"
+  }
+  validation_phase whitespace check_untracked_whitespace
+  validation_phase docs-navigation ruby "$root/bin/check-docs-navigation"
   # The classifier admitted only documentation, so this runner and its selector are as they were
   # at the merge base.
-  bundle exec ruby "$root/bin/run-tests" --changed "$base"
+  validation_phase tests bundle exec ruby "$root/bin/run-tests" --changed "$base"
   exit 0
 fi
 

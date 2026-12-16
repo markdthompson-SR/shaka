@@ -1,6 +1,6 @@
 # Local review signal: are the fixed findings real?
 
-A reader-facing summary is the [article](../../docs/articles/review-signal-study.md).
+See the [article](../../docs/articles/review-signal-study.md) for the findings and limits.
 
 *An AI agent wrote this report: Claude Code running Claude Opus 5.5, on 2026-11-05 and
 2026-11-06 (UTC). The agent read published review data, ran each fix's own tests

@@ -11,7 +11,7 @@ module Shaka
       def call(rows, considered, options)
         { 'repository' => options[:repository], 'since' => options[:since].iso8601,
           'until' => options[:until]&.iso8601, 'merged_pull_requests' => considered, 'with_timings' => rows.size,
-          'limit' => options[:limit], 'truncated' => considered >= options[:limit].to_i,
+          'limit' => options[:limit], 'truncated' => MergedPulls.truncated?(considered, options),
           'partial' => rows.count { |row| row['dropped_steps'].positive? },
           'buckets' => ranked(rows), 'weeks' => weeks(rows), 'failing_tests' => failing_tests(rows),
           'slowest' => slowest(rows) }

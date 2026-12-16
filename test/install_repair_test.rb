@@ -8,11 +8,6 @@ class InstallRepairTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRepairSupport
 
-  def setup
-    super
-    git('-C', @remote, 'symbolic-ref', 'HEAD', 'refs/heads/main')
-  end
-
   def test_a_pull_is_recorded
     root = local_install.tap { |checkout| pull(checkout) }
     assert_repaired(root, 'B1')

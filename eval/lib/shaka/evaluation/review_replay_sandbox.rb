@@ -58,11 +58,21 @@ module Shaka
 
       def verify_canaries(executable, environment, fixture, home)
         control = canary(fixture, 'control')
-        private_files = [canary(home, 'auth.json'), canary(File.dirname(fixture), 'prior-transcript.jsonl')]
-        return if probe(executable, environment, fixture, control) == :readable &&
-                  private_files.all? { |path| probe(executable, environment, fixture, path) == :denied }
+        fail_preflight('the fixture control file was not readable') unless
+          probe(executable, environment, fixture, control) == :readable
 
-        raise IOError, 'Codex replay requires a verified fixture-only command sandbox'
+        private_files = { 'dummy login file' => canary(home, 'auth.json'),
+                          'dummy prior transcript' => canary(File.dirname(fixture), 'prior-transcript.jsonl') }
+        private_files.each do |label, path|
+          result = probe(executable, environment, fixture, path)
+          fail_preflight("the #{label} was readable") if result == :readable
+          fail_preflight("the #{label} did not receive an explicit permission denial") unless result == :denied
+        end
+      end
+
+      def fail_preflight(reason)
+        raise IOError, "Codex replay requires a verified fixture-only command sandbox because #{reason}. " \
+                       'See eval/review-replay/README.md for the host and CLI qualification results.'
       end
 
       def canary(directory, filename)

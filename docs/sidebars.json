@@ -19,6 +19,7 @@
       "collapsed": true,
       "items": [
         "configure-repository",
+        "mixed-agent-teams",
         "settings-guide",
         "pr-template",
         "changelog-in-pr-descriptions",
@@ -26,6 +27,7 @@
         "cloud-sessions",
         "linear",
         "pstack",
+        "t3-review-council",
         "manual-installation",
         "keep-shaka-up-to-date",
         "fork-and-hack",
@@ -107,7 +109,11 @@
         "repository-catalog",
         "control-towers",
         "trying-pr-versions",
-        "canary"
+        {
+          "type": "doc",
+          "id": "canary",
+          "label": "Canary guide moved"
+        }
       ]
     }
   ]

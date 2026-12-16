@@ -35,8 +35,8 @@ summary = runner.run(tasks) { |task, trial_id| native_driver.call(task, trial_id
 ```
 
 The trusted driver returns a [version 1 run record](schemas/README.md) with the
-assigned trial ID and unchanged task identity. It obtains usage from native
-evidence, including failed calls, rather than from the agent's answer. A
+assigned trial ID and unchanged task identity. It takes usage from native
+evidence the host or provider generates, including failed calls. A
 `HARNESS_ERROR` record with known usage is saved and charged before the batch
 stops. Tier 3 requires a `manual` budget with an explicit cap; it cannot run as
 part of a nightly or PR batch in this increment.

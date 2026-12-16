@@ -2,8 +2,10 @@
 
 require_relative '../error'
 require_relative '../reviewer_selection'
+require_relative '../review_attestation'
 require_relative 'validation'
 require_relative 'review_limit'
+require_relative 'reviewer_entry'
 require_relative 'post_implementation_schema'
 
 module Shaka
@@ -118,35 +120,33 @@ module Shaka
         raise Error, "#{label} must not be empty" if reviewers.empty?
 
         self.class.renamed_agent_prompt_files!(@review)
-        reviewers.each_with_index { |entry, index| entry!(entry, index) }
-        repeated!(reviewers)
+        repeated!(reviewers.each_with_index.map { |entry, index| entry!(entry, index) })
       end
 
-      # Selection folds case when it compares identities, so two spellings of one identity must
-      # not both validate here.
+      # A reviewer is its CLI and model, compared without case; effort is a setting, not part of who
+      # reviewed. Two entries that differ only in case or effort would be one reviewer twice.
       def repeated!(reviewers)
-        identities = reviewers.map { |entry| entry.values_at(*IDENTITY).map(&:downcase) }
-        repeated = identities.tally.find { |_, count| count > 1 }
-        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first.join('/')}" if repeated
+        repeated = reviewers.group_by { ReviewAttestation.key(it) }.values.find { it.size > 1 }
+        why = 'entries that differ only in case or effort are one reviewer; `review run --effort` sets another'
+        raise Error, "review.#{LOCAL_REVIEW_AGENTS} repeats #{repeated.first}: #{why}" if repeated
+      end
+
+      # A local reviewer's model is part of its published name, in values and the Markdown closing line.
+      def reviewer_model!(value, label)
+        self.class.model_name!(value, label)
+        raise Error, "#{label} must be letters and digits joined by . : / + - or a single _, then any [suffix]" unless
+          value.match?(ReviewAttestation::ReviewerNames::MODEL)
       end
 
       def entry!(entry, index)
         label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
         mapping!(entry, label)
-        keys!(entry, IDENTITY, [PROMPT_FILE, MODEL, EFFORT], label)
-        IDENTITY.each { |key| component!(entry[key], "#{label}.#{key}") }
+        keys!(entry, [], [ReviewerEntry::CLI, *IDENTITY, PROMPT_FILE, MODEL, EFFORT], label)
+        identity = ReviewAttestation.reviewer(ReviewerEntry.new(entry, label).to_h)
         prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
-        self.class.model_name!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
+        reviewer_model!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
         self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)
-      end
-
-      # `shaka reviewer` reads identities as PROVIDER/MODEL_FAMILY and strips each part, so a
-      # padded or slash-bearing value here would not match the identity the agent passes and a
-      # contributing family could pass as eligible.
-      def component!(value, label)
-        string!(value, label)
-        raise Error, "#{label} must not contain '/'" if value.include?('/')
-        raise Error, "#{label} must not start or end with whitespace" if value != value.strip
+        identity
       end
     end
   end

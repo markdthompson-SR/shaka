@@ -1,7 +1,7 @@
 # 0010: Retrospectives over merged PRs
 
 Status: proposed.
-Date: 2026-11-14. Revisions read: Shaka `04cd784`, `shakacode/agent-workflows` `d85ecea`.
+Date: 2026-11-14; amended 2026-12-04 to carry the Not verified line. Revisions read: Shaka `04cd784`, `shakacode/agent-workflows` `d85ecea`.
 Related: [ADR 0001](0001-eval-and-release-gating.md), [issue #395](https://github.com/shakacode/shaka/issues/395),
 and the companion skill proposal in [#1177](https://github.com/shakacode/shaka/pull/1177).
 
@@ -70,7 +70,14 @@ Its `post-merge-audit` runs after a merge, but it audits correctness and risk, n
    - usage by model, review rounds and finding dispositions by reviewer, risk rating, skills
      used;
    - from GitHub's own API, Actions runs on each head with their outcome, the label history,
-     and the merge time.
+     and the merge time;
+   - the **Not verified** line, quoted as text. It is not a number, so no total or median uses it.
+     A PR whose description reports no unproven claim carries none, whether its Verification
+     section has no such line or, in the October layout, says `Nothing.`. A description without
+     exactly one Verification heading in the helper's region is `UNKNOWN`. A status beside the
+     text keeps that apart from a claim whose own text reads `UNKNOWN`. Where a layout showed
+     merge limitations under the same label, as from late October to early November, the record
+     keeps every line a reader saw.
 
    A field the PR does not carry is `UNKNOWN`, as in the PR itself. Ruby does the reading and
    arithmetic; the agent does the interpretation. Only the PR record and GitHub's own data are
@@ -82,8 +89,11 @@ Its `post-merge-audit` runs after a merge, but it audits correctness and risk, n
    numbers. It reads usage from the description first and follows archive comments by their
    checksum. The usage table already ignores comments from accounts without write access; the
    collector would extend that rule to review and checkpoint comments. A forged block from
-   anyone else then changes no number. Verification results and not-verified items stay out
-   of the record; a finding links them as evidence when it needs them.
+   anyone else then changes no number. Verification results stay out of the record; a finding
+   links them as evidence when it needs them. The Not verified line is the exception, because
+   the claims it names are otherwise never gathered after merge and get rediscovered by
+   rereading descriptions one at a time. The report lists them; a person decides whether a
+   later change proved one.
 
    Each PR needs a few API calls: its timeline, runs per head, and comments. The collector
    pages within GitHub's rate limit. When a call fails, it marks that field `unavailable` with
@@ -142,8 +152,9 @@ Its `post-merge-audit` runs after a merge, but it audits correctness and risk, n
 
 - New `shaka pr-record report` command, with fixtures from real Shaka PR bodies and comments,
   and tests for each section parser and for `UNKNOWN` and `unavailable` handling.
-- `timings report`'s fetch and row code moves out from behind its `--since`-only entry point
-  so both commands share it, with a test that `timings report` output stays the same.
+- `timings report`'s date-range search and options move to `merged_pulls.rb` so both commands
+  share them; the existing `timings report` tests pass unchanged. Its row code moves when the
+  record needs timings.
 - The parsers depend on the description and comment formats the helper renders. A format change
   needs a collector change in the same PR; a test that renders through the helper and parses
   the result keeps them in step.
@@ -153,5 +164,8 @@ Its `post-merge-audit` runs after a merge, but it audits correctness and risk, n
 
 ## Delivery
 
-1. `pr-record report` and its tests. No workflow change.
+1. `pr-record report` and its tests. No workflow change. The first part shipped for
+   [#1491](https://github.com/shakacode/shaka/issues/1491): the date-range search and each
+   PR's Not verified line, with the retrospective.md note that says when to run it. The other
+   fields, the totals, and `--prs` and `--last` follow.
 2. The broader PR retrospective in retrospective.md and the docs.

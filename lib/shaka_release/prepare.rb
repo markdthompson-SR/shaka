@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'fileutils'
+require_relative 'candidate_comparison'
 require_relative 'preflight'
 require_relative 'shell'
 
@@ -10,11 +11,13 @@ module ShakaRelease
   class Prepare
     include Shell
 
-    # `options` takes `behavior_records` and `skip_behavior_gate`.
+    # `options` takes `behavior_records`, `skip_behavior_gate`, `comparison`, and
+    # `skip_candidate_comparison`.
     def initialize(root:, shaka:, out:, **options)
       @root = File.realpath(root)
       @shaka = shaka
       @out = File.expand_path(out)
+      @options = options
       @behavior_records = options.fetch(:behavior_records, [])
       @skip_behavior_gate = options.fetch(:skip_behavior_gate, false)
     end
@@ -23,9 +26,7 @@ module ShakaRelease
       check_helper
       reserve_out_directory
       commit = run!({}, 'git', '-C', @root, 'rev-parse', 'HEAD').strip
-      # Before the gemspec, the behavior checker, or validation runs. bin/release and these modules
-      # load from the checkout before this, so the launcher must come from a trusted checkout.
-      Preflight.new(root: @root, shaka: @shaka, commit:, gem: nil, validation: nil, notes: nil).check_source
+      check_source(commit)
       gate = behavior_gate(commit)
       validation = run_validation(commit)
       approval = preflight(commit, validation).merge('validation' => validation, 'behavior_gate' => gate)
@@ -35,13 +36,23 @@ module ShakaRelease
 
     private
 
+    # Before the gemspec, the behavior checker, or validation runs, so a missing comparison choice or
+    # a moved source stops the release in seconds. bin/release and these modules load from the
+    # checkout before this, so the launcher must come from a trusted checkout.
+    def check_source(commit)
+      @comparison = CandidateComparison.choose(root: @root, commit:, link: @options[:comparison],
+                                               skip: @options.fetch(:skip_candidate_comparison, false))
+      Preflight.new(root: @root, shaka: @shaka, commit:, gem: nil, validation: nil, notes: nil,
+                    candidate: @comparison&.candidate).check_source
+    end
+
     def preflight(commit, validation)
       version = Dir.chdir(@root) { Gem::Specification.load('shaka.gemspec') }&.version&.to_s
       refuse 'Cannot load source gemspec' unless version
       gem = build_gem(version)
       notes = write_notes(version)
-      Preflight.new(root: @root, shaka: @shaka, commit:, gem:, validation:, notes:).check
-               .merge('gem' => gem, 'notes' => notes)
+      Preflight.new(root: @root, shaka: @shaka, commit:, gem:, validation:, notes:, candidate: @comparison&.candidate)
+               .check.merge('gem' => gem, 'notes' => notes, **CandidateComparison.approval_fields(@comparison))
     end
 
     # The helper runs validation, so it must be trusted before its first call.

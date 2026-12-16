@@ -69,12 +69,12 @@ class DoctorAccessTest < Minitest::Test
     end
   end
 
-  # A well-formed object is not a repository: healthy has to name what it verified.
+  # A well-formed object is not a repository: healthy has to name what it verified. An empty
+  # permission is an installation token's answer; DoctorRestAccessTest covers it.
   def test_an_object_missing_the_repository_or_permission_blocks
     incomplete = ['{"viewerPermission":"WRITE"}', '{"nameWithOwner":"owner/repo"}',
                   '{"nameWithOwner":7,"viewerPermission":"WRITE"}',
-                  '{"nameWithOwner":"","viewerPermission":"WRITE"}',
-                  '{"nameWithOwner":"owner/repo","viewerPermission":""}']
+                  '{"nameWithOwner":"","viewerPermission":"WRITE"}']
     incomplete.each do |body|
       report, blocked = doctor(responses: { view: [body, '', true] })
       assert_includes report, 'FAILED', body

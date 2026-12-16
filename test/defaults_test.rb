@@ -18,13 +18,13 @@ class DefaultsTest < Minitest::Test
     %w[checkpoint] => Shaka::RepositoryConfig::PostImplementationSchema::DEFAULTS,
     %w[wip] => Shaka::RepositoryConfig::DEFAULT_WIP,
     %w[pr_description] => Shaka::RepositoryConfig::DEFAULT_PR_DESCRIPTION,
-    %w[review local_max_rounds] => Shaka::RepositoryConfig::ReviewLimit::DEFAULT,
     %w[review ci_review_wait] => Shaka::CiReviewWait::DEFAULT,
     %w[branches name] => Shaka::Claim::Names::DEFAULT,
     %w[runtime review_timeout_seconds deepseek/openrouter] => Shaka::OpenrouterReview::DEFAULT_TIMEOUT_SECONDS,
     %w[runtime pr_watch interval_seconds] => Shaka::PrWatch::DEFAULT_INTERVAL,
     %w[runtime pr_watch timeout_seconds] => Shaka::PrWatch::DEFAULT_TIMEOUT,
     %w[runtime pr_watch settle_seconds] => Shaka::PrWatch::DEFAULT_SETTLE,
+    %w[runtime qa_approval_labels] => Shaka::TaskQa::DEFAULT_APPROVALS,
     %w[runtime instruction_tokens] => InstructionTokens::SETTINGS
   }.freeze
 

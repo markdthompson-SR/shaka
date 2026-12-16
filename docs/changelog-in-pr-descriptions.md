@@ -1,12 +1,11 @@
 # Keep changelog notes in PR descriptions
 
-When every PR adds lines under `## [Unreleased]`, two open PRs usually conflict in
-`CHANGELOG.md`. The fix takes an agent seconds. The rebase still gives the PR a new
-commit, so Shaka runs validation and review again for a change that did not change.
+When two open PRs add lines under `## [Unreleased]`, they often conflict in
+`CHANGELOG.md`. Even a quick rebase gives the PR a new commit. Shaka runs
+validation and review again on that commit.
 
-Instead, each PR writes its changelog note in its own description. The release PR
-gathers those notes into `CHANGELOG.md` once. Descriptions never conflict, and
-reviewers still read the note beside the change.
+Put each changelog note in its PR description so reviewers can read it beside
+the change. The release PR gathers those notes into `CHANGELOG.md` once.
 
 ## Set it up
 

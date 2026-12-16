@@ -25,17 +25,25 @@ module Shaka
         config/model-rates.yml
         config/review-prompt.md
         config/review-instructions-precedence.md
+        config/review-reassessment-prompt.md
         lib/shaka/evidence/*.rb
         lib/shaka/local_review.rb
         lib/shaka/local_review/*.rb
         lib/shaka/configuration/fingerprint.rb
         lib/shaka/configuration/fingerprint/*.rb
         lib/shaka/{call_log,defaults,error,executable_file,pr_template,prompt_section,repository_identity,stopwatch}.rb
+        lib/shaka/packaged_text.rb
+        lib/shaka/review_attestation.rb
+        lib/shaka/review_attestation/reviewer_names.rb
         lib/shaka/publication/phases.rb
         lib/shaka/{review_prompt,reviewer_selection,reviewer_settings,subcommands,version,workflow_version}.rb
+        lib/shaka/reviewer_launch_settings.rb
+        lib/shaka/review_coverage.rb
         lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit,review_schema}.rb
+        lib/shaka/repository_config/reviewer_entry.rb
         lib/shaka/configuration.rb
         lib/shaka/configuration/machine_reviewers.rb
+        lib/shaka/configuration/checkout_path.rb
         lib/shaka/configuration/paths.rb
         lib/shaka/configuration/sources.rb
         lib/shaka/doctor/{bounded_command,cli_inventory,windows_job}.rb

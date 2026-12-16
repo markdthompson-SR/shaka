@@ -7,7 +7,7 @@ require 'tmpdir'
 
 # The instructions a locally invoked reviewer receives.
 class ReviewPromptTest < Minitest::Test
-  BASE = %w[--base main --head abc1234 --reviewer openai/codex].freeze
+  BASE = %w[--base main --head abc1234 --reviewer codex].freeze
 
   def render(*extra)
     out, err, status = Open3.capture3(
@@ -22,7 +22,7 @@ class ReviewPromptTest < Minitest::Test
     prompt = render('--effort', 'high')
 
     assert_includes prompt, 'BASE: main          HEAD: abc1234'
-    assert_includes prompt, 'REVIEWER: openai/codex, reasoning effort high'
+    assert_includes prompt, 'REVIEWER: codex, reasoning effort high'
     assert_includes prompt, 'git diff main...abc1234'
   end
 
@@ -30,7 +30,7 @@ class ReviewPromptTest < Minitest::Test
   def test_requires_an_attestation_line_tied_to_the_head
     prompt = render('--effort', 'high')
 
-    assert_includes prompt, 'REVIEWED abc1234 BY openai/codex EFFORT high FINDINGS <n>'
+    assert_includes prompt, 'REVIEWED abc1234 BY codex PROVIDER openai EFFORT high FINDINGS <n>'
   end
 
   # Break caught: the review loop reads each finding's class, so a repository prompt cannot drop it.
@@ -61,7 +61,7 @@ class ReviewPromptTest < Minitest::Test
   def test_reports_a_missing_required_flag_as_a_usage_error
     _, err, status = Open3.capture3(
       *SHAKA_COMMAND,
-      'review-prompt', '--base', 'main', '--reviewer', 'openai/codex'
+      'review-prompt', '--base', 'main', '--reviewer', 'codex'
     )
 
     refute_predicate status, :success?
@@ -80,21 +80,21 @@ class ReviewPromptTest < Minitest::Test
   def test_rejects_an_empty_required_value
     _, err, status = Open3.capture3(
       *SHAKA_COMMAND,
-      'review-prompt', '--base', 'main', '--head', '', '--reviewer', 'openai/codex'
+      'review-prompt', '--base', 'main', '--head', '', '--reviewer', 'codex'
     )
 
     refute_predicate status, :success?
     assert_includes err, '--head is required'
   end
 
-  def test_rejects_a_reviewer_without_a_model_family
+  def test_rejects_a_reviewer_that_names_no_supported_cli
     _, err, status = Open3.capture3(
       *SHAKA_COMMAND,
       'review-prompt', '--base', 'main', '--head', 'abc1234', '--reviewer', 'openai'
     )
 
     refute_predicate status, :success?
-    assert_includes err, 'PROVIDER/MODEL_FAMILY'
+    assert_includes err, 'CLI[/MODEL]'
   end
 
   def test_default_instructions_come_from_the_packaged_file
@@ -113,7 +113,7 @@ class ReviewPromptTest < Minitest::Test
       assert_includes prompt, 'Focus on query plans.'
       refute_includes prompt, 'Contract drift'
       assert_includes prompt, 'Make no edits.'
-      assert_includes prompt, 'REVIEWED abc1234 BY openai/codex EFFORT UNKNOWN FINDINGS <n>'
+      assert_includes prompt, 'REVIEWED abc1234 BY codex PROVIDER openai EFFORT UNKNOWN FINDINGS <n>'
     end
   end
 

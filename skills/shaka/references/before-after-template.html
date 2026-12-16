@@ -9,9 +9,11 @@
   caption line under each side. One viewport per copy of this file.
   Adapted from the report template of ShakaPerf's shaka-perf-find-bugs skill.
 
-  1. Copy this file beside the two captures and fill every {{PLACEHOLDER}}.
-     Keep the markup and styles. Repeat the callout <g> once per callout you
-     chose, and delete a second label line you do not need.
+  1. Prefer `shaka ui-check compose --spec SPEC.json --output comparison.html`
+     to fill this template from pane-local coordinates and inline the images.
+     When editing by hand, copy this file beside the two captures and fill every
+     {{PLACEHOLDER}}. Keep the markup and styles, repeat the callout <g> once
+     per callout you chose, and delete a second label line you do not need.
   2. Crop with each img's width and negative margins, not by editing the PNG.
      Set the width to the capture's width in CSS pixels to show it at its own
      scale, and give both sides the same crop. GitHub shows a PR image about
@@ -19,13 +21,14 @@
      unreadable: crop to the changed region, or recapture at a narrower
      viewport, before raising --shot-w. Change --shot-h freely; the gap stays
      240px wide.
-  3. Callout coordinates are CSS pixels from the top-left corner of the Before
-     shot. Before spans x from 0 to --shot-w, the gap's center is --shot-w plus
-     120, and After starts at --shot-w plus 240. Keep labels inside the gap,
-     above or below their badge, about 24 characters a line. End each arrow at
-     the outline around what changed; an arrow may slant when the element
-     moved. When only one side has the element, delete the other side's arrow
-     and outline.
+  3. When editing SVG by hand, callout coordinates are CSS pixels from the
+     top-left corner of the Before shot (`ui-check compose` takes pane-local
+     box coordinates instead). Before spans x from 0 to --shot-w, the gap's
+     center is --shot-w plus 120, and After starts at --shot-w plus 240. Keep
+     labels inside the gap, above or below their badge, about 24 characters a
+     line. End each arrow at the outline around what changed; an arrow may
+     slant when the element moved. When only one side has the element, delete
+     the other side's arrow and outline.
   4. Open the filled file in a browser tool that can open local files and
      screenshot the .stage element, or a window sized to it, at twice the
      device scale when the tool allows it. Read the image back at 880px wide,
@@ -64,6 +67,7 @@
     <div class="shot after"><img src="{{AFTER_PNG}}" alt="After: {{WHAT_AFTER_SHOWS}}" style="width: 390px; margin: 0 0 0 0"></div>
     <svg class="overlay" xmlns="http://www.w3.org/2000/svg">
       <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+      <!-- shaka:callouts:begin -->
       <!-- An example callout. Its numbers are examples: replace them. -->
       <g>
         <circle class="badge" cx="510" cy="120" r="14"/><text class="num" x="510" y="120">1</text>
@@ -74,6 +78,7 @@
         <line x1="526" y1="120" x2="676" y2="120" marker-end="url(#arrow)"/>
         <rect class="mark" x="680" y="100" width="140" height="40" rx="6"/>
       </g>
+      <!-- shaka:callouts:end -->
     </svg>
   </div>
   <div class="captions">

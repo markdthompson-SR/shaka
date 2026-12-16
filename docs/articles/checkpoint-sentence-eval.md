@@ -7,14 +7,14 @@ and write up the result. The agent ran the trials, scored them, and drafted the
 text. Codex and fresh Claude sessions reviewed the underlying report before
 publication.*
 
-Before a Shaka PR is called ready, a reviewer model runs the *checkpoint*. It reads
-a short packet about the PR (problem, outcome, validation) and the diff, and
-answers one question: did we build the right thing? PRs
+Before Shaka calls a PR ready, a reviewer model runs the *checkpoint*. It reads
+the problem, outcome, validation results, and diff to judge whether the change
+addresses the task. PRs
 [#547](https://github.com/shakacode/shaka/pull/547) and
 [#549](https://github.com/shakacode/shaka/pull/549) added one sentence to that
-reviewer's prompt. It asks whether the reported testing fits what a failure would
-reach and whether a revert would undo it, and asks the reviewer to name paths
-nobody exercised.
+reviewer's prompt. The sentence asks whether the reported verification is
+sufficient given what a failure could affect and what a revert could undo.
+It also asks which paths nobody exercised.
 
 Tests can't show whether a sentence changes what a model writes. #547's own
 checkpoint called the effect unknown. This study measured it.

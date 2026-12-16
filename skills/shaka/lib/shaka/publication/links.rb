@@ -18,6 +18,7 @@ module Shaka
     AFTER_DECISIONS = 'Code Walkthrough: _After the decisions._'
     REQUESTED = 'Code Walkthrough: _Requested._'
     CREDIT = '_PR prepared with [Shaka](https://shaka.shakacode.com/)._'
+    HELPER_LINKS = { 'ui_check' => 'Screenshots', 'timings_comment' => 'Timings' }.freeze
     DRAFT_MERGE = '**Draft: mark it ready for review before merging**'
 
     module_function
@@ -83,8 +84,7 @@ module Shaka
     # Without a publish setting the walkthrough is on request, the packaged default.
     def links(content, pull, deciding: false, publish: nil)
       reviews = [WalkthroughLink.call(content['walkthrough'], deciding:, publish:), review(content['review']),
-                 post_implementation(content['post_implementation']), screenshots(content['ui_check'])]
-                .compact.join(' · ')
+                 post_implementation(content['post_implementation']), *helper_links(content)].compact.join(' · ')
       preview = deployment(content['deployment']) ||
                 deployment_not_found(content['deployment_not_found_for'], pull&.dig('head', 'sha'))
       preview ? "#{reviews} · #{preview}" : reviews
@@ -114,13 +114,14 @@ module Shaka
       "[Code Review](#{url})"
     end
 
-    # The helper sets this to the PR's current UI check comment, so a PR without one shows no link.
-    def screenshots(url)
-      return if url.nil?
-      raise Error, 'Publication ui_check must be a GitHub pull request comment URL.' unless
-        url.is_a?(String) && url.match?(REVIEW_URL)
+    # The helper sets these to the PR's current UI check and timings comments, so a PR without one shows no link.
+    def helper_links(content)
+      HELPER_LINKS.filter_map do |key, label|
+        next if (url = content[key]).nil?
+        next "[#{label}](#{url})" if url.is_a?(String) && url.match?(REVIEW_URL)
 
-      "[Screenshots](#{url})"
+        raise Error, "Publication #{key} must be a GitHub pull request comment URL."
+      end
     end
 
     # Required so a deployable repository cannot silently omit its preview; `none` opts out.

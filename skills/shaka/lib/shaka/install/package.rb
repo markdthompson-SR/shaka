@@ -14,7 +14,7 @@ module Shaka
       include PackageVerification
 
       METADATA = '.shaka-install.json'
-      ALLOWED = %w[shaka rct mct mct-claude rct-claude mct-antigravity rct-antigravity].freeze
+      ALLOWED = %w[shaka rct mct mct-claude rct-claude mct-antigravity rct-antigravity mct-t3 rct-t3].freeze
       ID_PATTERN = /\A[A-Za-z0-9._+-]+-[0-9a-f]{64}-[0-9a-f]{64}\z/
 
       def self.identity_for(version, source)

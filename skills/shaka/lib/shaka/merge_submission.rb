@@ -29,17 +29,18 @@ module Shaka
 
     # A SquashMessage, or nil for the repository's squash default. A merge queue takes no
     # message: it squashes with the repository default, and the result says so.
-    attr_writer :message
+    attr_writer :message, :unflagged_policy
 
     def initialize(github)
       @github = github
     end
 
-    def call(pull, head)
-      return queued_result(pull, head) if pull['isInMergeQueue']
-      return enqueue(pull, head) if pull['isMergeQueueEnabled']
+    def call(head, queue:)
+      current = yield
+      raise Error, 'Merge queue state changed before submission' unless current['isMergeQueueEnabled'] == queue
+      return noted(merge(current.fetch('id'), head), 'applied') unless queue
 
-      noted(merge(pull.fetch('id'), head), 'applied')
+      current['isInMergeQueue'] ? queued_result(current, head) : enqueue(current, head)
     rescue Error => e
       raise Error, "#{e.message}; inspect live PR state before retrying a merge"
     end
@@ -63,8 +64,7 @@ module Shaka
 
     def merge(id, head)
       result = @github.graphql(*merge_request(id, head))
-      payload = result['mergePullRequest']
-      pr = payload['pullRequest'] if payload.is_a?(Hash)
+      pr = Hash.try_convert(result['mergePullRequest'])&.fetch('pullRequest', nil)
       unless pr.is_a?(Hash) && pr['merged'] == true && pr['state'] == 'MERGED' && pr['headRefOid'] == head
         raise Error, 'GitHub did not confirm merging the expected head'
       end
@@ -82,10 +82,13 @@ module Shaka
 
     def enqueue(pull, head)
       MergeQueueCommit.refuse_copying!(@github)
+      if @unflagged_policy&.call
+        raise Error, 'QA became required while reading queue settings. Verify approval before retrying.'
+      end
+
       result = @github.graphql(ENQUEUE_MUTATION, { 'id' => pull.fetch('id'), 'head' => head }, feature: 'merge_queue')
-      payload = result['enqueuePullRequest']
-      entry = payload['mergeQueueEntry'] if payload.is_a?(Hash)
-      raise Error, 'GitHub did not confirm enqueueing the expected head' unless valid_entry?(entry, head)
+      entry = Hash.try_convert(result['enqueuePullRequest'])&.fetch('mergeQueueEntry', nil)
+      raise Error, 'GitHub did not confirm enqueueing the expected head' unless valid_entry?(entry)
 
       confirm_queue(head, pull.fetch('baseRefName'), entry)
     end
@@ -120,7 +123,7 @@ module Shaka
 
     def queued_result(pull, head)
       entry = pull['mergeQueueEntry']
-      raise Error, 'GitHub reports queue membership without the expected head entry' unless valid_entry?(entry, head)
+      raise Error, 'GitHub reports queue membership without a valid queue entry' unless valid_entry?(entry)
 
       noted({ 'submission' => 'merge_queue', 'headRefOid' => head, 'mergeQueueEntry' => entry },
             'not_applied_merge_queue')
@@ -128,11 +131,10 @@ module Shaka
 
     def noted(result, outcome) = @message ? result.merge('squash_message' => outcome) : result
 
-    def valid_entry?(entry, head)
-      return false unless entry.is_a?(Hash) && entry['id'].is_a?(String) && !entry['id'].empty?
-
-      entry_head = entry.dig('headCommit', 'oid')
-      entry_head.nil? || entry_head == head
+    # The entry's headCommit is the generated merge-group commit once checks start.
+    # Use the mutation's expectedHeadOid and the PR snapshot to verify the PR head.
+    def valid_entry?(entry)
+      entry.is_a?(Hash) && entry['id'].is_a?(String) && !entry['id'].empty?
     end
   end
 end

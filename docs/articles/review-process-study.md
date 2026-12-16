@@ -203,8 +203,7 @@ commits that Claude and Codex had already reviewed, to see what it would add.
 - **Observed:** 340 nits and 158 dismissals among 719 Claude-only findings.
   Codex: 1 nit and 1 dismissal among 41.
 - **Evidence:** the ledger table above.
-- **Proposed change:** in `.agents/shaka/review-prompt.md`, the repository prompt
-  rather than the packaged one:
+- **Proposed change.** Update the repository prompt in `.agents/shaka/review-prompt.md`.
   - adopt the plugin's don't-flag list;
   - say "omit nits unless asked", or cap them at 3;
   - require a concrete triggering state for every risk.

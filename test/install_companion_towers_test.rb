@@ -12,20 +12,19 @@ class InstallCompanionTowersTest < Minitest::Test
     %w[shaka mct-claude rct-claude].each { |name| assert_linked(name) }
   end
 
-  # The Codex tower drives native tools Claude Code does not have, so one flag never implies the other.
-  def test_claude_towers_do_not_install_the_codex_repository_tower
+  def test_claude_towers_omit_other_hosts
     assert_predicate install('--with-claude-towers').last, :success?
-    %w[rct mct].each { |name| refute_path_exists destination(name) }
+    (SKILLS.keys - %w[shaka mct-claude rct-claude]).each { |name| refute_path_exists destination(name), name }
   end
 
-  def test_codex_repository_tower_omits_master_and_claude_towers
+  def test_codex_repository_tower_omits_master_and_other_hosts
     assert_predicate install('--with-rct').last, :success?
-    %w[mct mct-claude rct-claude].each { |name| refute_path_exists destination(name), name }
+    (SKILLS.keys - %w[shaka rct]).each { |name| refute_path_exists destination(name), name }
   end
 
   def test_default_install_omits_every_tower
     assert_predicate install.last, :success?
-    %w[rct mct mct-claude rct-claude mct-antigravity rct-antigravity].each do |name|
+    (SKILLS.keys - ['shaka']).each do |name|
       refute_path_exists destination(name), name
     end
   end
@@ -41,11 +40,11 @@ class InstallCompanionTowersTest < Minitest::Test
     assert_equal 'user content', File.read(marker)
   end
 
-  def test_codex_master_is_independent_of_repository_and_claude_towers
+  def test_codex_master_is_independent_of_repository_and_other_host_towers
     output, status = install('--with-mct')
     assert_predicate status, :success?, output
     %w[shaka mct].each { |name| assert_linked(name) }
-    %w[rct mct-claude rct-claude].each { |name| refute_path_exists destination(name) }
+    (SKILLS.keys - %w[shaka mct]).each { |name| refute_path_exists destination(name), name }
   end
 
   def test_codex_towers_can_be_installed_together
@@ -69,7 +68,7 @@ class InstallCompanionTowersTest < Minitest::Test
 
     assert_predicate status, :success?, output
     %w[shaka mct-antigravity rct-antigravity].each { |name| assert_linked(name) }
-    %w[rct mct mct-claude rct-claude].each { |name| refute_path_exists destination(name), name }
+    (SKILLS.keys - %w[shaka mct-antigravity rct-antigravity]).each { |name| refute_path_exists destination(name), name }
   end
 
   def test_antigravity_tower_conflict_preserves_user_files_before_linking

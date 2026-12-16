@@ -144,8 +144,8 @@ the 2,310 runs with a cost estimate.
 - **In Shaka:** each cycle reviews the whole PR diff against its base.
 - **Result:** 17 sampled findings were first reported in cycle 2 or later. 11 sat in
   code written during the loop, and 6 (35%) in code the first cycle had already seen.
-- **Limit:** 17 findings is a small sample, drawn by reporter rather than by cycle, so
-  35% is not a population rate. A diff-only re-review might still reach some of the 6,
+- **Limit:** The sample contains just 17 findings, selected by reporter. The 35%
+  describes this sample alone. A diff-only re-review might still reach some of the 6,
   when a later commit touched nearby lines.
 
 ### 4. Only findings proven by a run should survive

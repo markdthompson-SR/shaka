@@ -10,12 +10,11 @@ Codex and a fresh Claude session reviewed it before publication. Updated on 2026
 against [`5ffb304`](https://github.com/shakacode/shaka/tree/5ffb3041a382), after main raised
 the review round limit and made walkthroughs optional.*
 
-Addy Osmani writes as a member of Anthropic's Claude Code team. His
-[post](https://x.com/addyosmani/status/2114604912520921136) of 2026-10-25 describes how that
-team reviews code now that Claude writes about 90% of it. From June to September, the team
-more than doubled its merged pull requests (PRs). Over the same months, the share of PRs it
-reverted fell by more than 40%. The post credits layers of checks before
-each merge and fast rollback after it.
+Addy Osmani's [post](https://x.com/addyosmani/status/2114604912520921136) of
+2026-10-25 describes how his team at Anthropic reviews code when Claude writes
+about 90% of it. From June to September, the Claude Code team more than doubled
+its merged pull requests (PRs), and its revert rate fell by more than 40%.
+Osmani credits several checks before merging and fast rollback afterward.
 
 Shaka is a skill that takes one task to a reviewed PR. Nine of the post's practices apply to
 that work. For each, this article lists what Shaka has, what it lacks, and the evidence in
@@ -43,8 +42,8 @@ Three earlier pieces cover nearby ground:
 - The post's reviewers vote on findings. Shaka's reviewers instead label each one a defect, a
   risk, or a nit. The agent never fixes a nit inside the review loop, though each nit still
   reaches the agent to read.
-- A Shaka review loop stops after eight reviewed commits by default. The post asks for a
-  rethink after three. Each Shaka round still re-reviews the whole diff.
+- Shaka calls for a rethink after two repair rounds without progress. The post asks
+  for one after three. Each Shaka round still reviews the whole diff.
 - Every finding gets a recorded outcome, much like the post's noise measure. The
   implementing agent records those outcomes. They measure the agent's judgment, where the
   post measures a person's.
@@ -186,12 +185,10 @@ Three earlier pieces cover nearby ground:
   code there since the first pass. After three cycles, the review now asks the author to
   rethink the approach. Later cycles re-review only the new diff and skip findings already
   reported.
-- **Shaka has:** a hard stop.
-  [`review.local_max_rounds`](../settings.md#reviewlocal_max_rounds) ends a review loop after
-  eight reviewed commits by default. When the stop leaves a defect, the agent asks you before
-  pushing. The workflow also tells the agent to reconsider the approach after two repair rounds
-  that don't converge, though nothing checks it does. Each later round's prompt lists every
-  earlier finding with its outcome and asks the reviewer to confirm each fix. When the agent
+- **Shaka has:** an optional [round cap](../settings.md#reviewlocal_max_rounds).
+  By default the agent judges whether another review would help. When fixes keep
+  causing related failures, the agent takes the evidence to the checkpoint.
+  Each later round's prompt lists every earlier finding with its outcome and asks the reviewer to confirm each fix. When the agent
   records a finding again under its old ID, the PR's review comment flags it as returned
   after its fix.
 - **Shaka lacks:** diff-only re-review. Every round reads the whole PR diff. A
@@ -199,7 +196,7 @@ Three earlier pieces cover nearby ground:
   ([#1072](https://github.com/shakacode/shaka/pull/1072)) designs that test. Its
   [first pilot](review-scope-pilot.md) found that re-reviewing only new commits missed known
   problems that whole-diff re-review found, so Shaka keeps whole-diff re-review.
-- **Evidence:** `review run` refuses the round past the limit. The review signal study
+- **Evidence:** `review run` enforces a configured cap. The review signal study
   compared Shaka's later cycles with the post's 59% figure. Most of Shaka's sampled later
   findings sat in code written during the loop, much of it by earlier fixes.
 

@@ -141,12 +141,14 @@ class ChangedTestsDataTest < Minitest::Test
   end
 
   def test_a_data_file_no_test_reads_selects_no_tests
-    assert_empty @selector.tests_for([%w[M internal/notes.md], %w[A docs/new-guide.md], %w[D README.md]])
+    changes = [%w[M internal/notes.md], %w[A docs/new-guide.md], %w[D README.md], %w[M AGENTS.md]]
+
+    assert_empty @selector.tests_for(changes)
   end
 
   def test_skill_settings_instructions_and_unmapped_files_run_the_whole_suite
     [%w[M skills/shaka/config/defaults.yml], %w[A skills/shaka/references/guide.md],
-     %w[M .agents/shaka/config.yml], %w[M AGENTS.md], %w[M internal/adr/diagram.svg]].each do |change|
+     %w[M .agents/shaka/config.yml], %w[M internal/adr/diagram.svg]].each do |change|
       assert_nil @selector.tests_for([change]), change.inspect
     end
   end

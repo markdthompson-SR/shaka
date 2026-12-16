@@ -74,9 +74,9 @@ class DoctorCliTest < Minitest::Test
     {
       %w[--startup-review] => 'Reviewer probes require --ref',
       ['--startup-review', '--ref', ref] => '--startup-review requires --reviewer',
-      ['--startup-review', '--probe-reviewers', '--ref', ref, '--reviewer', 'openai/codex'] => 'cannot be combined',
-      %w[--reviewer openai/codex] => '--reviewer requires --probe-reviewers',
-      %w[--startup-review --ref HEAD --reviewer openai/codex] => 'Reviewer probes require --ref'
+      ['--startup-review', '--probe-reviewers', '--ref', ref, '--reviewer', 'codex'] => 'cannot be combined',
+      %w[--reviewer codex] => '--reviewer requires --probe-reviewers',
+      %w[--startup-review --ref HEAD --reviewer codex] => 'Reviewer probes require --ref'
     }
   end
 

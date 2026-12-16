@@ -1,0 +1,140 @@
+groups:
+  - id: start
+    title: Start and deliver work
+  - id: steer
+    title: Plan, steer, and recover
+  - id: review
+    title: Review, merge, and learn
+  - id: configure
+    title: Configure and extend
+
+topics:
+  - id: setup
+    group: start
+    title: Install, doctor, and project setup
+    summary: Check your machine and configure Shaka just for you or for your team.
+    prompts:
+      - "/shaka doctor"
+      - "/shaka Set up Shaka just for me in this project"
+      - "/shaka Configure this repository for Shaka. Keep merge policy ask"
+    url: https://github.com/shakacode/shaka/blob/main/docs/getting-started.md
+    aliases: [getting-started, onboarding, init, doctor]
+
+  - id: tasks
+    group: start
+    title: Give Shaka a task and give feedback
+    summary: Turn a task or issue link into a verified PR and iterate in chat.
+    prompts:
+      - "/shaka Fix search when the query contains an apostrophe"
+      - "/shaka https://github.com/OWNER/REPO/issues/123"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md
+    aliases: [task, deliver, feedback]
+
+  - id: planning
+    group: steer
+    title: Plan, agree on a design, or split PRs
+    summary: Ask for a plan or design approval before editing code, or split large work into sequential PRs.
+    prompts:
+      - "/shaka Plan CSV export for the orders page. Planning only"
+      - "/shaka https://github.com/OWNER/REPO/issues/123 Agree on the design first. Wait for my approval before implementing"
+      - "/shaka Add CSV export first. Keep scheduled export emails in a separate PR"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#choose-the-outcome-you-need
+    aliases: [plan, design, split]
+
+  - id: interactive
+    group: steer
+    title: Steer a draft in interactive mode
+    summary: Open a fast draft PR early, iterate quickly, and run full validation and review once you say ready.
+    prompts:
+      - "/shaka Add CSV export to the orders page. Interactive"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#steer-a-draft-in-interactive-mode
+    aliases: [draft, steer]
+
+  - id: recovery
+    group: steer
+    title: Resume unfinished work
+    summary: Return to an active chat or take over an unfinished PR in a new chat.
+    prompts:
+      - "/shaka take over https://github.com/OWNER/REPO/pull/123"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#resume-unfinished-work
+    aliases: [resume, recover, takeover, wip]
+
+  - id: reviews
+    group: review
+    title: Evaluate PRs and take walkthroughs
+    summary: Check what needs your attention on a PR or walk through it one concept at a time.
+    prompts:
+      - "/shaka tour https://github.com/OWNER/REPO/pull/123"
+      - "/shaka Walk me through https://github.com/OWNER/REPO/pull/123 one concept at a time"
+    url: https://github.com/shakacode/shaka/blob/main/docs/pr-verification.md
+    aliases: [tour, verification]
+
+  - id: docs-review
+    group: review
+    title: Review documentation together
+    summary: Review a pull request's documentation one topic at a time and keep the agreed wording.
+    prompts:
+      - "/shaka Review docs with me: https://github.com/OWNER/REPO/pull/123"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#review-documentation-together
+    aliases: []
+
+  - id: merging
+    group: review
+    title: Merge policies
+    summary: Choose Ask vs Auto merge and understand risk and size limits.
+    prompts:
+      - "/shaka Fix search when the query contains an apostrophe. Merge when ready"
+      - "/shaka Add CSV export to the orders page. Do not merge"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#choose-a-merge-policy
+    aliases: [ask, auto]
+
+  - id: retrospective
+    group: review
+    title: Retrospectives and PR timings
+    summary: Review a session for workflow improvements or rank where time went across merged PRs.
+    prompts:
+      - "/shaka retrospective"
+      - "/shaka retrospective of PR timings since 2026-11-01: rank what to speed up"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md
+    aliases: [retro]
+
+  - id: settings
+    group: configure
+    title: Inspect active settings, reviewers, and config changes
+    summary: Explain active repository settings, choose reviewers, or change settings in a PR.
+    prompts:
+      - "/shaka Tell me about this repository's Shaka configuration"
+      - "/shaka Add local review guidance to flag API changes that break existing clients"
+    url: https://github.com/shakacode/shaka/blob/main/docs/settings-guide.md
+    aliases: [config, reviewers]
+
+  - id: skills
+    group: configure
+    title: Combine Shaka with companion skills
+    summary: Use another installed skill inside a Shaka task or offer team skills at workflow skill points.
+    prompts:
+      - "/shaka Improve checkout error messages. Use pstack's technical-writing skill for wording"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#combine-shaka-with-other-skills
+    aliases: [packs, pstack]
+
+  - id: towers
+    group: configure
+    title: Control towers for parallel work
+    summary: Coordinate tasks across repositories using optional master and repository control towers.
+    prompts:
+      - "Codex: $mct in a master chat, then $rct in each repository chat"
+      - "Claude Code: /mct-claude in a master chat, then /rct-claude in each repository chat"
+      - "Antigravity: /mct-antigravity in a master chat, then /rct-antigravity in each repository chat"
+      - "T3 Code: /mct-t3 ($mct-t3 in Codex) in a master thread, then /rct-t3 ($rct-t3 in Codex) in each repository thread"
+    url: https://github.com/shakacode/shaka/blob/main/docs/control-towers.md
+    aliases: [control-towers, mct, rct]
+
+  - id: faq
+    group: configure
+    title: Troubleshooting, updates, and FAQ
+    summary: Answer common questions about setup, review limits, comment trust, and updates.
+    prompts:
+      - "/shaka doctor"
+      - "Update Shaka"
+    url: https://github.com/shakacode/shaka/blob/main/docs/faq.md
+    aliases: [troubleshooting, problems, updates]

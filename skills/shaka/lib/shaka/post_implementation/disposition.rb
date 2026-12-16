@@ -7,19 +7,43 @@ module Shaka
   # The task owner's shipping recommendation, separate from the reviewer's verification.
   module PostImplementationDisposition
     RECOMMENDATIONS = PostImplementationReport::RECOMMENDATIONS
+    SIMPLIFY = 'Simplify/reframe'
+    # One plain line, so a decision cannot hide or imitate the rest of the published comment.
+    DECISION_FORMAT = /[\r\n<`]/
 
     module_function
 
     def read(content, head:, report:)
       validate(content, head:)
       accepted = accepted_concerns(content, report)
-      ready = PostImplementationReport.ready?(report.merge('concerns' => unresolved(report, accepted)))
+      override = verdict_override(content, report)
       raise Error, 'Merge disposition cannot override a blocking conclusion or unresolved concerns' if
-        merge?(content) && !ready
+        merge?(content) && !ready?(report, accepted, override)
 
       awaiting!(content, report)
 
-      content.slice('head', 'recommendation', 'reason', 'next_action').merge('accepted_concerns' => accepted)
+      fields = content.slice('head', 'recommendation', 'reason', 'next_action').merge('accepted_concerns' => accepted)
+      override ? fields.merge('verdict_override' => override) : fields
+    end
+
+    def ready?(report, accepted, override)
+      remaining = unresolved(report, accepted)
+      return true if PostImplementationReport.ready?(report.merge('concerns' => remaining))
+
+      report.fetch('conclusion') == SIMPLIFY && remaining.empty? && !override.nil?
+    end
+
+    # Checks that a maintainer override decision is present only when Merge overrides Simplify/reframe.
+    def verdict_override(content, report)
+      return unless content.key?('verdict_override') && !content['verdict_override'].nil?
+
+      decision = content['verdict_override']
+      raise Error, 'PR disposition verdict_override only applies to Merge over a Simplify/reframe verdict' unless
+        merge?(content) && report.fetch('conclusion') == SIMPLIFY
+      raise Error, 'PR disposition verdict_override must be a one-line decision without < or `' unless
+        one_line_decision?(decision)
+
+      decision
     end
 
     # Checks that each acceptance names one listed concern and records a decision, not who decided.
@@ -37,11 +61,11 @@ module Shaka
         names.uniq == names && (names - report.fetch('concerns')).empty?
     end
 
-    # One plain line, so a decision cannot hide or imitate the rest of the published comment.
     def acceptance?(entry)
-      entry.is_a?(Hash) && %w[concern decision].all? { |key| PostImplementationReport.text?(entry[key]) } &&
-        !entry['decision'].match?(/[\r\n<`]/)
+      entry.is_a?(Hash) && PostImplementationReport.text?(entry['concern']) && one_line_decision?(entry['decision'])
     end
+
+    def one_line_decision?(value) = PostImplementationReport.text?(value) && !value.match?(DECISION_FORMAT)
 
     # The owner may wait on a question the reviewer never raised, and the waiting banner makes the description
     # list it. A Do not merge verdict leaves no merge for that decision to unlock.
@@ -103,7 +127,16 @@ module Shaka
       accepted = disposition.fetch('accepted_concerns')
       @disposition_line = PostImplementationEvidence.disposition(disposition.fetch('recommendation'))
       open = report.merge('concerns' => PostImplementationDisposition.unresolved(report, accepted))
-      [verdict(open, nil), *accepted_section(accepted)].join("\n\n")
+      [verdict(open, nil), *override_section(report, disposition['verdict_override']),
+       *accepted_section(accepted)].join("\n\n")
+    end
+
+    def override_section(report, decision)
+      return [] unless decision
+
+      ['**Verdict override recorded by the maintainer:** ' \
+       "Ruby checked that a decision is recorded, not who made it.\n\n" \
+       "- #{report.fetch('conclusion')} — Decision: #{decision}"]
     end
 
     def accepted_section(accepted)

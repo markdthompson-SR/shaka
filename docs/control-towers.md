@@ -7,8 +7,8 @@ Try [a few Shaka tasks](getting-started.md) first.
 
 A **Repository Control Tower (RCT)** gives you one chat for choosing work and
 following PRs in a repository.
-A **Master Control Tower (MCT)** coordinates RCTs and dependencies—for example, a
-library fix needed before an application upgrade.
+A **Master Control Tower (MCT)** coordinates work across RCTs. It also tracks
+dependencies, such as a library fix an application upgrade needs.
 
 ![A Master Control Tower coordinates Repository Control Towers. Each repository tower follows its delivery tasks, and each task has one owner.](img/control-towers.svg)
 
@@ -40,13 +40,32 @@ In either app, send `/mct-claude` or `/mct-antigravity` in the master again afte
 setting up a repository tower so the master verifies it. The repository tower is
 usable before that.
 
-After the master acknowledges a Codex tower, or a Claude Code or Antigravity tower
-reports its setup, ask the tower what needs attention. You choose which task starts;
-setup starts no backlog work or recurring scans.
+In T3 Code, ask your agent to install the tower skills into the skills directory
+for each provider you use (see [T3 Code setup](coding-agents.md#t3-code) for
+provider directories such as `$HOME/.gemini/config/skills` for T3 Antigravity).
 
-Keep each tower set in one environment: Codex, Claude Code, and Antigravity cannot
-read each other's sessions. Ask the owning tower to explain its setup, ownership, or
-handoff before moving work between environments.
+```text
+Install Shaka's T3 Code control towers with --with-t3-towers
+```
+
+Run `/mct-t3` (or `$mct-t3` in Codex) in your master thread and `/rct-t3` (or
+`$rct-t3` in Codex) in a thread opened in each repository that has
+[team settings](settings-guide.md#use-individual-or-team-settings)
+committed on its default branch. One master can coordinate threads across providers
+in the same T3 Code environment that expose `T3CODE_THREAD_ID` and T3's native thread
+tools (live end-to-end T3 tower runs have not yet been exercised across providers,
+and Cursor's top-level `T3CODE_THREAD_ID` behavior is unverified). Each repository
+tower records its setup and sends the master a notice when the record is immediately
+readable. If the notice is deferred until after the turn or fails, run `/mct-t3`
+(or `$mct-t3` in Codex) again in the master to verify the registration.
+
+In any environment, once setup is complete, ask your repository tower what needs
+attention. You choose which task starts. Setup starts no backlog work or
+recurring scans.
+
+Keep each tower set in one environment. Standalone Codex, Claude Code, and
+Antigravity apps each see their own sessions. Ask the owning tower to explain
+its setup, ownership, or handoff before moving work between environments.
 
 <a id="run-a-bounded-batch"></a>
 
@@ -79,9 +98,10 @@ When the selection looks right:
 Start that batch with Shaka and Ask. Coordinate the chats
 ```
 
-**Ask** brings each PR back to you for a merge decision. The RCT reuses existing
-chats and creates any missing ones. Each task stays with one chat through testing,
-review, and its PR. In Codex and Claude Code, ask the RCT to resume a stopped chat.
+**Ask** brings each PR back to you for a merge decision. In Codex, Claude Code,
+and Antigravity, the RCT reuses existing chats and creates any missing ones for a
+batch. Each task stays with one chat through testing, review, and its PR. In
+Codex and Claude Code, ask the RCT to resume a stopped chat.
 
 In Claude Code, the tower offers each task as a session you start with a click, so
 you can watch, steer, and archive it. Ask for unattended work, such as “Don't wait
@@ -99,6 +119,15 @@ on its PR (opening a new PR or adopting an explicitly transferred one) and
 stops for your merge decision, even under `auto`.
 Because Antigravity towers do not post into existing sibling chats, open a delivery
 chat via its `conversation://` link when it stops or needs your answer.
+
+In T3 Code, `/rct-t3` (or `$rct-t3` in Codex) reconciles open PRs and active threads
+across every provider, then gives you a ready-to-paste Shaka prompt (`$shaka` in
+Codex, `/shaka` in Claude Code and Antigravity) to open in a fresh T3 Code worktree
+thread rather than launching threads automatically.
+
+```text
+Prepare a Shaka prompt for that task with Ask
+```
 
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.

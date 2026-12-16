@@ -213,6 +213,15 @@ class MergeApprovalLabelTimingTest < Minitest::Test
     assert_blocked(/the PR does not carry it/)
   end
 
+  def test_a_label_removed_as_another_actor_queues_during_settings_lookup_stops_the_merge
+    ready = approved.merge('isMergeQueueEnabled' => true)
+    queued = snapshot.merge('isMergeQueueEnabled' => true, 'isInMergeQueue' => true, 'mergeQueueEntry' => queue_entry)
+    @client.snapshots = [ready, ready, ready, ready, queued]
+    @client.queue_settings['squashMergeCommitMessage'] = 'PR_BODY'
+
+    assert_blocked(/the PR does not carry it/)
+  end
+
   def test_a_hold_or_retarget_while_the_labeler_is_looked_up_stops_the_merge
     { approved('hold') => /hold label "hold"/,
       approved.merge('baseRefName' => 'release') => /base/i }.each do |pull, error|

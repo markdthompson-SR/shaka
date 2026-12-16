@@ -65,7 +65,7 @@ class ReviewWorkflowTest < Minitest::Test
   def test_failure_messages_cannot_be_mistaken_for_completed_reports
     ["Could not review #{'a' * 40}; no findings count is available",
      "Unable to post findings: 403 for #{'a' * 40}",
-     "REVIEWED #{'a' * 40} BY anthropic/claude FINDINGS 0\nReview could not be completed"].each do |body|
+     "#{hosted_line}\nReview could not be completed"].each do |body|
       _output, status, summary = run_result([result], comments: [report.merge('body' => body)])
       refute_predicate status, :success?
       assert_includes summary, 'UNAVAILABLE'
@@ -74,7 +74,7 @@ class ReviewWorkflowTest < Minitest::Test
 
   def test_old_wrong_head_and_other_author_reports_fail
     [report.merge('created_at' => '2026-09-29T00:00:00Z'),
-     report.merge('body' => "REVIEWED #{'b' * 40} BY anthropic/claude FINDINGS 0"),
+     report.merge('body' => hosted_line('b' * 40)),
      report.merge('user' => { 'login' => 'other[bot]' })].each do |comment|
       _output, status, = run_result([result], comments: [comment])
       refute_predicate status, :success?

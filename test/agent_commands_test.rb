@@ -9,7 +9,7 @@ class AgentCommandsTest < Minitest::Test
   def test_focused_tests_override_an_inherited_bundle
     environment = { 'BUNDLE_GEMFILE' => '/missing/shaka/Gemfile', 'RUBYOPT' => '-rbundler/setup' }
     output, status = Bundler.with_unbundled_env do
-      Open3.capture2e(environment, TEST_COMMAND, 'test/recommendation_test.rb')
+      Open3.capture2e(environment, *script_command(TEST_COMMAND), 'test/recommendation_test.rb')
     end
 
     assert_predicate status, :success?, output
@@ -20,7 +20,7 @@ class AgentCommandsTest < Minitest::Test
       File.write(File.join(outside_root, 'Gemfile'), "gem 'missing-outside-bundle-gem'\n")
 
       output, status = Bundler.with_unbundled_env do
-        Open3.capture2e(TEST_COMMAND, 'test/recommendation_test.rb', chdir: outside_root)
+        Open3.capture2e(*script_command(TEST_COMMAND), 'test/recommendation_test.rb', chdir: outside_root)
       end
 
       assert_predicate status, :success?, output

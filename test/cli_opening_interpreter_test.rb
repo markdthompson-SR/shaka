@@ -9,6 +9,9 @@ class CliOpeningInterpreterTest < Minitest::Test
   include RepositoryConfigTestHelpers
   include CliOpeningCheckFakes
 
+  # Windows selects only NAME.exe, never an extensionless wrapper, so these guards cannot run there.
+  def setup = WINDOWS ? skip('Windows never selects an extensionless command, so these guards do not apply') : super
+
   COMMAND = SHAKA_COMMAND
   ROOT = File.expand_path('..', __dir__)
   SUMMARY = 'Pull requests explain the outcome first.'

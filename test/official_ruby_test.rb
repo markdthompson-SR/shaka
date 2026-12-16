@@ -8,10 +8,6 @@ class OfficialRubyTest < Minitest::Test
 
   def setup
     super
-    FileUtils.rm_rf(@source)
-    FileUtils.cp_r(File.expand_path('../skills/shaka', __dir__), @source)
-    commit_source
-    git('-C', @root, 'push', '-q', 'origin', 'main')
     official_install
     @helper = File.join(@destination, 'scripts/shaka')
   end
@@ -65,6 +61,8 @@ class OfficialRubyTest < Minitest::Test
   end
 
   private
+
+  def official_template_key = :official_full_skill
 
   def helper_verify(helper, success: true)
     output, status = Open3.capture2e({ 'HOME' => @home }, helper, 'install', '--verify')

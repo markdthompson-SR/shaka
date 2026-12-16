@@ -7,13 +7,25 @@ require 'json'
 # so the PR's Timings section shows which phase took the time.
 PHASE_LOG = ENV.fetch('SHAKA_PHASE_LOG', '')
 
+def append_phase_log(name, duration)
+  flags = File::WRONLY | File::APPEND | File::CREAT
+  flags |= File::NONBLOCK if File.const_defined?(:NONBLOCK)
+  flags |= File::NOFOLLOW if File.const_defined?(:NOFOLLOW)
+  File.open(PHASE_LOG, flags, 0o600) do |file|
+    stat = file.stat
+    file.puts JSON.generate('phase' => name, 'duration_ms' => duration) if stat.file? && stat.nlink == 1
+  end
+rescue SystemCallError => e
+  warn "Could not append to the validation phase log: #{e.message}"
+end
+
 def phase(name)
   started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   yield
 ensure
   unless PHASE_LOG.empty?
     duration = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
-    File.write(PHASE_LOG, "#{JSON.generate('phase' => name, 'duration_ms' => duration)}\n", mode: 'a')
+    append_phase_log(name, duration)
   end
 end
 

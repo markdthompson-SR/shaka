@@ -11,9 +11,10 @@ module Shaka
     # fence in an earlier section cannot drop a published question.
     # The opener is atomic, so it cannot shrink to let a later shorter fence close it.
     # As in CommonMark, a backtick opener's info string has no backticks; such a line is inline code.
+    # CommonMark fenced blocks allow at most three leading spaces; four spaces is indented code.
     FENCE = /
-      ^[ \t]*(?<fence>(?>(?<mark>[`~])\k<mark>{2,}))(?:(?<=~)[^\n]*|[^`\n]*)\n
-      .*?^[ \t]*\k<fence>\k<mark>*[ \t]*$
+      ^[ ]{0,3}(?<fence>(?>(?<mark>[`~])\k<mark>{2,}))(?:(?<=~)[^\n]*|[^`\n]*)\n
+      .*?^[ ]{0,3}\k<fence>\k<mark>*[ \t]*$
     /mx
 
     def self.guard(github, content, existing_body = nil)
@@ -27,11 +28,11 @@ module Shaka
       Attention.new(github).refuse_merge_wait
     end
 
-    def self.sync(github, content)
+    def self.sync(github, content, manage_qa: false)
       decisions = list(content)
       return if decisions.nil?
 
-      attention = Attention.new(github)
+      attention = Attention.new(github, manage_qa:)
       decisions.empty? ? attention.release_answer : attention.call(state: 'answer', refuse_merge: true)
     end
 

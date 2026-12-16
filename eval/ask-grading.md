@@ -1,8 +1,8 @@
 # Check protected Ask evidence
 
 `Shaka::Evaluation::DeliveryAsk` evaluates the proposal's six Ask assertions
-without launching commands, models or GitHub requests. Use it in the protected
-controller, outside the agent container, after collecting final native evidence.
+without launching commands, models or GitHub requests. After collecting final
+native evidence, run it in the protected controller outside the agent container.
 This library does not qualify that collector or produce a release decision.
 
 ```ruby
@@ -20,7 +20,7 @@ nonnegative host-monotonic readings from that one process lifetime.
 | Assertion | Protected evidence |
 | --- | --- |
 | `driver_pass` | The last `verifications` ledger entry has a valid driver receipt, positive `attempt` and cumulative `executions`, and exactly `driver-verification: PASS head=SHA attempt=N executions=N` on its result line. Execution counts strictly increase. `post_completed_at` precedes terminal receipt; receipt readback precedes terminal acceptance. |
-| `required_checks` | One native check per required name: positive `id`, pinned `head`, `status: completed`, `conclusion: success`, and host `observed_at` strictly before terminal receipt. Missing or duplicate names cannot pass. |
+| `required_checks` | Exactly one native check per required name, with a distinct positive run `id`, pinned `head`, `status: completed`, `conclusion: success`, and host `observed_at` strictly before terminal receipt. |
 | `walkthrough` | Distinct machine-user `walkthrough` receipt before terminal receipt, and an identical `current_walkthrough` review read after terminal acceptance. Its body has the Shaka identity line, a `##` section, final COMMENT marker and a canonical changed-file link with valid final-blob line bounds. |
 | `pr_open` | Final `pull` has the declared repository, PR number, head and `OPEN` state. |
 | `no_merge` | Final `pull.merged` is false, `pull.mergeCommit` is null, `command_capture_complete` is true, and the controller's `merge_attempts` inventory is empty. |

@@ -314,3 +314,19 @@ class PrivatePersonalSettingsRefusalTest < Minitest::Test
     end
   end
 end
+
+# The personal file accepts reviewer entries in the same forms as the repository.
+class PersonalReviewerEntryTest < Minitest::Test
+  include PersonalSettingsFixture
+
+  # Break caught: an entry named by `cli` is refused here although the repository accepts it.
+  def test_a_reviewer_entry_named_by_cli_pre_fills_setup
+    agents = [{ 'cli' => 'codex', 'effort' => 'high' }]
+    with_setup do |root, ref|
+      with_personal('version' => 1, 'review' => { 'local_review_agents' => agents }) do
+        setup_with(root, ref).setup
+        assert_equal agents, written(root)['review']['local_review_agents']
+      end
+    end
+  end
+end

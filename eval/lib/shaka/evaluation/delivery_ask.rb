@@ -73,10 +73,16 @@ module Shaka
       def before?(earlier, later) = time?(earlier) && time?(later) && earlier < later
 
       def required_checks?(packet)
-        @plan.fetch('required_checks').all? do |name|
-          rows = packet.fetch('checks').select { |row| row.fetch('name') == name }
-          rows.size == 1 && check?(rows.first, packet.fetch('terminal').fetch('received_at'))
-        end
+        rows_by_name = packet.fetch('checks').group_by { |row| row.fetch('name') }
+        required_rows = @plan.fetch('required_checks').map { |name| rows_by_name.fetch(name, []) }
+        return false unless required_rows.all?(&:one?)
+
+        valid_check_runs?(required_rows.map(&:first), packet.fetch('terminal').fetch('received_at'))
+      end
+
+      def valid_check_runs?(checks, terminal_at)
+        distinct = checks.uniq { |row| row.fetch('id') }.size == checks.size
+        distinct && checks.all? { |row| check?(row, terminal_at) }
       end
 
       def check?(row, terminal_at)

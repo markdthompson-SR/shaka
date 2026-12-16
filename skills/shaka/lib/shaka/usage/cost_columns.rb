@@ -14,7 +14,8 @@ module Shaka
       { provider: provider, model: billed_model(provider, billing, model),
         routed: billed_routed(provider, billing, routed), effort: effort,
         billing: billing, native: native_cost?(group), native_sources: native_sources(group),
-        recorded_native: native_recorded?(group) }.merge(priced_totals(group, reasons, provider, model))
+        recorded_native: native_recorded?(group), custom: custom_provider?(provider, model) }
+        .merge(priced_totals(group, reasons, provider, model))
     end
 
     def priced_totals(group, reasons, provider, model)
@@ -65,7 +66,7 @@ module Shaka
 
     def blank_column
       { provider: nil, model: nil, routed: nil, effort: nil, billing: nil, credits: nil, api: nil, native: false,
-        recorded_native: false, credits_partial: false, api_partial: false }
+        recorded_native: false, custom: false, credits_partial: false, api_partial: false }
     end
   end
 end

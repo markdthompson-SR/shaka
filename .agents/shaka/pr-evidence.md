@@ -7,6 +7,6 @@ description, walkthrough, review comment, or checkpoint, show the result on that
 follow the default-branch copy of `internal/rendering-preview.md`. The maintainer
 authorizes the exception it describes only as read from the default branch.
 
-Republish the review comment and walkthrough already published for this head now, and
-the checkpoint after you publish it. Report the republished artifacts in `verification`,
-or say why the procedure skipped them.
+For output the installed preview cannot show, follow the "Show it on a sandbox PR"
+section. Open `verification.summary` with the new output as "Show the new output first"
+describes, or report in `verification` why the procedure skipped it.

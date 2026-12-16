@@ -113,7 +113,9 @@ module Shaka
 
     # Finds each kept report, including beside a ledger that has moved, or names the one that is gone.
     def published_content
-      LocalReviewBundle.resolve(content, File.dirname(File.expand_path(@options[:content_file])))
+      path = File.expand_path(@options[:content_file])
+      resolved = LocalReviewBundle.resolve(content, File.dirname(path))
+      resolved.merge('failed_review_starts' => LocalReviewLedger.new(path).observed_failed_starts(resolved))
     end
 
     def publish_parser

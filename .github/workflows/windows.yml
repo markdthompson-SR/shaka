@@ -3,7 +3,7 @@ name: Windows
 # Free windows-latest runner. Pull requests and pushes run the quick steps, and a
 # failing quick step fails this check. Once Ruby is set up, each later step runs even
 # when an earlier one failed, so one Windows bug does not hide the others. The full test
-# suite takes about 20 minutes and does not pass on Windows yet, so it runs nightly
+# suite takes over an hour and does not pass on Windows yet, so it runs nightly
 # and when someone starts this workflow by hand, and its failure does not fail the check.
 # Every pull request reports this check, so main can require it. A change the shared
 # classifier admits as documentation only skips every step after detection.
@@ -26,7 +26,8 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    # Full-suite runs get 120 minutes: the 682-file suite outgrew 45 (issue 799).
+    timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 45 }}
     env:
       SHAKA_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before }}
     defaults:
@@ -60,7 +61,7 @@ jobs:
           echo "docs_only=false" >> "$GITHUB_OUTPUT"
 
       - id: ruby
-        uses: ruby/setup-ruby@be3c7df29b3349ec6bcfc6b4792f1cf9f5237d18 # v1
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1
         if: steps.changes.outputs.docs_only != 'true'
         with:
           ruby-version: .ruby-version

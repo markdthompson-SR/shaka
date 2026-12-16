@@ -6,7 +6,7 @@ Already use Git and pull requests? [Jump to what changes when agents write the c
 
 ## Three authors write a book
 
-Here's a story to illustrate my point. Maya and two coauthors are writing a book. Her coauthor Leo reviews a draft of her chapter and tells her he couldn’t follow the journey because the map was on the last page. Maya moves the map to the beginning and saves a new draft with a note for her coauthors. “Put the map first so readers can follow the route.”
+Maya and two coauthors are writing a book. Her coauthor Leo reviews a draft of her chapter and tells her he couldn’t follow the journey because the map was on the last page. Maya moves the map to the beginning and saves a new draft with a note for her coauthors. “Put the map first so readers can follow the route.”
 
 ![Three coauthors review two drafts of a chapter. The revision moves the map before the text.](../img/pull-requests-in-the-age-of-agents/authors-revise-a-chapter.webp)
 

@@ -61,9 +61,9 @@ tools and Antigravity keeps ambient user configuration during the count, so
 instructions in someone else's branch could trigger side effects before the report
 marks the count `UNKNOWN`.
 
-A count uses part of your plan's quota, so run it now and then, such as before
-a release, rather than on every change. Claude's counts vary by about 50 tokens
-from run to run, so a change of a few words may not show. The models are under
+A count uses part of your plan's quota. Run it at milestones such as releases.
+Claude's counts vary by about 50 tokens from run to run, so a change of a few
+words may not show. The models are under
 `runtime.instruction_tokens` in Shaka's `defaults.yml`. A tool that is missing
 or signed out, or that tries to act on the text instead of answering, shows
 `UNKNOWN` and the reason, and the report still succeeds. Without `--tokens`, the

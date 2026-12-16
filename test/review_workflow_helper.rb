@@ -9,8 +9,11 @@ module ReviewWorkflowHelper
 
   def report
     { 'user' => { 'login' => 'claude[bot]' }, 'created_at' => '2026-09-30T00:01:00Z',
-      'body' => "Review complete.\n\nREVIEWED #{'a' * 40} BY anthropic/claude FINDINGS 0\n" }
+      'body' => "Review complete.\n\n#{hosted_line}\n" }
   end
+
+  # The closing line the hosted prompt asks Claude to write.
+  def hosted_line(head = 'a' * 40) = "REVIEWED #{head} BY claude MODEL claude-opus-5-5 PROVIDER anthropic FINDINGS 0"
 
   def install_github(comments)
     File.write(File.join(@directory, 'comments.json'), JSON.generate([comments]))

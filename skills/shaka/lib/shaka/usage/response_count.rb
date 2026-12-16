@@ -10,6 +10,9 @@ module Shaka
     # Whether the reader's output includes thinking, as Google's list prices count it.
     # Antigravity's transcript is the only source established to record output that way.
     GOOGLE_COUNTERS = false
+    # Whether the reader records the provider its own configuration names, such as a Codex
+    # gateway, so a rate-carded OpenAI model behind it can be estimated at list rates.
+    CUSTOM_PROVIDERS = false
 
     # Turns of the selected records, noted before conflicting copies lose their turn.
     def matched_turns = @matched_turns || []

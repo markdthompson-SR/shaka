@@ -10,7 +10,7 @@ class ReleasePublishTest < Minitest::Test
     assert_equal %i[push_tag push_gem create_release], publish
     assert_equal @commit, remote_tag
     assert_equal Digest::SHA256.file(@gem).hexdigest, File.read(state('registry'))
-    assert_equal "Fixes things.\n", release_record.fetch('body')
+    assert_equal "Fixes things.\n\n#{ShakaRelease::Approval::SKIPPED_COMPARISON}\n", release_record.fetch('body')
     refute_includes release_record.fetch('args'), '--prerelease'
   end
 
@@ -61,11 +61,12 @@ class ReleasePublishTest < Minitest::Test
     assert_equal ['registry'], Dir.children(@state)
   end
 
-  def test_a_skipped_gate_is_stated_in_a_prerelease
+  def test_skipped_checks_are_stated_in_a_prerelease
     @approval = write_approval('1.3.0.rc.1', gate: { 'status' => 'skipped' })
     publish
     assert_includes release_record.fetch('args'), '--prerelease'
-    assert_equal "Fixes things.\n\n#{ShakaRelease::Approval::SKIPPED_GATE}\n", release_record.fetch('body')
+    skipped = [ShakaRelease::Approval::SKIPPED_GATE, ShakaRelease::Approval::SKIPPED_COMPARISON]
+    assert_equal "Fixes things.\n\n#{skipped.join("\n\n")}\n", release_record.fetch('body')
   end
 
   private

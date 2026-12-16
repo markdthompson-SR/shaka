@@ -104,7 +104,7 @@ class LocalReviewCriteriaLinkTest < Minitest::Test
     fake_codex(bin, head)
     output, error, status = run_review(root, base, head, bin,
                                        criteria_ref: base, env: { 'REVIEW_TRACE' => trace })
-    result = assert_successful_review(output, error, status, head, 'openai/codex')
+    result = assert_successful_review(output, error, status, head, 'codex')
     [result, JSON.parse(File.read(trace)).fetch('prompt')]
   end
 

@@ -30,7 +30,7 @@ class ChangedTests
   # Places whose Markdown, YAML, and JSON files tests read only by naming them. A key ending in /
   # covers a directory. Skill and settings files stay out: tests reach them through the helper,
   # installs, and globs, so nearly every test reads them anyway.
-  DATA_PLACES = %w[docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
+  DATA_PLACES = %w[AGENTS.md docs/ internal/ contributing/ README.md CHANGELOG.md CONTRIBUTING.md].freeze
   # Tests read figures only by naming them; bin/check-docs-navigation, which every validation runs, parses them all.
   FIGURES = 'docs/img/'
 
@@ -43,13 +43,17 @@ class ChangedTests
     @loads = {}
   end
 
-  # Paths relative to the root, or nil for the whole suite. BASE, the merge base, maps deletions.
-  def tests_for(changes, base: nil)
-    return nil if changes.empty?
+  # Paths relative to the root, or nil for the whole suite. A block receives the fallback reason
+  # and its triggering path, if any. BASE, the merge base, maps deletions.
+  def tests_for(changes, base: nil, &on_fallback)
+    return full_suite('no-changes', &on_fallback) if changes.empty?
 
     changes.each_with_object([]) do |(status, path), selected|
+      return full_suite('foundation', path, &on_fallback) if FOUNDATIONS.include?(path)
+      return full_suite('unsupported', path, &on_fallback) unless %w[M A D].include?(status)
+
       found = tests_for_path(status, path, base)
-      return nil unless found
+      return full_suite('unmapped', path, &on_fallback) unless found
 
       selected.concat(found)
     end.uniq.sort
@@ -66,8 +70,12 @@ class ChangedTests
 
   private
 
+  def full_suite(reason, path = nil)
+    yield reason, path if block_given?
+    nil
+  end
+
   def tests_for_path(status, path, base)
-    return nil if FOUNDATIONS.include?(path) || !%w[M A D].include?(status)
     return data_readers(path) if !path.end_with?('.rb') || path.start_with?(FIGURES)
     return code_readers(path) unless status == 'D'
 

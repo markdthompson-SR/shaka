@@ -55,12 +55,13 @@ issue. Hosts differ in how the agent renames its own chat:
 
 | Host | How the agent renames its chat |
 | --- | --- |
+| T3 Code | Follow [thread naming in T3 Code](t3-code.md#name-the-thread). |
 | Claude Code in the Claude desktop app | `set_session_title` with `session_id` `self`. The tool is deferred, so load it through tool search before deciding the host has none. Read the title back with `get_session`. |
 | Codex desktop | The native task rename tool, as the RCT skill uses it. |
 | Claude Code terminal CLI | No agent tool. Use the `Chat name:` line. |
 | Pi | With the [optional naming extension](installation.md#pi), call `shaka_session_name` with `name` to rename, then without arguments to read back the actual title. Without it, use the `Chat name:` line. |
 | OpenCode 2 | Write `{"title":"TITLE"}` to a temporary FILE, escaping the title as JSON. In the shell tool, run `opencode api session.update --param sessionID="$OPENCODE_SESSION_ID" -d "$(cat FILE)"`; never put the title itself in the command. Read the title back with `opencode api session.get --param sessionID="$OPENCODE_SESSION_ID"`. If `OPENCODE_SESSION_ID` is empty, either command fails, or the title read back differs, use the `Chat name:` line. |
-| Antigravity 2.0 | Write the title to a temporary FILE with a file tool (never shell-interpolating it) and run `<saved-skill-dir>/scripts/antigravity-chat-name --title-file FILE` by absolute path beside the saved `shaka` helper (or `--get` alone to read back). The script remembers the last title it applied per conversation and preserves any other title; pass `--previous-file PREV_FILE` only with a title this task previously applied (never the live title from `--get`) when a prior result reported `"state":"unsaved"`. In `agy` CLI, or if the script fails, returns `fallback`, or is refused, use the `Chat name:` line. |
+| Antigravity 2.0 | Write the title to a temporary FILE with a file tool (never shell-interpolating it) and run `<saved-skill-dir>/scripts/antigravity-chat-name --title-file FILE` by absolute path beside the saved `shaka` helper (or `--get` alone to read back). The first rename with trusted empty state replaces the current title (Antigravity auto-populates it without provenance), records what it applied per conversation, and preserves later edits; pass `--previous-file PREV_FILE` only with a title this task previously applied (never the live title from `--get`) when a prior result reported `"state":"unsaved"`. In `agy` CLI, or if the script fails, returns `fallback`, or is refused, use the `Chat name:` line. |
 | Other hosts | Use a rename tool only when the host offers one. Otherwise, use the `Chat name:` line. |
 
 Treat a declined rename as a user-chosen title and do not retry it. Claude desktop and Codex

@@ -14,6 +14,8 @@ module Shaka
       CASES = File.expand_path('../../../risk-replay', __dir__)
       # The case version both the replay and the scorer read; a new version changes only this name.
       CASE_FILE = File.join(CASES, 'v1.jsonl')
+      # The checkpoint names its reviewer as PROVIDER/FAMILY, as `post-implementation run` takes it, with --model.
+      HOSTS = { 'anthropic/claude' => 'claude-code', 'openai/codex' => 'codex' }.freeze
 
       # The parser fills in this rating when a report omits one, so it marks a missing rating, not a judgment.
       def self.rated?(result)
@@ -69,6 +71,8 @@ module Shaka
       end
 
       def completed?(result, row) = super && self.class.rated?(result)
+
+      def reviewer_values = {}
 
       def save_run(id, case_id, arm, record)
         super(id, case_id, arm, record.merge('comparison' => @comparison, 'repeat' => @repeat))

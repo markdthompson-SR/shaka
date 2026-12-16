@@ -8,9 +8,8 @@ meaning of their settings and the standard `.agents/shaka/bin/` command paths.
 The YAML field `version: 1` identifies the configuration format. It stays `1` as
 you update between 1.x releases.
 
-The `/shaka` skill (`$shaka` in Codex) and the commands you, your CI, or your
-scripts run directly keep the options and behavior that this documentation
-(the public guides at shaka.shakacode.com) describes for them:
+Shaka 1.x preserves the options and behavior documented in the public guides
+for `/shaka` (`$shaka` in Codex) and for the commands in this table.
 
 | Command | What you use it for |
 | --- | --- |
@@ -39,6 +38,17 @@ a new YAML format version. The upgrade guide for a breaking release
 will name the affected settings and show how to check the proposed changes before
 switching. Before switching, your agent can check your settings and wrapper paths
 with the target release.
+
+## Adopt required approval labels
+
+Existing settings files remain valid. To adopt [required approval labels](settings.md#mergerequired_labels),
+update the Shaka installations that deliver tasks before setting `merge.required_labels`
+or marking work `qa-required`.
+If QA previously removed a hold label, mark work items `qa-required` to use the new workflow.
+For private repositories, give the agent Contents read access to look up the QA decision before
+merge or handoff. Recording a flagged task needs Contents write access in the PR's base repository.
+Keep `hold_labels` for maintainer holds. Set `merge.required_labels` to customize which PR labels
+flagged tasks require.
 
 ## Update a branch installation
 

@@ -1,8 +1,8 @@
 # Coding agents
 
-Your coding agent supplies the model, tools, and permissions. Shaka supplies the
-workflow that checks, reviews, and explains your pull request. Install it for
-each coding agent you use. Each project keeps its own settings.
+Your coding agent uses its own model, tools, and permissions to follow Shaka's
+workflow for checking, reviewing, and explaining a pull request. Install Shaka
+for each agent you use. Each project keeps its own settings.
 
 | Coding agent | Start a task | Where to use it |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ each coding agent you use. Each project keeps its own settings.
 | GitHub Copilot | `/shaka` | Copilot CLI or VS Code Agent chat; see [Copilot setup](#github-copilot) |
 | OpenCode | `/shaka` | Use the installed skill in a session; an optional launcher is available |
 | Pi | Load the installed Shaka skill | Uses Pi's existing permissions |
+| T3 Code | Use the provider's invocation above | See [T3 Code setup](#t3-code) |
 
 Use the [installation prompt](getting-started.md#1-install-shaka), or follow
 [manual installation](manual-installation.md). On macOS, you can also
@@ -69,7 +70,9 @@ does not load Shaka twice:
   reminders, or want only the core `shaka` skill without tower skills.
 - **Native Antigravity plugin:** For a quick Antigravity-only install, run
   `agy plugin install https://github.com/shakacode/shaka` (which installs into
-  `~/.gemini/config/plugins/shaka`) and update with `agy plugin update shaka`.
+  `~/.gemini/config/plugins/shaka`). With `agy` 1.5.20, running the same
+  command again replaces the existing plugin in place. If you installed from
+  another source, repeat your original install command to keep using that source.
   `agy plugin install` bundles every skill under `skills/` (including tower
   skills), uses `SHAKA_RUBY` or `ruby` on `PATH` instead of a pinned Ruby
   record, and ships no `SessionStart` hook, so switching between `bin/install`
@@ -123,6 +126,82 @@ output; see [usage and cost](reference/usage-and-cost.md) for pricing and
 unreported fields, and [reviewer settings](settings.md#reviewlocal_review_agents)
 for how Shaka selects local reviewers and handles provider coverage or fallback.
 
+## T3 Code
+
+T3 Code runs Codex, Claude Code, Cursor/Grok Build, and Antigravity in its
+desktop app. [Install Shaka](manual-installation.md#coding-agent-options) for
+each provider you enable and start a fresh thread with that provider.
+
+For Antigravity in T3 Code, ask your agent to link Shaka using
+`--skills-dir "$HOME/.gemini/config/skills"`. In observed T3 Code Antigravity
+sessions, `agy` runs with a separate `GEMINI_HOME` directory that does not load
+`~/.gemini/config/plugins/shaka` or `~/.gemini/config/hooks.json`, and `agy`
+1.5.20 rejects `~` in `skills.json` (use an absolute path if you add a directory
+there).
+
+Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
+open **WIP Details** and read **Next action** to see who should act next.
+Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
+Shaka has no verified way to open a T3 thread from outside the app.
+
+Shaka uses manual follow-up in T3 Code. Check GitHub for new feedback.
+When the PR is labeled `awaiting-resume`, paste the prompt from **Next action**
+into the original thread. For later feedback, use the resume prompt in the
+agent’s handoff message.
+
+## Keep Claude Code from stopping with PR work owed
+
+An agent sometimes ends its turn before it finishes a PR. The description then
+describes an older commit, and the chat sits idle. Shaka's workflow tells the agent
+to run `shaka handoff` before stopping, but nothing makes it. A Claude Code Stop hook
+runs that check for the agent at the end of each turn.
+
+Ask your agent:
+
+```text
+Add Shaka's Claude Code stop hook to my user settings
+```
+
+Or add this entry yourself to the `hooks` object in `~/.claude/settings.json`,
+keeping your existing hooks:
+
+```json
+"Stop": [
+  {
+    "hooks": [
+      {
+        "type": "command",
+        "command": "/usr/bin/env -u RUBYLIB SHAKA_NOTICES=off \"$HOME/.claude/skills/shaka/scripts/shaka\" claude-stop-hook",
+        "timeout": 120
+      }
+    ]
+  }
+]
+```
+
+Start a new chat afterward. When a turn ends, the hook acts only if the chat's
+checkout is on a branch whose head Shaka recorded there, by pushing it or by
+accepting a teammate's push, and that branch has an open PR in the GitHub
+repository it is pushed to. A PR from a fork into another repository is not
+checked. The hook runs `handoff` for that PR. When work is owed, such as a stale
+description or unpushed commits, Claude Code sends the list back to the agent
+instead of ending the turn.
+
+The hook reminds the agent at most once per turn, so an item the agent can't
+settle never traps the chat. When the hook cannot find the PR, the default
+branch, or a `handoff` report, it lets the turn end. A GitHub read that fails
+inside `handoff` is listed as owed work, as it is when the agent runs `handoff`
+itself. On other branches the hook makes no GitHub calls. Cloud sessions don't
+read `~/.claude/settings.json`, so the hook covers only local Claude Code chats.
+
+## Cursor usage-hook handoffs
+
+If the outgoing chat uses Shaka’s `cursor-usage-hook` in Grok Build desktop (formerly
+Cursor), verify on its machine that the chat will stay stopped, all its hook runs have
+ended, and any PR updates they started have settled. A successful hook exit alone can
+hide a failed update. Wait if you can’t verify these conditions.
+If the recipient uses the hook, start a fresh chat to avoid retrying an earlier update.
+
 ## GitHub Copilot
 
 Ask Copilot to install Shaka, then start a new CLI session or VS Code Agent chat:
@@ -143,9 +222,10 @@ document personal skills in `~/.copilot/skills`.
 
 The installer is tested for Copilot's skills directory; a real Copilot delivery
 has not yet been validated. Shaka has no Copilot launcher, native token-usage
-reader, or Copilot local-review adapter. Local review uses a configured reviewer
-such as Codex. When none is available and the host can open a fresh chat, Shaka
-uses that chat with the implementation model as the fallback reviewer.
+reader, or Copilot local-review adapter. Local review uses a configured reviewer or a
+[machine fallback](settings.md#choose-reviewers-for-your-machine) such as Codex.
+When none is available and the host can open a fresh chat, Shaka reviews the
+change in that fresh chat with the implementation model.
 This installation is for local use; it does not install Shaka in Copilot's cloud agent.
 
 ## Cloud agents
@@ -157,6 +237,12 @@ To run Shaka in a cloud agent, such as Claude Code on the web, see
 
 See [Claude Code on the web](cloud-sessions.md#claude-code-on-the-web) for the
 setup script.
+
+### Cursor cloud agents
+
+See [Cursor cloud agents](cloud-sessions.md#cursor-cloud-agents) for the mise
+setup script. Cursor signs in as a GitHub App, so the description and
+checkpoint still need a local session.
 
 ## Give consent once
 

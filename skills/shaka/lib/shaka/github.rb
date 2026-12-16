@@ -11,12 +11,15 @@ require_relative 'review_thread'
 require_relative 'walkthrough/evidence'
 require_relative 'walkthrough/history'
 require_relative 'github/check_list'
+require_relative 'github/included_response'
 require_relative 'github/required_check_rules'
 require_relative 'github/rest_reads'
 require_relative 'github/review_evidence_reads'
 require_relative 'github/squash_comment'
 require_relative 'github/start_comment'
+require_relative 'github/timings_comment'
 require_relative 'github/walkthrough_notes'
+require_relative 'github/walkthrough_pending'
 
 module Shaka
   # The native pull-request evidence a publication decision depends on.
@@ -24,7 +27,7 @@ module Shaka
     query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) {
         pullRequest(number: $number) {
-          id number url state isDraft author { login } headRefOid baseRefName merged mergeCommit { oid }
+          id number url state isDraft body author { login } headRefOid headRefName baseRefName merged mergeCommit { oid }
           mergeStateStatus reviewDecision viewerCanMergeAsAdmin
           changedFiles additions deletions commits { totalCount }
           isInMergeQueue isMergeQueueEnabled autoMergeRequest { enabledAt }
@@ -62,7 +65,9 @@ module Shaka
     include RestReads
     include ReviewEvidenceReads
     include SquashComment
+    include TimingsComment
     include WalkthroughNotePosting
+    include WalkthroughPending
 
     attr_reader :repository, :number
 
@@ -93,17 +98,15 @@ module Shaka
       ReviewThread.resolve(self, thread_id)
     end
 
-    # Deletes an inline review comment. GitHub answers with 204 and no body, so there is no JSON to read.
-    def delete_comment(id) = capture(%W[gh api repos/#{@repository}/pulls/comments/#{positive_integer(id)} -X DELETE])
-
     # notes are the review's inline comments, as Walkthrough::Notes resolves and checks them.
     def walkthrough(head:, body:, notes: [], seam_required_checks: nil, prose: ProseLimits.new)
       body = publishable(body)
       WalkthroughText.verify_recognizable!(body, head)
-      changed_lines = ProseLimits.changed_lines(verify_head(head))
-      WalkthroughEvidence.new(self, seam_required_checks:).verify(head, body)
+      pull = verify_head(head, rest: true)
+      @walkthrough_base = pull['baseRefName']
+      WalkthroughEvidence.new(self, seam_required_checks:, pull:).verify(head, body)
       published = record_walkthrough(head, body, notes) do |html|
-        prose.verify!(html, kind: :walkthrough, changed_lines:)
+        prose.verify!(html, kind: :walkthrough, changed_lines: ProseLimits.changed_lines(pull))
       end
       published.merge('earlier_walkthroughs' => WalkthroughHistory.new(self).collapse(published))
     end
@@ -111,7 +114,7 @@ module Shaka
     def api(path, method: 'GET', fields: {}, expected: Hash, headers: [])
       argv = ['gh', 'api', path]
       headers.each { |header| argv.push('-H', header) }
-      argv.push('--method', method, '--input', '-')
+      argv.push('--method', method, '--input', '-', *IncludedResponse.flags(method, path))
       result = execute(argv, input: JSON.generate(fields))
       raise Error, 'GitHub API response has an unexpected type.' unless result.is_a?(expected)
 
@@ -133,20 +136,20 @@ module Shaka
     def reviews_path = "repos/#{@repository}/pulls/#{@number}/reviews"
 
     # Notes count toward the prose limits, so they cannot carry what the body may not.
-    def record_walkthrough(head, body, notes)
-      yield [body, *notes.map { |note| note['body'] }].map { |text| verify_rendering(text) }.join("\n")
-      created = create_walkthrough(head, body, notes)
+    def record_walkthrough(head, body, notes, &)
+      created, rendering = created_walkthrough(head, body, notes, &)
       published = review(created['id'])
       verify_review(published, created['id'], head, body)
       verify_notes(created['id'], notes)
-      verify_head(head, review_id: created['id'])
-      published
+      verify_head(head, review_id: created['id'], rest: true)
+      rendering ? published.merge('rendering' => rendering) : published
     end
 
-    def verify_head(head, review_id: nil)
+    # Only a walkthrough opts in to `rest`, which reads the head over REST where GitHub refuses GraphQL.
+    def verify_head(head, review_id: nil, rest: false)
       raise Error, 'Expected a full commit SHA.' unless head.is_a?(String) && head.match?(/\A[0-9a-f]{40}\z/)
 
-      pr = snapshot
+      pr = rest ? state_snapshot : snapshot
       return pr if pr['state'] == 'OPEN' && pr['headRefOid'] == head
 
       detail = review_id ? " Review #{review_id} was created; inspect the PR before retrying." : ''
@@ -159,13 +162,12 @@ module Shaka
       raise Error, 'Published walkthrough review did not match its commit, body, or COMMENT state.'
     end
 
-    def execute(argv, input: '', accepted: [0]) = parse_json(capture(argv, input: input, accepted: accepted))
+    def execute(argv, input: '', accepted: [0]) = parse_json(IncludedResponse.body(capture(argv, input:, accepted:)))
 
     def capture(argv, input: '', accepted: [0])
       stdout, stderr, status = @runner.call(argv, stdin_data: input)
-      detail = argv[1] == 'api' ? argv.drop(2).find { |arg| !arg.start_with?('-') } : argv[2]
       unless accepted.include?(status.exitstatus)
-        raise GraphqlRefused.for_gh(argv, "gh #{argv[1]} #{detail} failed (exit #{status.exitstatus}).", stderr)
+        raise GraphqlRefused.for_gh(argv, IncludedResponse.failure(argv, status.exitstatus, stdout), stderr)
       end
 
       utf8(stdout)

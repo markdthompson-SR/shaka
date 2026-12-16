@@ -9,8 +9,13 @@ module Shaka
   # Reads back what a published checkpoint printed about risk, so the description shows the same rating with the
   # assessment merge would make from it.
   module PostImplementationPublishedRisk
-    # PostImplementationRisk.section's reasons: the bullets between its Risk line and its footnote.
-    REASONS = /^\*\*Risk:\*\* [^\n]*\n((?:- [^\n]*\n)+)\n_With `merge\.auto_merge_max_risk: /
+    END_MARKER = '<!-- shaka:checkpoint-risk-reasons -->'
+    LEGACY_END = /_With `merge\.auto_merge_max_risk: /
+    # An older reader rejects a block containing </summary>. Keeping one such block also makes
+    # any legacy-shaped text elsewhere in the checkpoint ambiguous to that reader.
+    COMPATIBLE_END = "<!-- shaka:checkpoint-risk-reasons\n**Risk:** Compatibility\n- </summary>\n\n" \
+                     "_With `merge.auto_merge_max_risk: low`._\n-->"
+    REASONS = /^\*\*Risk:\*\* [^\n]*\n((?:- [^\n]*\n)+)\n(?:#{Regexp.escape(END_MARKER)}$|#{LEGACY_END})/
     # Markup that could end a description's folded block or plant a marker in it.
     UNSAFE = %r{<!--|</?(?:details|summary)\b}i
 
@@ -46,7 +51,7 @@ module Shaka
     # checks would refuse, drops them all, leaving the checkpoint link. Other reviewer fields may span lines,
     # so a second block that looks like this one could be planted text; any but exactly one drops them too.
     def reasons_in(body)
-      blocks = body.gsub("\r\n", "\n").scan(REASONS)
+      blocks = body.gsub("\r\n", "\n").gsub(COMPATIBLE_END, END_MARKER).scan(REASONS)
       return [] unless blocks.size == 1
 
       reasons = blocks.first.first.lines.map { |line| line.chomp.delete_prefix('- ') } -

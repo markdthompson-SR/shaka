@@ -12,10 +12,10 @@ class PublishedResultsTest < Minitest::Test
   FAILED = VALIDATE.merge('exit_code' => 1).freeze
   CODEX = { 'kind' => 'review', 'reviewer' => 'openai/codex', 'status' => 'completed', 'head' => HEAD }.freeze
   BLIND = CODEX.merge('commands' => { 'ran' => 3, 'succeeded' => 0, 'sandbox_failed' => 3 }).freeze
-  LINE = '**Validation and review:** `validate` passed; local review by openai/codex at `abcdef1`.'
+  LINE = '**Validation and review:** `validate` passed; local review by codex at `abcdef1`.'
   PLACEHOLDER = 'Agent `placeholder` text.'
   REVIEW_URL = 'https://github.com/shakacode/shaka/pull/1#issuecomment-2'
-  GAP = '**Setup gaps:** `openai/codex` could not start its sandbox, so it reviewed only the diff'
+  GAP = '**Setup gaps:** `codex` could not start its sandbox, so it reviewed only the diff'
   # A list carried from the published body renders between the Verification section and the fold.
   COMMENTS = "<!-- shaka:human-comments -->\n## Human comments\n\n1 comment · read at `abcdef1`\n\n" \
              "| From | Said | Response | Status |\n| --- | --- | --- | --- |\n| @someone | Looks good. | — | open |" \

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../error'
-require_relative '../post_implementation/risk'
+require_relative '../post_implementation/published_risk'
 require_relative 'text'
 require_relative 'review_focus_list'
 
@@ -12,6 +12,7 @@ module Shaka
   # reads it; only a description is rendered with a pull.
   module RiskReview
     HEADING = '## Risk and review'
+    GUIDANCE_OPEN = "<details>\n<summary>Risk definition</summary>"
     CHECKPOINT_URL = %r{\Ahttps://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/\d+#issuecomment-\d+\z}
     # A record body folds inside details, so it must not open or close one.
     FOLD_TAG = %r{</?(?:details|summary)\b}i
@@ -47,6 +48,24 @@ module Shaka
       ["#{HEADING}\n\n#{[*opening, *focus, *(rated ? notes(rated) : []), *record].join("\n\n")}"]
     end
 
+    def checkpoint_rating(rated, reasons)
+      heading = "#{rated.fetch('level').capitalize}.#{RiskExplanation.reason(rated)}#{reviewer_rating_note(rated)}"
+      bullets = reasons.map { |reason| "- #{reason}" }
+      bullets << "- #{PostImplementationRisk::UNREAD_FILES}" unless rated['paths_read']
+      ["**Risk:** #{heading}", *bullets, '', PostImplementationPublishedRisk::COMPATIBLE_END].join("\n")
+    end
+
+    def checkpoint_guidance(rated, auto_merge: nil)
+      return guidance(rated) unless auto_merge
+
+      [guidance(rated), "<details>\n<summary>What automatic merging would do</summary>\n\n#{auto_merge}\n\n</details>"]
+        .join("\n\n")
+    end
+
+    def guidance(rated)
+      [GUIDANCE_OPEN, RiskExplanation::DEFINITIONS.fetch(rated.fetch('level')), '</details>'].join("\n\n")
+    end
+
     def level_lines(rated)
       ["#{MARK.fetch(rated['level'])} #{level_line(rated)}", *(rated['default_areas'] ? [DEFAULT_AREAS] : [])]
     end
@@ -62,16 +81,16 @@ module Shaka
       risk if risk.is_a?(Hash) && PostImplementationRisk::LEVELS.include?(risk['level'])
     end
 
-    # Reuses the checkpoint's own sentences. A plain rating bolds the level where the action names it; a raised
-    # one keeps the area that raised it beside the bold level.
     def level_line(rated)
-      level = rated['level'].capitalize
-      heading = PostImplementationRisk.heading(rated)
-      action = PostImplementationRisk.action(rated)
-      prefix = "#{level} risk"
-      return "**#{prefix}**#{action.delete_prefix(prefix)}" if heading == "#{level}." && action.start_with?(prefix)
+      level = rated.fetch('level').capitalize
+      note = RiskExplanation.reason(rated)
+      note += reviewer_rating_note(rated).to_s if Array(rated['reasons']).empty?
+      "**#{level} risk**#{".#{note}" unless note.empty?}"
+    end
 
-      "**#{level}**#{heading.delete_prefix(level)} #{action}"
+    def reviewer_rating_note(rated)
+      rating = rated.fetch('rating')
+      " The reviewer rated this #{rating}." unless [rated.fetch('level'), 'unknown'].include?(rating)
     end
 
     def notes(rated)
@@ -119,7 +138,39 @@ module Shaka
       ["<details>\n<summary>#{summary}</summary>\n\n#{body}\n\n</details>"]
     end
 
-    private_class_method :assessment, :unrated, :level_lines, :level_line, :notes, :reasons, :reasons_label,
+    private_class_method :assessment, :unrated, :level_lines, :level_line, :reviewer_rating_note,
+                         :notes, :guidance, :reasons, :reasons_label,
                          :checkpoint, :record
+  end
+
+  # Shared risk copy for the description preview and the checkpoint.
+  module RiskExplanation
+    DEFINITIONS = {
+      'low' => 'Audit low-risk changes after they merge.',
+      'medium' => 'For medium risk, read the reasons and verification. Review the files named in the reasons.',
+      'high' => 'For high risk, check whether the verification proves the change works. Then review the code.'
+    }.freeze
+
+    module_function
+
+    def reason(rated)
+      hit = rated.fetch('areas_hit').first || rated.fetch('medium_areas_hit', []).first
+      matched_rule = " #{rule_reason(hit, rated.fetch('level'))}" if hit
+      unknown = ' The reviewer could not rate this change.' if rated['rating'] == 'unknown'
+      [matched_rule, unknown].join
+    end
+
+    def rule_reason(hit, level)
+      file = hit.fetch('path')
+      path = "`#{PostImplementationRisk.inert(file)}`"
+      area = hit.fetch('area')
+      if area == 'shaka' && Configuration::FeatureGuard.configuration?(file)
+        return "#{path} changes Shaka settings. Shaka always rates settings changes high."
+      end
+
+      "#{path} matches the `#{area}` #{level}-risk rule."
+    end
+
+    private_class_method :rule_reason
   end
 end

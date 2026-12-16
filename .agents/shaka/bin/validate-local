@@ -6,29 +6,76 @@ set -euo pipefail
 
 root=$(env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR -u GIT_PREFIX -u GIT_CEILING_DIRECTORIES git -C "$(dirname -- "$0")" rev-parse --show-toplevel) || exit $?
 base=${SHAKA_BASE_REF:-origin/main}
+
 cd "$root"
 comparison=$(git merge-base "$base" HEAD)
 
-git diff --check "$comparison" HEAD --
-git diff --cached --check HEAD --
-git diff --check --
+# Keep timing self-contained when Shaka copies this command into an older checkout.
+validation_phase() {
+  local name=$1 status=0 elapsed
+  shift
+  if [[ -z ${SHAKA_MANAGED_PHASE_LOG:-} ]]; then
+    "$@"
+    return
+  fi
+
+  (
+    # Capture Bash's elapsed time separately from both command output and the logger.
+    local stdout=3 stderr=4 TIMEFORMAT=%3R
+    { exec 3>&1; } 2>/dev/null || stdout=-
+    exec 4>&2 || stderr=-
+    elapsed=$({ time "$@" >&"$stdout" 2>&"$stderr" 3>&- 4>&-; } 2>&1) || status=$?
+    # Bash can print a closed-descriptor diagnostic before the elapsed time.
+    elapsed=${elapsed##*$'\n'}
+    if [[ "$elapsed" =~ ^([0-9]+)[.,]([0-9][0-9][0-9])$ ]]; then
+      env -u RUBYLIB ruby --disable-rubyopt -rjson -e '
+        log, phase, duration = ARGV
+        flags = File::WRONLY | File::APPEND
+        flags |= File::NONBLOCK if File.const_defined?(:NONBLOCK)
+        flags |= File::NOFOLLOW if File.const_defined?(:NOFOLLOW)
+        begin
+          File.open(log, flags) do |file|
+            stat = file.stat
+            if stat.file? && stat.nlink == 1
+              file.puts JSON.generate("phase" => phase, "duration_ms" => Integer(duration))
+            end
+          end
+        rescue SystemCallError => error
+          warn "Could not append to the validation phase log: #{error.message}"
+        end
+      ' "$SHAKA_MANAGED_PHASE_LOG" "$name" "$((10#${BASH_REMATCH[1]} * 1000 + 10#${BASH_REMATCH[2]}))" || :
+    fi
+    exit "$status"
+  )
+}
+
+check_tracked_whitespace() {
+  git diff --check "$comparison" HEAD -- || return
+  git diff --cached --check HEAD -- || return
+  git diff --check --
+}
+validation_phase whitespace check_tracked_whitespace
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 inventory=$scratch/inventory
 errors=$scratch/errors
-git ls-files --others --exclude-standard -z >"$inventory"
-while IFS= read -r -d '' path; do
-  # Git lists an embedded checkout as a directory; it has no file to check.
-  [[ "$path" != */ ]] || continue
-  # Exit status 1 means only that the new file differs from /dev/null; whitespace problems add 2.
-  status=0
-  git diff --no-index --check -- /dev/null "./$path" 2>"$errors" || status=$?
-  if [[ "$status" -ne 1 || -s "$errors" ]]; then
-    cat "$errors" >&2
-    exit 1
-  fi
-done <"$inventory"
+check_untracked_whitespace() {
+  local path status
+  git ls-files --others --exclude-standard -z >"$inventory" || return
+  while IFS= read -r -d '' path; do
+    # Git lists an embedded checkout as a directory; it has no file to check.
+    [[ "$path" != */ ]] || continue
+    # Exit status 1 means only that the new file differs from /dev/null; whitespace problems add 2.
+    status=0
+    git diff --no-index --check -- /dev/null "./$path" 2>"$errors" || status=$?
+    if [[ "$status" -ne 1 || -s "$errors" ]]; then
+      cat "$errors" >&2 || return
+      return 1
+    fi
+  done <"$inventory"
+}
+validation_phase whitespace check_untracked_whitespace
 
 # validate handles a documentation-only change, running only the tests that name a changed page.
 # As in validate, the base copy of the classifier decides. Without exec, the trap removes the
@@ -41,8 +88,8 @@ fi
 
 unset RUBYOPT RUBYLIB
 export BUNDLE_GEMFILE="$root/Gemfile"
-ruby bin/check-docs-navigation
-bundle exec ruby bin/run-tests --changed "$base"
+validation_phase docs-navigation ruby bin/check-docs-navigation
+validation_phase tests bundle exec ruby bin/run-tests --changed "$base"
 
 git diff --name-only --no-renames -z "$comparison" -- >"$inventory"
 git ls-files --others --exclude-standard -z >>"$inventory"
@@ -51,11 +98,11 @@ while IFS= read -r -d '' path; do
   case "$path" in
     # Changing or deleting RuboCop's settings or gems can make any file offend.
     .rubocop.yml | */.rubocop.yml | Gemfile | Gemfile.lock | .ruby-version)
-      bundle exec rubocop
+      validation_phase rubocop bundle exec rubocop
       exit
       ;;
   esac
   # ruby-check skips deleted paths.
   changed+=("$path")
 done <"$inventory"
-((${#changed[@]} == 0)) || bundle exec ruby bin/lefthook/ruby-check lint "${changed[@]}"
+((${#changed[@]} == 0)) || validation_phase rubocop bundle exec ruby bin/lefthook/ruby-check lint "${changed[@]}"

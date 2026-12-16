@@ -39,9 +39,9 @@ with the task owner and does not delay that handoff.
    verified final report appears. This ownership delays task completion, not merge:
    existing merge authority may merge after its required gates pass, but the owner
    remains active and handles a later optional result under [Reviews after merge](review.md#reviews-after-merge).
-4. If a fix changes the head, discard stale review and validation evidence. Re-run
-   affected checks and repository validation, obtain or verify required review for
-   the new head, reread native threads, and refresh the walkthrough. Return to step 1
+4. If a fix changes the head, follow Verify to select validation and handle earlier
+   evidence. Obtain or verify required review for the new head, reread native
+   threads, and refresh the walkthrough. Return to step 1
    and repeat this procedure for the new head, starting a new wait budget, before
    completing the task.
 
@@ -67,9 +67,9 @@ user-requested review gate still blocks readiness until it completes or the auth
 that set it changes the requirement. Do not turn a pending result into a completed
 one or create an automatic issue, monitor, or heartbeat.
 
-Check names, status, conclusion, submitted-review state, and approval state are
-metadata rather than review prose and remain readable under the public-prose rule.
-They can establish native gates but cannot verify a withheld report body. When a
+The public-prose rule lets you read check names, status, conclusion,
+submitted-review state, and approval state as metadata.
+These fields can establish native gates but cannot verify a withheld report body. When a
 required or user-requested review gate depends on withheld prose, retain its link and
 route it to a trusted maintainer for screening and handling; readiness remains blocked
 until that happens or the authority that set the gate changes it.

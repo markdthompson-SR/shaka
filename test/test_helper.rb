@@ -19,10 +19,15 @@ end
 ENV['SHAKA_CALL_LOG'] = 'off'
 # A runner a test spawns must not report its fixtures' failures into the validation run's own phase log.
 ENV.delete('SHAKA_PHASE_LOG')
+ENV.delete('SHAKA_MANAGED_PHASE_LOG')
 # This checkout is not the developer's linked installation, so every spawned call would say so.
 ENV['SHAKA_NOTICES'] = 'off'
 # A suite run from an Antigravity chat would add that host to every fixture's own, making each ambiguous.
 ENV.delete('ANTIGRAVITY_CONVERSATION_ID')
+# The suite's standalone fixtures also need to run independently of the orchestration host.
+%w[T3CODE_THREAD_ID T3CODE_DESKTOP_HOST_SCOPE T3CODE_CLI_PATH T3_ACP_MCP_ENDPOINT].each do |key|
+  ENV.delete(key)
+end
 # Background maintenance outlives a fixture repository and races Dir.mktmpdir's cleanup.
 # Trial preparation refuses an inherited GIT_CONFIG_PARAMETERS, so a generated global config
 # carries the setting after including the files Git would have read, in Git's own order.
@@ -146,4 +151,14 @@ def write_personal_wip(home, wip)
   FileUtils.mkdir_p(File.dirname(path))
   File.write(path, YAML.dump('version' => 1, 'wip' => wip))
   path
+end
+
+# The argv that starts the extensionless sh or Ruby SCRIPT. Windows ignores its shebang, so there
+# Git for Windows' sh execs it, found and started as evidence run starts a repository command;
+# elsewhere it is SCRIPT.
+def script_command(script)
+  Shaka::ExecutableFile.script_command(script, shell: lambda {
+    require 'shaka/evidence/timed_check'
+    Shaka::Evidence::TimedCheck.git_shell(Dir.tmpdir)
+  })
 end

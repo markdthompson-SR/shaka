@@ -18,6 +18,11 @@ version: 1
 # `rule` when that span does not read as a sentence on its own, as half of "Never A or B"
 # does not. A clause added to a sentence an entry already quotes is not detected either.
 rules:
+  - id: qa-task-selection
+    phase: intake
+    quote: Determine QA for this task at intake.
+    enforced_by: agent
+    note: The agent reads the prompt and tracker and records a required task on the PR. Ruby confirms the PR-specific Git ref.
   - id: startup-task-readback
     phase: intake
     quote: >-
@@ -121,12 +126,12 @@ rules:
       `--force-with-lease` on the accepted head, so Git refuses a push that lands after the check.
   - id: local-review-cap-push
     phase: verify
-    quote: Do not push unless the user chooses to.
+    quote: Do not push unresolved defects at a limit unless the user chooses to.
     enforced_by: agent
     note: >-
-      `review run --ledger` refuses another round at the trusted cap with failure_stage round_cap.
-      The ledger saves that cap for the visible publication warning. Nothing intercepts Git push
-      or verifies the user's choice; the agent stops and tells the user about unresolved defects.
+      `review run --ledger` refuses starts beyond a configured round cap or authorized task
+      budget with failure_stage round_cap. The agent checks external limits, judges progress
+      and stops before push. Ruby neither intercepts Git push nor verifies the user's choice.
   - id: post-implementation-conclusion
     phase: finish
     quote: >-
@@ -179,11 +184,14 @@ rules:
     note: >-
       The owner supplies and judges the disposition. Ruby validates a supplied disposition's
       vocabulary, head, reason, and any next action, requires a next action except for Merge,
-      rejects Merge against a blocking conclusion or a concern without a recorded
+      rejects Merge against Do not merge, against Simplify/reframe without a recorded
+      `verdict_override` decision, or against a concern without a recorded
       `accepted_concerns` decision, accepts Merge after maintainer decision unless the verdict is
       Do not merge, refuses a description without decisions while its waiting banner names the
       current head, refuses open decisions while this head's checkpoint recommends Merge and the
-      reverse unless that banner answers them,
+      reverse unless that banner answers them, refuses merge readiness in `attention --state merge`,
+      `handoff` (under `awaiting-merge-approval`), `shaka/evidence` (unless skipped or exempt),
+      and `merge` while a merge warning banner or open decisions remain,
       and publishes other dispositions through the existing blocked attestation. It does not
       infer merge authority, evaluate free-form prose, close a PR, or require the optional field.
   - id: post-implementation-merge-blocker
@@ -318,7 +326,7 @@ rules:
       making them match.
   - id: effort-justification
     phase: plan
-    quote: waiting and tool failures do not by themselves justify more
+    quote: Waiting and tool failures alone do not justify raising effort
     enforced_by: agent
     note: >-
       Grading a scope, risk, and effort assessment needs a model. `recommendation` renders the
@@ -417,7 +425,9 @@ rules:
     enforced_by: agent
     note: >-
       The runner preserves requested settings and reports explicit account model refusals.
-      It performs no fallback; the agent obtains the user's choice before another invocation.
+      It performs no fallback. It reports skip_evidence confirmed only while this machine's
+      reviewer list has another fallback, which counts as the user's choice; otherwise the agent
+      obtains the user's choice before another invocation.
   - id: reviewer-unavailability-evidence
     phase: verify
     quote: >-
@@ -564,7 +574,7 @@ rules:
     enforced_by: agent
     note: >-
       `WalkthroughEvidence` requires one commit-pinned link to a changed file and the names of
-      completed required and review checks. It never compares the walkthrough with the diff, so
+      completed required and review checks other than `shaka/evidence`. It never compares the walkthrough with the diff, so
       an unexplained file or text carried over from an earlier walkthrough passes. Listing the
       changed files a walkthrough never links would be an affordable detector. `ProseLimits`
       refuses long sentences and paragraphs; the per-step line links the delivery guide asks for
@@ -728,8 +738,8 @@ rules:
       merge-ready handoff until the feedback is assessed
     enforced_by: reported
     detector: >-
-      While `awaiting-merge-approval` is set and `handoff` owes an answer on a review thread,
-      it exits 2 with an item telling the agent to run `attention --state none` and
+      While `awaiting-merge-approval` or managed `awaiting-qa` is set and `handoff` owes an answer on a review thread,
+      it exits 2 with an item telling the agent to run `attention --state none` with trusted settings and
       withdraw the handoff before working on actionable feedback, even when no code changes, or to
       settle non-actionable feedback with a reply alone. Ruby does not judge which feedback is actionable. It counts the threads the
       settled-resolution entry describes, and in a public repository only those whose authors
@@ -833,14 +843,6 @@ rules:
       whether a user confirmed that head, or whether a rebase changed behavior, so passing the
       flag honestly is the agent's alone. The scan does not reach this rule, which restricts
       with "only for".
-  - id: merge-limits-handoff-label
-    phase: finish
-    quote: Label that handoff `awaiting-merge-approval` with `attention --state merge`
-    enforced_by: agent
-    note: >-
-      Nothing checks which label an agent applies. `attention --state answer` labels an
-      over-limits handoff as readily as `--state merge`, and `handoff` accepts either as the one
-      attention label.
   - id: named-merge-approver
     phase: finish
     quote: Comment trust alone grants no approval.

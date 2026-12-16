@@ -1,8 +1,8 @@
 # Writing preferences
 
-Shaka's installed skill provides default writing guidance
-for PR descriptions, code walkthroughs, and review replies. Installing Shaka does
-not create or edit `AGENTS.md`, and these defaults work without that file.
+The installed Shaka skill gives your agent default guidance for PR descriptions,
+code walkthroughs, and review replies. The defaults work without `AGENTS.md`.
+The installer leaves that file alone.
 
 For a task, tell the agent how you want it to write:
 

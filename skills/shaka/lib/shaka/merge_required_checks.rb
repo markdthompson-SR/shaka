@@ -20,6 +20,11 @@ module Shaka
       gate
     end
 
+    # UNSTABLE can hide a new failure when Auto accepted a base failure. The consent check takes time.
+    def recheck_auto_gates
+      verify_gate if @auto && (@base_failures || @label_approval)
+    end
+
     # confirmed_head names the head a user told the agent to merge knowing no check gates it.
     def verify_checks(checks, head: nil, confirmed_head: nil)
       verify_all_checks(@github.checks, checks) if @auto
@@ -77,6 +82,49 @@ module Shaka
 
     # What the last check read excused as base failures, so the result names the base commit it verified.
     def base_failure_evidence = @base_failures ? @base_failures.evidence : {}
+
+    def verify_snapshot(pull, initial_target = nil, final: false)
+      @target.verify_identity!(pull)
+      initial_target&.validated!(pull, @github)
+      verify_native_state(pull)
+      @target.verify_hold_and_limits!(pull) if final
+    end
+
+    def verify_native_state(pull)
+      verify_submission_mode(pull)
+      unless pull['isInMergeQueue']
+        verify_merge_state(pull, CiReviewWait.allowed_merge_states(merge_state_wait, pull['isMergeQueueEnabled']))
+      end
+
+      verify_review_state(pull)
+    end
+
+    def verify_submission_mode(pull)
+      queue_enabled, in_queue = pull.values_at('isMergeQueueEnabled', 'isInMergeQueue')
+      verify_queue_state(pull, queue_enabled, in_queue)
+      return if in_queue || (pull.key?('autoMergeRequest') && pull['autoMergeRequest'].nil?)
+
+      raise Error, 'Existing or unknown delayed auto-merge blocks immediate merge'
+    end
+
+    def verify_queue_state(pull, queue_enabled, in_queue)
+      booleans = [true, false]
+      raise Error, 'Merge queue state is unknown' unless booleans.include?(queue_enabled) && booleans.include?(in_queue)
+      raise Error, 'Merge queue state is inconsistent' if in_queue && !queue_enabled
+      raise Error, 'Merge queue state is inconsistent' unless in_queue || pull.fetch('mergeQueueEntry', false).nil?
+    end
+
+    def verify_merge_state(pull, allowed)
+      return if allowed.include?(pull['mergeStateStatus'])
+
+      raise Error, "GitHub merge state is not #{allowed.join(' or ')}: #{pull['mergeStateStatus'].inspect}"
+    end
+
+    def verify_review_state(pull)
+      return if pull.key?('reviewDecision') && [nil, 'APPROVED'].include?(pull['reviewDecision'])
+
+      raise Error, 'Required reviews are not satisfied or their state is unknown'
+    end
 
     def passing_check?(check) = RequiredChecks.passing?(check)
   end

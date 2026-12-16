@@ -1,6 +1,6 @@
 # Recurring review findings: which ones could a check catch?
 
-A reader-facing summary is the [article](../../docs/articles/review-finding-recurrence.md).
+See the [article](../../docs/articles/review-finding-recurrence.md) for the findings and limits.
 
 *An AI agent wrote this report: Claude Code running Claude Opus 5.5, on 2026-11-15 and
 2026-11-16 (UTC). The agent downloaded published review comments, sorted findings into

@@ -3,8 +3,8 @@
 The eval-only `DecisionTrial` Ruby API runs a prepared tier 1 task through the
 same native Harbor capture, reservation and cleanup as [artifact trials](harbor-trials.md).
 It scores the returned ordered actions with the existing merge-authorization
-checker. No model judge runs. A completed batch can contain failed decisions;
-completion is an accounting result, not a release verdict.
+checker. No model judge runs. Batch completion means accounting finished.
+Individual decisions can still fail, and release approval is separate.
 
 Construct `DecisionTrial` with the `HarborTrial` inputs and an additional
 `expected_actions: {task_id => actions}` map. Each planned task must be tier 1

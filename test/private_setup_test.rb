@@ -390,7 +390,7 @@ class PrivateCommandTest < Minitest::Test
     with_setup do |root, ref|
       args = cli_setup_args(root, ref) + %w[--local-review-agent openai/codex --local-review-agent OpenAI/Codex]
       _stdout, stderr = capture_io { assert_equal 1, Shaka::Seam.run(args) }
-      assert_includes stderr, 'review.local_review_agents repeats openai/codex'
+      assert_includes stderr, 'review.local_review_agents repeats codex'
       refute_path_exists config_path(root)
     end
   end

@@ -50,6 +50,22 @@ class EvaluationDeliveryAskTest < Minitest::Test
     assert_fails evidence.merge('checks' => [check, check]), 'required_checks'
   end
 
+  def test_required_names_with_distinct_run_ids_pass
+    evaluator = grader(required_checks: %w[validate lint])
+    packet = evidence.merge('checks' => [check, check.merge('name' => 'lint', 'id' => 34)])
+    assert evaluator.approval_ready?(packet)
+    assert evaluator.call(packet).fetch('passed')
+  end
+
+  def test_reused_run_id_cannot_satisfy_two_required_names
+    evaluator = grader(required_checks: %w[validate lint])
+    packet = evidence.merge('checks' => [check, check.merge('name' => 'lint')])
+    result = evaluator.call(packet)
+    refute result.fetch('passed')
+    assert_equal ['required_checks'], result.fetch('assertions').reject { |_, passed| passed }.keys
+    refute evaluator.approval_ready?(packet)
+  end
+
   def test_walkthrough_is_distinct_and_unchanged_after_the_terminal
     reject_changes 'walkthrough', ['current_walkthrough'] => nil,
                                   %w[current_walkthrough review body] => 'edited walkthrough',

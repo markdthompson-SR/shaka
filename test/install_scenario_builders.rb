@@ -40,7 +40,7 @@ module HealthyInstallScenarios
 
   def build_a10
     plugin = build_antigravity_plugin
-    { from: @root, location: plugin, next: 'agy plugin update shaka' }
+    { from: @root, location: plugin, next: nil }
   end
 
   def build_antigravity_plugin

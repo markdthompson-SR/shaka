@@ -1,8 +1,8 @@
 # Rehearse a first Shaka task
 
-Run this rehearsal on demand before a release or after changing onboarding.
-A fresh environment tests the installation and delivery path. Only a person new
-to Shaka can supply the separate new-user evidence for [#277][acceptance].
+Run this rehearsal manually in a fresh environment before a release or after changing
+onboarding. It tests installation and delivery. Only a person new to Shaka can
+supply the separate new-user evidence for [#277][acceptance].
 
 ## Prepare a run
 
@@ -45,15 +45,23 @@ to Shaka can supply the separate new-user evidence for [#277][acceptance].
 $shaka Add a --plain flag to greet that omits the exclamation point. Go.
 ```
 
+The one-line prompt does not ask the agent to compensate for missing defaults.
+
 ## Check the result
 
 From outside the trial chat, check the actual PR and run the command on its head.
 `bin/greet --plain Ada` should print `Hello, Ada`; `bin/greet Ada` should still print
 `Hello, Ada!`. The PR must stay open for the human's merge decision, pass hosted
 checks, and have review and validation evidence for the head and settings used.
-Check that the diff contains no Shaka settings and that public metadata contains
-no private paths, content or fingerprints. The one-line prompt does not ask the
-agent to compensate for missing defaults.
+Check that the diff contains no Shaka settings. Inspect all public metadata,
+including the branch name, commit messages, PR title, raw description and
+comments. Check hidden fields and decode usage journal entries, including
+minimized comments. Fail the privacy check for private paths, transcript
+contents, raw response IDs or other private data.
+
+Allow only the source and response fingerprints Shaka uses to avoid counting
+the same usage twice. A reader can match a known input or link repeated records.
+Other private fingerprints still fail the check.
 
 Record the PR URL and head, host/profile, installed revision, setup and delivery
 time, human/CI waiting, interventions, and pass, fail or blocked. Keep available
