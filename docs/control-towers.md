@@ -144,7 +144,8 @@ from the PR's **WIP Details** and asks you to confirm it has stopped. It then gi
 you a Shaka prompt to start in a new chat. The new chat records itself as the
 owner and continues the work. If the old owner reappears before that claim, the
 new chat stops instead of racing it. The tower confirms the new owner and
-follows the PR.
+follows the PR. Your merge choice and any [hold label](settings.md#mergehold_labels)
+carry over, so a held PR stays held.
 
 ## Follow the work
 
