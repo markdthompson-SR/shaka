@@ -21,8 +21,10 @@ rare. Scoring is a blind human comparison of reports, which a check cannot do.
 
 ## Run the paired review
 
-Use this pilot on macOS. Codex CLI 0.170.0 passed the isolation check, and
-0.172.0 completed subscription-backed control replays. See the
+Use this pilot on macOS. Codex CLI 0.170.0 passed an earlier isolation check.
+Codex CLI 0.172.0 completed earlier subscription-backed control replays, then
+failed the isolation check on macOS in [#1376](https://github.com/shakacode/shaka/issues/1376).
+Use the preflight result for your current host and CLI. See the
 [Linux qualification results](#linux-qualification) before trying another host.
 
 Sign in to `claude` with your Claude subscription or to `codex` with ChatGPT.
@@ -32,9 +34,10 @@ gives Codex a temporary home containing only the login file. Codex replay
 requires a CLI with named permission profiles and starts with a dummy-file
 check. The reviewer commands can read the fixture and basic OS files. The
 profile blocks reads of the login and earlier transcripts and disables command
-network access. If the dummy-file check fails, the replay stops before
-reserving budget. The same helper runs both arms through `shaka review run`
-with the full diff. Results stay local.
+network access. If the dummy-file check fails, the diagnostic identifies the
+first failed check and replay stops before copying the login file or reserving
+budget. The same helper runs both arms through `shaka review run` with the full
+diff. Results stay local.
 
 Fetch the public PR refs holding the frozen commits:
 
