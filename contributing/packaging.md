@@ -83,7 +83,7 @@ destination, remove only the known pilot symlinks, then run the new version's
 installer. Do not remove a foreign directory or silently repoint another skill.
 You can retain the prior gem version and relink it for rollback.
 
-Remove the pilot `shaka`, `mct`, `rct`, `mct-claude`, `rct-claude`, `mct-antigravity`, and `rct-antigravity` skill links before uninstalling the
+Remove the pilot `shaka`, `mct`, `rct`, `mct-claude`, `rct-claude`, `mct-antigravity`, `rct-antigravity`, `mct-t3`, and `rct-t3` skill links before uninstalling the
 version they point to. For the
 isolated packaging check above:
 

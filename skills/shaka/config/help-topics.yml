@@ -125,6 +125,7 @@ topics:
       - "Codex: $mct in a master chat, then $rct in each repository chat"
       - "Claude Code: /mct-claude in a master chat, then /rct-claude in each repository chat"
       - "Antigravity: /mct-antigravity in a master chat, then /rct-antigravity in each repository chat"
+      - "T3 Code: /mct-t3 ($mct-t3 in Codex) in a master thread, then /rct-t3 ($rct-t3 in Codex) in each repository thread"
     url: https://github.com/shakacode/shaka/blob/main/docs/control-towers.md
     aliases: [control-towers, mct, rct]
 

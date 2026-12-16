@@ -17,7 +17,8 @@ module Shaka
                  '--branch NAME' => :branch, '--release VERSION' => :release, '--skills-dir DIR' => :skills_dir }.freeze
       TOWERS = { '--with-mct' => ['mct'], '--with-rct' => ['rct'],
                  '--with-claude-towers' => %w[mct-claude rct-claude],
-                 '--with-antigravity-towers' => %w[mct-antigravity rct-antigravity] }.freeze
+                 '--with-antigravity-towers' => %w[mct-antigravity rct-antigravity],
+                 '--with-t3-towers' => %w[mct-t3 rct-t3] }.freeze
 
       def initialize(source, program: 'bin/install', packaged_release: nil)
         @source = source

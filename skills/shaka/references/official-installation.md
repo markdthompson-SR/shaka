@@ -79,9 +79,12 @@ For a native Antigravity plugin install instead of `bin/install`, use `agy plugi
 (see [Antigravity setup](https://github.com/shakacode/shaka/blob/main/docs/coding-agents.md#antigravity));
 keep `bin/install` when Codex and Antigravity share `~/.agents/skills`.
 Add `--with-mct` for the Codex master, `--with-rct` for its repository tower,
-`--with-claude-towers` for Claude towers, or `--with-antigravity-towers` for
-Antigravity towers. Codex flags are independent; both
-may be selected. Default installation includes only Shaka.
+`--with-claude-towers` for Claude towers, `--with-antigravity-towers` for
+Antigravity towers, or `--with-t3-towers` for T3 Code towers. Select both Codex
+flags to install both Codex towers. Default `bin/install` includes only Shaka;
+the native Antigravity plugin (`agy plugin install`) bundles every skill under
+`skills/`, and `/mct-t3` / `/rct-t3` stop with `host session tools are unavailable`
+outside T3 Code.
 If an older installer lacks a tower flag, update Shaka first, then run
 `bin/install` to select that tower.
 Use installer-owned or root-owned protected files and directories, without group

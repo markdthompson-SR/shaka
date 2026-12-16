@@ -5,7 +5,7 @@ require_relative 'test_helper'
 class InstallReferenceLinksTest < Minitest::Test
   def test_local_skill_links_stay_inside_the_copied_skills
     skills = File.expand_path('../skills', __dir__)
-    %w[shaka rct mct mct-claude rct-claude mct-antigravity rct-antigravity].each do |name|
+    %w[shaka rct mct mct-claude rct-claude mct-antigravity rct-antigravity mct-t3 rct-t3].each do |name|
       assert_skill_links(skills, name)
     end
   end

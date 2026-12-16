@@ -151,8 +151,9 @@ unlink "$HOME/.agents/skills/shaka"
 ```
 
 Use the appropriate directory for other environments. If the installation includes tower skills,
-inspect and remove their links too: `mct` and `rct`, `mct-claude` and `rct-claude`,
-or `mct-antigravity` and `rct-antigravity`.
+inspect and remove their links too. The tower pairs are `mct` and `rct`,
+`mct-claude` and `rct-claude`, `mct-antigravity` and `rct-antigravity`,
+and `mct-t3` and `rct-t3`.
 Preserve unrelated files. Removing skill links leaves repositories and PRs intact.
 After every Shaka link in that skills directory is removed and no install is
 running, remove its `.shaka-install.lock` file too.
