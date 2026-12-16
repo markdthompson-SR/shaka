@@ -206,9 +206,10 @@ in that thread again.
 | Repository tower | Task selection, existing-owner reconciliation, sequencing, and follow-through | Each selected task has one accountable delivery owner and a verified result or blocker |
 | Shaka delivery owner | Intake, implementation, checks, review, walkthrough, and authorized merge or handoff | The PR's current revision, validation, independent review when required, and actual final state |
 
-The RCT can own one bounded task it starts. When a separate chat already owns the
-work, continue through that chat. When a maintainer asks the RCT to take over
-an open PR, follow [transfer an open PR](#transfer-an-open-pr).
+The RCT can be the delivery owner for one bounded task. If a separate task
+already owns the work, continue there; the RCT follows its result instead of
+also editing or merging its PR. When the maintainer asks the RCT to take over an
+open PR, follow [take over an open PR](#take-over-an-open-pr). An idle icon, an old comment, or a title is not proof that work is abandoned.
 
 Keep requirements in their original issue or tracker and delivery evidence on
 GitHub. A private portfolio page may link to them; do not copy private priorities,
@@ -234,9 +235,9 @@ implementation, or change merge authority because it found work. Reconcile
 existing owners, explicit pauses, and active PRs before admitting new work.
 When that assignment or request arrives, refresh live ownership again where the
 host exposes it before starting Shaka.
-If another owner now holds the candidate, report it and wait for the maintainer's
-decision before starting a delivery. Each selected delivery continues through the
-installed Shaka skill with one accountable owner. Before starting it, follow
+If another owner now holds the candidate and the user has not explicitly transferred
+ownership to this task, report it and wait for the user's decision instead of starting
+a second writer. Each selected delivery continues through the installed Shaka skill with one accountable owner. Before starting it, follow
 [keep one owner per branch](#keep-one-owner-per-branch), in Claude Code also
 [start a delivery in Claude Code](#start-a-delivery-in-claude-code), in Antigravity
 [start a delivery in Antigravity](#start-a-delivery-in-antigravity), and in T3 Code
@@ -303,17 +304,15 @@ assigns or requests that task. Before creating a conversation:
    without a work item) checks both open PRs and remote branches for that exact
    repository with trusted branch naming, full pagination, and capped-inventory
    refusal. If `origin` is absent or any of those values differs from the verified
-   default-branch settings, stop automatic launch and report the mismatch.
-   For a new delivery, give the user the prepared `/shaka` prompt to start
-   the chat. For a takeover, the mismatch blocks manual start too.
-   If `claim` or `list` fails, `list` does not
-   return `complete: true`, or `claim` reports REST `unknownFields`, stop and
-   report the unverified fields. If `claim` reports `collision: true` or
-   the host lists an existing owner, report the matching branch, PR, and conversation
-   links and wait for a maintainer decision. For an authorized takeover after
-   confirmed release, the expected PR, branch, and released conversation are
-   permitted matches. Keep the claim result and launch the new chat to adopt that PR.
-   A different match or an unreleased owner still blocks launch.
+   default-branch settings, stop automatic launch and give the user the prepared
+   `/shaka` prompt so they can open and start the delivery chat themselves. If `claim` or `list` fails, `list` does not return `complete: true`,
+   or `claim` reports REST `unknownFields`, stop and report the unverified fields
+   rather than launching a conversation. If `claim` reports `collision: true`
+   (including a branch-only hit with no PR yet) or an active conversation already
+   owns the task, report the matching branch, PR, and `conversation://<id>` links
+   and wait for the user's decision instead of starting a second writer. To take
+   over an existing open PR, follow [take over an open PR](#take-over-an-open-pr)
+   instead of launching a conversation.
 2. Write the standalone task prompt to a temporary file with a file tool (never
    shell-interpolating it): the `/shaka` invocation with the issue or PR URL (or
    the approved task description for a sentence-only task), verified checkout path,
@@ -333,13 +332,14 @@ assigns or requests that task. Before creating a conversation:
   --title-file TITLE_FILE --project-id PROJECT_ID --tag shaka --tag issue-N
 ```
 
-Pass `--model MODEL` only when the user explicitly requested a model. If a
-failed `create` leaves startup uncertain, including on `request_failed`,
-`invalid_response`, or a server error, rerun `antigravity-towers list` to report any matching
+Pass `--model MODEL` only when the user explicitly requested a model. If `create`
+returns an uncertain transport or parse error (`request_failed` or
+`invalid_response`), rerun `antigravity-towers list` to report any matching
 conversation that may have been created, stop without automatically retrying
 `create`, and let the user verify before retrying. Report the
 created conversation's clickable `conversation://<id>` deep link, title, and live
-`run_state`. Follow progress with `antigravity-towers get --id ID`
+`run_state`. A launched delivery conversation owns its task and PR under the
+workflow's delivery-agent rule; follow progress with `antigravity-towers get --id ID`
 and live GitHub checks (`shaka pr`), and never edit, push, or merge an owned PR from
 the tower. Because `ConversationService` does not post into an existing sibling
 conversation, ask the user to steer or resume an active delivery chat via its
@@ -401,74 +401,34 @@ launching is deferred until live cross-provider coordination is established.
 ## Keep one owner per branch
 
 Each delivery's branch and PR have one writer: the session or delivery agent that
-owns them. An idle icon, old activity, or a title is insufficient evidence of
-abandonment. The tower does not push to an owned PR, including in response to CI or
+owns them. The tower does not push to an owned PR, including in response to CI or
 review events; it relays the event to the owner. Before relaying a maintainer
 decision, ask the owner for its current state, because the maintainer may already
 have answered there. When a chip session's review ledger needs a human decision
 recorded in that session, ask the maintainer to answer there instead of relaying it.
-When a Claude Code delivery agent stops with an unfinished PR, recheck ownership
-and offer to resume its PR in a fresh session chip using the transfer procedure below.
-In Antigravity, direct the user back to the owning `conversation://<id>` chat for a
-resume. Use the transfer procedure when the maintainer requests a replacement.
+In Claude Code, when a delivery agent has stopped, as it does when the tower chat
+ends, recheck ownership and offer a chip that resumes its PR; that session becomes
+the owner. In Antigravity, direct the user back to the owning `conversation://<id>`
+chat so they can resume it there, and launch a replacement only after explicit
+ownership transfer.
 
-## Transfer an open PR
+## Take over an open PR
 
-When a maintainer asks the RCT to take over an open PR, assign the existing
-branch and PR to a fresh, dedicated Shaka delivery chat. The RCT coordinates
-the transfer and follows the result. Only the delivery chat writes to the
-branch and PR.
+When the maintainer asks the RCT to take over an open PR, a fresh chat running
+Shaka's [takeover procedure](delivery.md#recover-an-unfinished-pr) becomes its
+owner, and the RCT follows the result. In T3 Code, follow
+[start a delivery in T3 Code](#start-a-delivery-in-t3-code) instead.
 
-1. Verify the repository, live PR branch and head, and previous owner from WIP
-   Details and any available host session records. Obtain maintainer confirmation
-   that the prior owner has stopped or released the work before the new chat writes.
-   If the previous owner's tag is unavailable, the successor's tag must be
-   withheld, or the host cannot read the new chat's claim, stop before launch
-   and report the verification blocker.
-2. Prepare a standalone Shaka prompt with the verified repository and checkout,
-   PR URL, branch and live head, verified previous owner's tag and confirmation
-   of that owner's release, unfinished work, evidence, and existing pauses and
-   merge constraints. Tell the new chat to recheck the live head and follow
-   [Shaka takeover](delivery.md#recover-an-unfinished-pr). Immediately before its
-   first branch or PR write, the new chat rereads live WIP Details. After local
-   branch preparation, reread WIP Details again immediately before publishing
-   the claim. At each check, proceed only when the live owner matches the
-   verified owner and tag whose release the maintainer confirmed. If the owner
-   changed, is missing, or cannot be verified, stop without claiming and report
-   the blocker, even if the head is unchanged. The final read narrows the gap
-   before the write. It does not lock ownership between those operations.
-   The delivery chat owns implementation, validation, review, and the PR. Tell
-   it to leave WIP Details available and wait for verified transfer before
-   submitting a merge, even under Auto. Preserve any merge hold. Under Ask,
-   merge requires a separate maintainer decision.
-3. In Codex, use native chat creation in the verified repository and read back
-   the new chat. In Claude Code, [offer a session chip](#start-a-delivery-in-claude-code)
-   and wait for host confirmation that the maintainer started it. In Antigravity,
-   follow [tracked conversation launch](#start-a-delivery-in-antigravity),
-   including its authorized-takeover collision and uncertain-launch rules.
-4. Have the new chat report its new owner tag and accepted revision in that
-   session after publishing WIP Details and the takeover comment. Read the
-   report from the confirmed session. Verify that the tag differs from the
-   previous owner's tag and match it and the revision to live WIP Details and
-   the PR head. Match the chat link to the confirmed
-   session when one is published. If the link is unavailable or withheld under
-   the WIP rules, use the report from the confirmed session and the live tag
-   and revision.
-   If the head advances, get the current claim from the same chat and reread
-   WIP Details. In Antigravity, ask the maintainer to request the claim in that
-   chat because the tower cannot send it a message. Record the verified
-   assignment in the RCT chat. Give the maintainer the delivery chat's native
-   link or host locator. Relay the verified transfer to the delivery chat
-   through the host or the maintainer, and follow the PR.
-
-If launch or verification fails, report the blocker and keep the RCT in its
-coordination role. If a successor started, recover its readback in that chat.
-If all ownership and verification prechecks pass but the host cannot start or
-suggest a chat, offer the prepared Shaka recovery prompt for manual start once
-you confirm no successor started. Ask the maintainer for the new chat's native
-locator and use the host to confirm startup before reading its claim. If launch
-is uncertain, check for a matching delivery and wait for confirmation before
-retrying. A queued launch or unstarted chip leaves verification pending.
+1. Read the live PR head and the Owner in its WIP Details. Ask the maintainer to
+   confirm that this owner stopped or released the work, and wait for that answer.
+2. Give the maintainer a prompt to start in a fresh chat: the host's Shaka
+   invocation with `take over PR_URL`, the released Owner, the live head, and the
+   merge preference (`ask` when unset). Include this instruction: immediately
+   before publishing its WIP Details, reread the live note, and stop without
+   claiming when its Owner differs from the released one.
+3. When the maintainer reports the chat started, read live WIP Details. Once a new
+   owner tag and the live head replace the released Owner, report the new Owner
+   and follow the PR. Until then, report what is missing and keep coordinating.
 
 ## Scan for attention only when asked
 
@@ -530,9 +490,9 @@ in this task to assign it or explicitly request a start. Tracker assignee fields
 grant no start authority. When that assignment or request arrives, refresh live ownership again
 before starting Shaka.
 Finish useful existing work before admitting more.
-For each delivery, use the installed Shaka skill. Own a bounded new task here
-or continue through its existing owner. For a maintainer-requested takeover,
-follow "Transfer an open PR" in this reference.
+For each delivery, use the installed Shaka skill. Either own that bounded task
+here or continue through its existing owner; do not split closeout responsibility.
+Hand a requested takeover of an open PR to a fresh Shaka chat the maintainer starts.
 Preserve the repository's commands, review requirements, and merge authority.
 Use isolated worktrees for independent writers and never duplicate a target.
 Keep real decisions visible and verify the final PR state before reporting done.

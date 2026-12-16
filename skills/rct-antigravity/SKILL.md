@@ -180,4 +180,4 @@ preserve existing authority. Do not start a delivery until the user in this
 task assigns or requests it.
 
 When the maintainer asks this RCT to take over an open PR, follow
-[transfer an open PR](../shaka/references/control-towers.md#transfer-an-open-pr).
+[take over an open PR](../shaka/references/control-towers.md#take-over-an-open-pr).
