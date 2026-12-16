@@ -105,6 +105,8 @@ class UsageGPT6CostTest < Minitest::Test
   include UsageFixture
 
   RATES = {
+    'gpt-6.3-astra' => { credits: '52.400000', base: '$2.096000', cache_write: '$0.820000',
+                         long: '$64.536000' },
     'gpt-6.2-astra' => { credits: '52.400000', base: '$2.096000', cache_write: '$0.820000',
                          long: '$64.536000' },
     'gpt-6.2-sol' => { credits: '13.100000', base: '$0.524000', cache_write: '$0.205000',
@@ -116,6 +118,22 @@ class UsageGPT6CostTest < Minitest::Test
     'gpt-6-luna' => { credits: '0.660000', base: '$0.026400', cache_write: '$0.010250',
                       long: '$0.806900' }
   }.freeze
+
+  def test_gpt_6_3_astra_published_rates
+    assert_rates('gpt-6.3-astra')
+    records = [priced_context('verified', 'gpt-6.3-astra'),
+               priced_usage('verified-response', 'verified', 100, output: 0)]
+    assert_includes run_report(records), 'verified 2026-12-15'
+  end
+
+  def test_gpt_5_6_sol_post_promotion_rates
+    records = [priced_context('sol56', 'gpt-5.6-sol'),
+               priced_usage('sol56-response', 'sol56', 200_000, cached: 40_000, output: 20_000)]
+    report = run_report(records)
+    assert_metric report, 'Credits estimate', '35.500000'
+    assert_metric report, 'USD estimate', '$1.420000'
+    assert_includes report, 'verified 2026-12-15'
+  end
 
   def test_gpt_6_2_astra_published_rates
     assert_rates('gpt-6.2-astra')
