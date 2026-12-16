@@ -2,7 +2,9 @@
 
 Status: accepted on 2026-10-26. Decision 1 shipped in #917; decisions 2 and 3 ship with
 the machine reviewer list. Decision 2's matching rule was amended for
-[issue #1562](https://github.com/shakacode/shaka/issues/1562); see the amendment below.
+[issue #1562](https://github.com/shakacode/shaka/issues/1562), and
+[issue #1565](https://github.com/shakacode/shaka/issues/1565) superseded decision 2's
+no-new-reviewers and notice-narrowing bounds; see the amendments below.
 Date: 2026-10-25. Tracks [issue #882](https://github.com/shakacode/shaka/issues/882).
 
 ## Context
@@ -192,3 +194,18 @@ It replaces decision 2's first bullet:
 
 An entry that matches no repository entry is still ignored here;
 [#1565](https://github.com/shakacode/shaka/issues/1565) makes it a fallback reviewer.
+
+## Amendment: fallback reviewers and doctor notices (#1565)
+
+Shipped in [#1589](https://github.com/shakacode/shaka/pull/1589) for
+[issue #1565](https://github.com/shakacode/shaka/issues/1565). It supersedes two parts of
+decision 2:
+
+- An unmatched machine entry that can start and fits `provider_coverage` now acts as a
+  fallback reviewer when repository reviewers cannot fill a round, instead of being
+  ignored; `doctor` names each unmatched entry as a fallback or says why it is not one,
+  and warns when a fallback's CLI is missing.
+- The machine list no longer narrows `doctor` setup notices or turns warnings back on for
+  reviewers excluded by `provider_coverage`: `doctor` warns about every missing repository
+  reviewer that automatic selection can pick and every missing fallback, while optional
+  reviewers outside `provider_coverage` keep no setup warning.

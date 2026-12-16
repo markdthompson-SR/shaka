@@ -356,6 +356,35 @@ class MachineReviewersDoctorFallbackTest < Minitest::Test
       end
     end
   end
+
+  # Break caught: a missing fallback in a repository with no reviewer list printed a count shortfall
+  # beside "fresh host review remains available".
+  def test_a_missing_fallback_without_repository_reviewers_omits_count_shortfall
+    review = review_policy.except('local_review_agents')
+    with_repository('review' => review) do |root|
+      with_home([grok]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name != 'grok' })
+
+        assert_includes report, '[DEGRADED] Reviewer CLIs'
+        assert_includes report, 'No local reviewers configured; fresh host review remains available.'
+        assert_includes report, "This machine's reviewer list names xai/grok reviews, but local setup is incomplete."
+        refute_includes report, 'reviewers requested'
+      end
+    end
+  end
+
+  # Fresh host review covers one review, so a requested count of two still reports the shortfall.
+  def test_a_missing_fallback_without_repository_reviewers_keeps_a_larger_count_shortfall
+    review = review_policy('local_review_count' => 2).except('local_review_agents')
+    with_repository('review' => review) do |root|
+      with_home([grok]) do |home|
+        report, = doctor(root:, environment: { 'HOME' => home }, executable: ->(name, *) { name != 'grok' })
+
+        assert_includes report, '0 reviewers available; 2 reviewers requested.'
+        assert_includes report, "This machine's reviewer list names xai/grok reviews, but local setup is incomplete."
+      end
+    end
+  end
 end
 
 require_relative 'review_agent_settings_test'

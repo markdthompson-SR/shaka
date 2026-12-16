@@ -119,17 +119,22 @@ module Shaka
         lines.empty? ? nil : lines.join("\n    ")
       end
 
-      # Without configured reviewers a fresh host review is healthy, unless coverage names providers.
+      # Without configured reviewers a fresh host review covers one review, unless coverage names
+      # providers. Missing fallbacks keep their setup notice without adding a 1-reviewer shortfall.
       def warnings(entries, review)
         installed = entries.select { |entry| entry[:installed] }
         providers = installed.filter_map { |entry| entry[:provider] }.uniq
-        return covered_shortfall(providers, review) if entries.empty?
+        return covered_shortfall(providers, review) if entries.empty? || fresh_host_only?(entries, installed, review)
 
         lines = shortfall(providers, installed.sum { |entry| entry.fetch(:reviewers, 1) }, review)
         if providers == [@provider]
           lines << "Only the current host's provider (#{@provider}) is available; no different-provider CLI was found."
         end
         lines
+      end
+
+      def fresh_host_only?(entries, installed, review)
+        installed.empty? && entries.none? { it[:configured] } && ReviewCoverage.count(review) == 1
       end
     end
   end

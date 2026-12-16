@@ -198,9 +198,10 @@ document personal skills in `~/.copilot/skills`.
 
 The installer is tested for Copilot's skills directory; a real Copilot delivery
 has not yet been validated. Shaka has no Copilot launcher, native token-usage
-reader, or Copilot local-review adapter. Local review uses a configured reviewer
-such as Codex. When none is available and the host can open a fresh chat, Shaka
-uses that chat with the implementation model as the fallback reviewer.
+reader, or Copilot local-review adapter. Local review uses a configured reviewer or a
+[machine fallback](settings.md#choose-reviewers-for-your-machine) such as Codex.
+When none is available and the host can open a fresh chat, Shaka reviews the
+change in that fresh chat with the implementation model.
 This installation is for local use; it does not install Shaka in Copilot's cloud agent.
 
 ## Cloud agents
