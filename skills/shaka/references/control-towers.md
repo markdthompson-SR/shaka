@@ -410,8 +410,7 @@ In Claude Code, when a delivery agent has stopped, as it does when the tower cha
 ends, recheck ownership and offer a chip that resumes its PR; that session becomes
 the owner. In Antigravity, direct the user back to the owning `conversation://<id>`
 chat so they can resume it there, and launch a replacement only after explicit
-ownership transfer. For an open PR, follow [take over an open PR](#take-over-an-open-pr)
-instead.
+ownership transfer.
 
 ## Take over an open PR
 
