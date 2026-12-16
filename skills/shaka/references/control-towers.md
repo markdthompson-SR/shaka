@@ -419,23 +419,18 @@ Shaka's [takeover procedure](delivery.md#recover-an-unfinished-pr) becomes its
 owner, and the RCT follows the result. In T3 Code, follow
 [start a delivery in T3 Code](#start-a-delivery-in-t3-code) instead.
 
-1. Read the live PR head and the Owner in its WIP Details. Ask the maintainer to
-   confirm that this owner stopped or released the work and stays stopped, and
-   wait for that answer. When WIP Details is missing or its Owner shows no tag,
-   the tower cannot tell owners apart: after that confirmation, give the
-   maintainer the host's Shaka invocation with `take over PR_URL` for a fresh
-   chat, and stop.
+1. Read the live PR head and WIP Details, noting its Owner or that the note is
+   missing. Ask the maintainer to confirm that this owner stopped or released
+   the work and stays stopped, and wait for that answer.
 2. Give the maintainer a prompt to start in a fresh chat: the host's Shaka
-   invocation with `take over PR_URL`, the released Owner, the live head, and the
-   merge preference (`ask` when unset). Include three instructions: immediately
-   before publishing its WIP Details, reread the live note and stop without
-   claiming when its Owner differs from the released one; after publishing, tell
-   the maintainer its owner tag; and stop for the maintainer's merge decision,
-   even under Auto.
-3. Ask the maintainer for the owner tag the new chat reported. Once live WIP
-   Details shows that tag in Owner and the live head in Revision, report the new
-   Owner and follow the PR. Until then, or when a different or withheld tag
-   appears, report the takeover as unconfirmed and keep coordinating.
+   invocation with `take over PR_URL`, the Owner you read (or that WIP Details
+   is missing), the live head, and the merge preference (`ask` when unset).
+   Include two instructions: immediately before publishing its WIP Details,
+   reread the live note and stop without claiming when it differs from what the
+   prompt records; and stop for the maintainer's merge decision, even under Auto.
+3. Follow the PR. When live WIP Details names a new Owner at the live head,
+   report it as the PR's recorded owner; until then, report the takeover as
+   pending.
 
 ## Scan for attention only when asked
 
