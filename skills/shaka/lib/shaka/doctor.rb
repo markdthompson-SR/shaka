@@ -13,6 +13,7 @@ require_relative 'doctor/cursor_stop_hook'
 require_relative 'doctor/installation_identity'
 require_relative 'doctor/command'
 require_relative 'doctor/reviewer_probe'
+require_relative 'hosts/t3_code'
 require_relative 'startup_notice'
 
 module Shaka
@@ -78,6 +79,7 @@ module Shaka
       @root = root
       @stated = !host.nil?
       @host = host || Usage.detected_host
+      @t3_code = T3Code.active?(environment)
       @source = Checks.new(root: root, host: @host, environment: environment, system: system,
                            probe_reviewers: !probe.nil?)
       @probe = ReviewerProbe.new(root:, path: environment.fetch('PATH', ''), **probe) if probe
@@ -113,7 +115,7 @@ module Shaka
 
     # Detection answers nil when several hosts are present and falls back to codex when none
     # is, so the report always says which host it used and how sure it is.
-    def context = "host #{named_host} · root #{@root}"
+    def context = ["host #{named_host}", ('T3 Code' if @t3_code), "root #{@root}"].compact.join(' · ')
 
     def installation_summary = @installation_summary ||= render_installation_summary
 

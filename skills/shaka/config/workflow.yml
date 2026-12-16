@@ -11,6 +11,9 @@ phases:
       - When using a skill, record it immediately in the existing task record through
         [skill attribution](<{{package_root}}/skills/shaka/references/skill-attribution.md>).
         Include planning, implementation, review, and integration use; retain the list on resume.
+      - If any T3 Code environment marker (`T3CODE_THREAD_ID`, `T3CODE_DESKTOP_HOST_SCOPE`,
+        `T3CODE_CLI_PATH`, or `T3_ACP_MCP_ENDPOINT`) is nonempty, follow the
+        [T3 Code procedure](<{{package_root}}/skills/shaka/references/t3-code.md>).
       - A new work item received after this chat's previous PR closes starts Intake again,
         including the current workflow, claim, and checkpoint. Recommend a new chat for the
         new task; when the user keeps this chat, record its UTC start time before work and
@@ -781,10 +784,7 @@ phases:
         publication using that procedure; a suggested title alone is not a confirmed name.
         Its thread field, published as Chat link, carries the host's link back to this session whatever
         `wip.include_checkout_path` says. Inspect other supplied prose for private
-        content. The chat link follows the guide's rule for the host: Codex builds it from
-        `CODEX_THREAD_ID`, Claude Code asks the host for this session's metadata and publishes
-        the `link` it returns, and any host the guide does not cover, or that reports no link,
-        uses `UNKNOWN`.
+        content and follow the guide's session locator rules.
       - Description provenance has exactly eight flat keys: `task_source`, `initial_prompt`,
         `requested_model`, `requested_effort`, `recommended_model`, `recommended_effort`,
         `active_model`, and `active_effort`, plus the optional task keys that the
@@ -1092,7 +1092,7 @@ always: |-
   keeps `awaiting-merge-approval` as Finish describes. When changing attention below, pass
   `--root DIR --ref SHA` with the trusted settings if available. Run `attention --state none`
   when work resumes and no decision is still open. Keep `awaiting-qa` when approval labels
-  are the next action. For other waits, when the turn ends with work left and nothing
+  are the next action. For other waits, when the turn ends with work left, no open decision, and nothing
   will wake this session, such as checks still running under a host monitor that reports only
   failures, a host without background commands, or a planned pause, run it with
   `--state resume` and make WIP Details `Next action` the resume prompt: the host's Shaka
@@ -1109,7 +1109,8 @@ always: |-
   claim observed resumption only after a native-started turn is recorded. Without available,
   authorized, successful registration, use the named manual handoff.
 
-  For pending required checks and configured CI review jobs, use the host's PR monitor when it
+  In T3 Code, follow [T3 Code PR watching](<{{package_root}}/skills/shaka/references/t3-code.md#watch-the-pr>)
+  instead of `pr watch`. Elsewhere, for pending required checks and configured CI review jobs, use the host's PR monitor when it
   wakes on their completion. Otherwise,
   if the host can wake on a background command, run `pr watch OWNER/REPO NUMBER --head SHA
   --root DIR --ref SHA`. Save the last `comments --head SHA` JSON outside the checkout and pass
@@ -1153,7 +1154,8 @@ always: |-
   until the feedback is assessed; record each disposition
   once, prioritizing the primary owner. This also applies after checks pass in other phases.
   When a monitor will cause the coding tool to resume this session for pending work, add
-  `--woken-by` naming it in place of a label. Settle each owed item and run it again before
+  `--woken-by` naming it in place of a label, except in T3 Code where the attention label stays.
+  Settle each owed item and run it again before
   stopping. Relay its notes to the user. When REST cannot read the merge method, follow the helper's
   confirmation instructions. An Ask handoff's comment-only watch keeps the merge label and
   omits `--woken-by`. Keep that owning chat available while automatic follow-up depends on it. Review-only work reports

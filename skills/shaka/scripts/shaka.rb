@@ -273,6 +273,8 @@ end
 # These refusals run before the timings comment is edited, so a refused update leaves it alone, and again right
 # before the write, as they did before the comment existed, so a label set meanwhile still refuses.
 def guard_description(github, carried, pull)
+  # An older preview renderer may recognize only the inner provider.
+  Shaka::T3Code.check_wip!(carried['wip'], ENV)
   Shaka::DecisionLabels.guard(github, carried, pull['body'])
   Shaka::CheckpointRecommendation.require_decisions!(carried, pull, github.repository)
   Shaka::CheckpointRecommendation.refuse_decisions_under_merge!(carried, pull, github)
@@ -680,7 +682,8 @@ begin
            when 'start'
              started = Shaka::PublisherAttribution.prepare(content(options.fetch(:content_file)))
              privacy = warned(Shaka::Configuration::PersonalPrivacy.load)
-             body = Shaka::TaskStart.compose(started, path_redaction: start_redaction(options, repository, privacy))
+             body = Shaka::TaskStart.compose(started, path_redaction: start_redaction(options, repository, privacy),
+                                                      environment: ENV)
              github.start_comment(body:, key: Shaka::TaskStart.key(started))
            when 'resolve'
              github.resolve_thread(options.fetch(:thread))

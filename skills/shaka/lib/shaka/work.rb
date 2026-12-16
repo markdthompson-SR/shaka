@@ -7,6 +7,7 @@ require 'optparse'
 require 'rbconfig'
 require 'tmpdir'
 require_relative 'error'
+require_relative 'hosts/t3_code'
 require_relative 'packaged_text'
 
 module Shaka
@@ -62,7 +63,7 @@ module Shaka
       return launch_codex(target, task) if host == 'codex'
 
       env, command = DIRECT_HOSTS.fetch(host)
-      exec(env.merge(HELPER_ENV), *command.call(target, prompt(target, task, host)), chdir: target)
+      exec(T3Code::CLEAR_ENV.merge(env, HELPER_ENV), *command.call(target, prompt(target, task, host)), chdir: target)
     end
 
     def self.launch_codex(target, task)
@@ -70,8 +71,8 @@ module Shaka
       temporary = File.join(session, 'tmp')
       environment = { 'TMPDIR' => temporary, 'TMPPREFIX' => "#{temporary}/zsh", **HELPER_ENV }
       shell = environment.map { |name, value| "shell_environment_policy.set.#{name}=#{JSON.generate(value)}" }
-      exec(environment, 'codex', '--cd', session, '--add-dir', target, *SANDBOX, *shell.flat_map { ['-c', it] },
-           prompt(target, task, 'codex'), chdir: session)
+      exec(T3Code::CLEAR_ENV.merge(environment), 'codex', '--cd', session, '--add-dir', target, *SANDBOX,
+           *shell.flat_map { ['-c', it] }, prompt(target, task, 'codex'), chdir: session)
     rescue Error, SystemCallError
       FileUtils.remove_entry_secure(session) if session && File.directory?(session)
       raise

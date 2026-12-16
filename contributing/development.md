@@ -43,6 +43,13 @@ link check does not establish usability; use a representative reader task for
 a substantial rewrite. See [configuration internals](configuration-internals.md)
 for parser and policy boundaries.
 
+## Previewing an older branch in T3 Code
+
+If an older [PR preview](../internal/rendering-preview.md) rejects the host
+`T3 Code` or requires a provider link, update the branch with T3 support from
+the default branch before retrying. Keep the host `T3 Code` and **Chat link**
+set to `UNKNOWN`. The provider link can open a different conversation.
+
 ## Editing skill instructions
 
 Apply the `writing-for-agents` skill (source: Matt Pocock's

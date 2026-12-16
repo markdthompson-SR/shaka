@@ -24,6 +24,10 @@ ENV.delete('SHAKA_MANAGED_PHASE_LOG')
 ENV['SHAKA_NOTICES'] = 'off'
 # A suite run from an Antigravity chat would add that host to every fixture's own, making each ambiguous.
 ENV.delete('ANTIGRAVITY_CONVERSATION_ID')
+# The suite's standalone fixtures also need to run independently of the orchestration host.
+%w[T3CODE_THREAD_ID T3CODE_DESKTOP_HOST_SCOPE T3CODE_CLI_PATH T3_ACP_MCP_ENDPOINT].each do |key|
+  ENV.delete(key)
+end
 # Background maintenance outlives a fixture repository and races Dir.mktmpdir's cleanup.
 # Trial preparation refuses an inherited GIT_CONFIG_PARAMETERS, so a generated global config
 # carries the setting after including the files Git would have read, in Git's own order.

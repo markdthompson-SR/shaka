@@ -170,10 +170,11 @@ denies approval to share, leave that denial in place and do not retry it. Publis
 the local locator, or `UNKNOWN` with `wip_disclosure.thread` set to `withheld` when
 the user wants the locator off the PR.
 
-For Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
+For T3 Code sessions (any provider), follow [T3 Code thread naming](t3-code.md#name-the-thread) and publish `UNKNOWN` for Chat link.
+For standalone Codex, require a lowercase UUID in `CODEX_THREAD_ID` and use `codex://threads/<thread-id>`.
 `description` reads `CODEX_THREAD_ID` in the calling session. A missing id is unavailable. A
 value that is not a lowercase UUID is invalid, so Chat link stays `UNKNOWN` and the diagnostic
-omits the raw id. For Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
+omits the raw id. For standalone Claude Code, require `CLAUDE_CODE_HOST_SESSION_ID`, ask the
 host for that session's metadata, and copy its `link` verbatim. The host session ID
 differs from `CLAUDE_CODE_SESSION_ID`, which identifies the usage transcript. Antigravity,
 Cursor, terminal sessions, disabled app links, and other hosts use `UNKNOWN` for Chat link

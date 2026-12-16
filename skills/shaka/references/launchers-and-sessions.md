@@ -55,6 +55,7 @@ issue. Hosts differ in how the agent renames its own chat:
 
 | Host | How the agent renames its chat |
 | --- | --- |
+| T3 Code | Follow [thread naming in T3 Code](t3-code.md#name-the-thread). |
 | Claude Code in the Claude desktop app | `set_session_title` with `session_id` `self`. The tool is deferred, so load it through tool search before deciding the host has none. Read the title back with `get_session`. |
 | Codex desktop | The native task rename tool, as the RCT skill uses it. |
 | Claude Code terminal CLI | No agent tool. Use the `Chat name:` line. |

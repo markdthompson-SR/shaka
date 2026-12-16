@@ -15,7 +15,7 @@ use the change by hand on the head you will push, and capture before and after s
 on desktop and mobile, adding a short video when interaction or timing matters. Wait for fonts,
 images, and embeds to render, inspect every capture you will publish (raw and annotated), and
 compare the whole affected view for unexpected changes.
-In Antigravity desktop chats, use the built-in `browser` subagent for interactive UI checks and screenshots when available.
+In standalone Antigravity desktop chats, use the built-in `browser` subagent for interactive UI checks and screenshots when available.
 Follow [visual-diff.md](visual-diff.md) to choose and annotate each lead image: compose an
 annotated Before/After side-by-side per affected viewport with
 `ui-check compose --spec PATH --output PATH` for changes to an existing view (or use its

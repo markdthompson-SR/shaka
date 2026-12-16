@@ -41,6 +41,7 @@ For changes to Shaka itself, use the
 | Read public issue and review discussions | [Public comments](public-comments-safety.md) |
 | Operate a control tower | [Control towers](control-towers.md) |
 | Launch coding agents or enumerate desktop sessions | [Launchers and agent sessions](launchers-and-sessions.md) |
+| Run Shaka inside T3 Code | [T3 Code procedure](t3-code.md) |
 | Maintain a local list of repositories | [Repository catalog](repository-catalog.md) |
 
 For installation and everyday use, see the [main documentation](https://github.com/shakacode/shaka/blob/main/docs/README.md).

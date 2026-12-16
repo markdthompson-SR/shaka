@@ -3,6 +3,9 @@
 After handing a PR back for merge approval, remain responsible for new feedback
 until the PR closes or a maintainer confirms another task has taken over.
 
+In T3 Code, follow [T3 Code PR watching](t3-code.md#watch-the-pr) instead of
+step 2's `shaka pr watch` loop.
+
 Follow four steps: choose automatic or manual follow-up, start the monitor if
 supported, handle its result, and answer each new request once.
 
@@ -18,7 +21,7 @@ In Codex, follow the [native wake boundary](codex-wake.md) before claiming autom
 intake. Registration evidence and an observed later turn are separate facts. Native
 heartbeats may read GitHub directly; do not start a duplicate shell watcher.
 
-In Antigravity, do not claim automatic intake for `agy` CLI terminal sessions,
+In standalone Antigravity, do not claim automatic intake for `agy` CLI terminal sessions,
 closed or archived chats, or after a monitor times out. Desktop background
 command exit wakes have been observed, but comment-triggered Ask-handoff
 resumption is not yet verified, so use the manual fallback until observed.

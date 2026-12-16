@@ -1795,9 +1795,10 @@ the schema default.
   Shaka knows the chat name, a copyable **Chat name** block leads the fold. This
   includes Antigravity and Cursor. The label names the coding host and machine
   when known, as in **Chat name in `Antigravity` on `m5`**. Open that app and
-  paste the name into chat search, such as `Cmd+K`. For Antigravity, the copy
-  block drops standalone punctuation tokens such as `·` so pasting into
-  Antigravity's search matches, while WIP Details keeps the exact title. If the
+  paste the name into chat search, such as `Cmd+K`. For standalone Antigravity,
+  the copy block drops standalone punctuation tokens such as `·` so pasting into
+  Antigravity's search matches, while WIP Details keeps the exact title (in
+  [T3 Code](coding-agents.md#t3-code), punctuation is preserved). If the
   title contains an HTML comment (`<!--`, aside from Shaka markers that
   publication refuses), or the resulting copy text is empty or conflicts with
   code-fence delimiters (starting with three tildes, or containing both triple
@@ -1818,9 +1819,11 @@ be published, or the field can stay `UNKNOWN` when you asked to keep the chat li
 off the PR.
 
 `description` reads the calling session's public machine alias, coding host, and
-Codex thread id. It refuses `UNKNOWN` when that value was available and was not
-withheld. An invalid alias, a machine's own name, and a thread id that is not a
-lowercase UUID stay `UNKNOWN`, and the message omits those values. The note records each
+standalone Codex thread id. It refuses `UNKNOWN` when that value was available
+and was not withheld (in [T3 Code](coding-agents.md#t3-code), **Chat link** stays
+`UNKNOWN` even when an inner Codex thread id is present). An invalid alias, a
+machine's own name, and a thread id that is not a lowercase UUID stay `UNKNOWN`,
+and the message omits those values. The note records each
 field as available, unavailable, withheld, or invalid, so a later handoff does not
 need the original session. Links from other hosts can have different access rules. Tell
 the agent before it publishes when a chat locator should stay off the PR; withholding

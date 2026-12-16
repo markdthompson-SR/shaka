@@ -111,6 +111,9 @@ Repeat `--agent` to install for several agents. Antigravity and Pi share the
 | OpenCode | `opencode` | `~/.config/opencode/skills` |
 | GitHub Copilot | `copilot` | `~/.copilot/skills` |
 
+For T3 Code, install Shaka for each coding provider you enable; see
+[T3 Code setup](coding-agents.md#t3-code) for the Antigravity skills directory.
+
 The installer links `shaka` inside each selected directory and reports which
 checkout and skill links it uses. Start a new chat, check the installation, and
 [set up your project](getting-started.md#2-set-up-your-project).
