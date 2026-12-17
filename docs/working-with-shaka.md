@@ -251,6 +251,18 @@ that changes your Shaka settings, use the full workflow.
 Teammates can ask for a finish by adding the `ready-for-shaka` label. Someone still runs the prompt,
 and a finish works without the label. The agent removes the label when it hands the PR back.
 
+### Finish your own PR from another workflow
+
+When another workflow, such as T3 Code or `tstack`, wrote the PR in the current chat, you can run
+`/shaka Finish PR_URL` in that same chat. Shaka reuses the request from that chat, requested model
+and effort, recoverable task start time, and checks observed on the published revision's tree, while
+leaving other workflows' sections (such as `## Council review`) intact outside Shaka's managed
+markers. Shaka collects only Finish usage (carrying valid implementation usage already on a
+same-repository PR and marking implementation usage unavailable otherwise). If your tool cannot
+report Finish usage on its own, Shaka still finishes the PR and the description names the gap. See
+[requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge) for what
+the `shaka/evidence` check verifies.
+
 ### Review documentation together
 
 ```text
