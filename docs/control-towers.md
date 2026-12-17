@@ -155,8 +155,7 @@ In T3 Code, the tower links the current owner's thread instead. Once you confirm
 that chat stopped and its worktree no longer holds the branch, start
 `/shaka take over PR_URL` (`$shaka` in Codex) in a new thread yourself, adding
 `Keep Ask` when you want it. That prompt skips the owner recheck and merge stop
-above, so without `Keep Ask` the new thread follows the repository's merge
-preference.
+above.
 
 ## Follow the work
 
