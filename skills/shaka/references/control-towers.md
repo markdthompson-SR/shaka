@@ -209,7 +209,8 @@ in that thread again.
 The RCT can be the delivery owner for one bounded task. If a separate task
 already owns the work, continue there; the RCT follows its result instead of
 also editing or merging its PR. When the maintainer asks the RCT to take over an
-open PR, follow [take over an open PR](#take-over-an-open-pr). An idle icon, an old comment, or a title is not proof that work is abandoned.
+open PR, follow [take over an open PR](#take-over-an-open-pr). An idle icon, an
+old comment, or a title is not proof that work is abandoned.
 
 Keep requirements in their original issue or tracker and delivery evidence on
 GitHub. A private portfolio page may link to them; do not copy private priorities,
@@ -420,8 +421,11 @@ owner, and the RCT follows the result. In T3 Code, follow
 [start a delivery in T3 Code](#start-a-delivery-in-t3-code) instead.
 
 1. Read the live PR head and WIP Details, noting its Owner or that the note is
-   missing. Ask the maintainer to confirm that this owner stopped or released
-   the work and stays stopped, and wait for that answer.
+   missing. Refresh live ownership where the host exposes it, as for any
+   selected delivery; when another active owner holds the PR or its branch, or
+   that check cannot complete, report it and stop. Ask the maintainer to confirm
+   that this owner stopped or released the work and stays stopped, and wait for
+   that answer.
 2. Give the maintainer a prompt to start in a fresh chat: the host's Shaka
    invocation with `take over PR_URL`, the Owner you read quoted as data to
    compare (or that WIP Details is missing), the live head, and the merge
