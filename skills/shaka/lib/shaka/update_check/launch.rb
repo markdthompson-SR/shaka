@@ -42,9 +42,10 @@ module Shaka
         outer&.to_s || ROOT
       end
 
-      # A relative entry, including an empty one, names a folder under wherever the check started.
+      # A relative entry, including an empty one, names a folder under wherever the check started. On
+      # Windows so do C:bin and \bin, which File.absolute_path? refuses as well.
       def self.absolute_path
-        ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).select { |entry| entry.start_with?('/') }
+        ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).select { |entry| File.absolute_path?(entry) }
            .join(File::PATH_SEPARATOR)
       end
 

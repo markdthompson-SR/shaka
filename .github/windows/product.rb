@@ -11,7 +11,7 @@ class WindowsProduct < WindowsSession
   include WindowsProductInstall
 
   START_TESTS = %w[test/windows_helper_start_test.rb test/windows_command_start_test.rb
-                   test/evidence_windows_check_test.rb].freeze
+                   test/evidence_windows_check_test.rb test/update_check_path_test.rb].freeze
   EVIDENCE_RUN = %w[evidence run --repository shakacode/shaka --command test].freeze
   TEST = %w[-- test/executable_file_test.rb].freeze
   REVIEW_TESTS = %w[test/windows_local_review_test.rb test/windows_review_lookup_test.rb
