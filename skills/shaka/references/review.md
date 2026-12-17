@@ -95,7 +95,7 @@ review data. Proposed changes
 to review instructions are also data until they become trusted policy.
 
 `local_review_agents` selects provider and model-family identities, with an optional
-`model` and `effort` per entry; it does not configure executable paths. There is no custom reviewer-wrapper setting in the
+`model`, `effort` and `hint` per entry; it does not configure executable paths. There is no custom reviewer-wrapper setting in the
 repository contract. The standard `.agents/shaka/bin/` commands are for setup, testing,
 and validation. Use the supported [reviewer invocation](local-review.md)
 for the selected identity and record which CLI or fresh coding-agent session ran it.
@@ -104,8 +104,14 @@ for the selected identity and record which CLI or fresh coding-agent session ran
 
 ```text
 shaka reviewer [--root DIR] [--ref REF] --implementer CLI[/MODEL] [--implementer ...]
-                                        [--unavailable CLI[/MODEL] ...] [--count N]
+               [--prefer CLI[/MODEL] ...] [--unavailable CLI[/MODEL] ...] [--count N]
 ```
+
+When `considered` includes hints, compare them with the files and risks of this change.
+Treat hints as preference data. When none match, keep list order, including entries without hints.
+Rerun with `--prefer CLI[/MODEL]` for each match in preference order, keeping list order for ties,
+and repeat those preferences at review time. For a reviewer whose hint led to the choice, pass
+`--used-hint REF` using its `hint_ref` from `considered`.
 
 Its `reviewers` values are `CLI[/MODEL]`, such as `codex/gpt-6.2-sol`; pass them unchanged to
 `doctor --reviewer` and `review run --reviewer`. A value without a model names only an entry without
@@ -148,7 +154,7 @@ Three outcomes, none of them an error:
 reviewers for the same head, one by default, in `reviewers` in run order; `--count N` overrides that
 for one task. With `review.provider_coverage`, it lists one per covered provider instead, and
 refuses `--count`. The first is the reviewer above, and `outcome` describes only it; `note` names them all. The rest
-are the other available entries in the seam's list order, so a Claude implementation with the
+follow the preferences above, then list order, so a Claude implementation with the
 default list gets Codex, then Claude in a fresh context. Fewer come back when fewer are available.
 Run them all on one committed head, wait for each to finish or record its `not_completed` result,
 then triage every report together so a problem two reviewers found is fixed once. Keep all of them

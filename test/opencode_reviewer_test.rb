@@ -62,6 +62,17 @@ class OpencodeReviewerTest < Minitest::Test
     end
   end
 
+  def test_a_hint_can_prefer_a_routed_model_for_the_same_company
+    with_repository do |root|
+      rewrite_reviewers(root, [{ 'cli' => 'codex' }, GPT.merge('hint' => 'Ruby changes')], coverage: ['openai'])
+      id = 'opencode/github-copilot/gpt-6-sol'
+      result = reviewer(root, '--implementer', 'claude', '--prefer', id)
+      assert_equal [id], result.fetch('reviewers')
+      assert_equal 'Ruby changes', result.fetch('considered').last.fetch('hint')
+      assert_empty result.dig('provider_coverage', 'gaps')
+    end
+  end
+
   def test_provider_coverage_counts_each_entry_for_its_models_company
     with_repository do |root|
       rewrite_reviewers(root, [OPUS, GPT], coverage: %w[anthropic openai])

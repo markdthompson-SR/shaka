@@ -100,6 +100,7 @@ module Shaka
            ledger max-review-executions budget-reason].each do |key|
           flags.on("--#{key} VALUE") { |value| CallLog.tag(key => @options[key.tr('-', '_').to_sym] = value) }
         end
+        flags.on('--used-hint REF', 'Record the hint_ref from shaka reviewer') { |value| @options[:used_hint] = value }
         flags.on('-h', '--help') { @options[:help] = true }
       end
     end

@@ -20,6 +20,13 @@ module Shaka
         raise Error, "#{old} was renamed to #{new}. #{rename_request(old, new)}"
       end
 
+      def self.reviewer_hint!(value, label)
+        return value if value.is_a?(String) && value.length <= 200 && value.match?(/[^[:space:]]/) &&
+                        !value.match?(/[[:cntrl:]\p{Zl}\p{Zp}]/)
+
+        raise Error, "#{label} must be one nonblank line of plain text up to 200 characters"
+      end
+
       private
 
       def string!(value, label)

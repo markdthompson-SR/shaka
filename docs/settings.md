@@ -93,7 +93,7 @@ preferences: local reviewers and how often they run, checkpoint and opening-chec
 reviewers, how PR descriptions read, writing limits, branch names, and WIP reporting.
 Setup stops and names the file and key when the file holds anything that describes a
 repository instead, such as commands, CI review jobs, merge policy, project guidance,
-high-risk areas, or a prompt file, or when a value is invalid.
+high-risk areas, a prompt file, or reviewer hints, or when a value is invalid.
 
 - **Read once.** Shaka reads the file only while a new individual setup runs. Editing it
   later changes no repository you already set up; change that copy's
@@ -672,7 +672,7 @@ review:
 ```
 
 Shaka prefers a different provider from the one that implemented the change,
-then follows your list order among available reviewers. These settings choose
+then uses list order unless a hint fits the change. These settings choose
 the available choices; [`local_review_count`](#reviewlocal_review_count) chooses how
 many run, or [`provider_coverage`](#reviewprovider_coverage) names which providers do. Listing three does not require all three to review every change.
 Each developer reviews with the listed reviewers their machine has: Shaka skips one
@@ -701,9 +701,21 @@ review:
   local_review_agents:
     - cli: claude
       model: claude-sonnet-5-5
+      hint: Documentation and small fixes
     - cli: claude
       model: claude-opus-5-5
+      hint: Changes to review policy or data migrations
 ```
+
+Use an optional `hint` to tell your agent when to prefer a reviewer. Write one
+nonblank line of plain text up to 200 characters. An entry without a hint suits
+any change. Your agent weighs the files and risks against the hints among eligible
+reviewers. For example, it can choose Opus for a migration even though Sonnet
+comes first. Hints leave the provider preference, coverage and count in place.
+
+`shaka reviewer` shows the hints. When a hint guides the choice, the review
+comment quotes it beside that reviewer's report. Keep team hints suitable for
+publication. Shaka withholds the text from private settings and local previews.
 
 ### Model and effort values
 
@@ -947,8 +959,9 @@ review:
 ```
 
 The first reviewer comes from a provider that did not write the change whenever one
-can run, here Codex. The others follow the list order, so the second is Claude in a
-fresh session, without the implementation conversation. If Codex had written the
+can run, here Codex. The others follow any matching [hint](#reviewlocal_review_agents) and
+then list order, so without hints the second is Claude in a fresh session, without the
+implementation conversation. If Codex had written the
 change, the order would be Claude, then Codex. When the agent finds a reviewer's CLI
 missing or signed out, fewer reviewers read that commit unless a
 [fallback](#choose-reviewers-for-your-machine) takes its place, and from the next commit the next
@@ -965,9 +978,10 @@ task.
 ## `review.provider_coverage`
 
 **Optional. Default: none.** Name the providers whose reviewers read every commit. Shaka runs
-one local reviewer for each listed provider: the first entry from that provider in
-`local_review_agents` that works on the machine, or else a
-[fallback](#choose-reviewers-for-your-machine) from that provider. A provider that did not write the change
+one available reviewer per listed provider. Within each provider, a matching
+[hint](#reviewlocal_review_agents) can take precedence over list order; if none from the
+repository list works on the machine, a [fallback](#choose-reviewers-for-your-machine) from
+that provider takes its place. A provider that did not write the change
 goes first. This replaces [`local_review_count`](#reviewlocal_review_count), so set one or
 the other.
 

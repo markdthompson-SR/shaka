@@ -57,6 +57,18 @@ class ReviewerSetupTest < Minitest::Test
     end
   end
 
+  def test_preferring_a_missing_model_keeps_the_configured_gap_reason
+    with_repository do |root|
+      entries = [{ 'cli' => 'claude' }, { 'cli' => 'codex', 'model' => 'first' },
+                 { 'cli' => 'codex', 'model' => 'second', 'hint' => 'Ruby changes' }]
+      rewrite_reviewers(root, entries, coverage: %w[anthropic openai])
+      Dir.mktmpdir do |tools|
+        write_reviewer_tool(tools, File.join(root, 'launched'))
+        assert_stable_gap(root, "#{tools}:/usr/bin:/bin")
+      end
+    end
+  end
+
   # A lookup that could not be checked is left to the review run to report.
   def test_keeps_a_reviewer_whose_lookup_could_not_be_checked
     entries = [{ identity: 'openai/codex', configured: true, installed: false, unchecked: true },
@@ -65,6 +77,14 @@ class ReviewerSetupTest < Minitest::Test
   end
 
   private
+
+  def assert_stable_gap(root, path)
+    args = [root, path, '--unavailable', 'codex/first']
+    original = selection_with_path(*args)
+    preferred = selection_with_path(*args, '--prefer', 'codex/second')
+    assert_equal 'unavailable', original.dig('provider_coverage', 'gaps', 0, 'reason')
+    assert_equal original.fetch('provider_coverage'), preferred.fetch('provider_coverage')
+  end
 
   def missing_setup_selection(root, marker)
     rewrite_reviewers(root, missing_setup_agents)

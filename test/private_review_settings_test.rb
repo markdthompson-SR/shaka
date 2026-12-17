@@ -42,6 +42,23 @@ class PrivateReviewSettingsTest < Minitest::Test
     end
   end
 
+  def test_a_private_hint_stays_out_of_the_review_result
+    with_trial do
+      hint_ref = private_hint_ref('PRIVATE HINT')
+      result = review_result('--used-hint', hint_ref)
+      assert_equal 'Withheld (private settings)', JSON.parse(result).fetch('selection_hint')
+      refute_includes result, 'PRIVATE HINT'
+    end
+  end
+
+  def test_changing_a_private_hint_invalidates_its_hint_ref
+    with_trial do
+      hint_ref = private_hint_ref('PRIVATE HINT')
+      update_private { |data| data['review']['local_review_agents'][0]['hint'] = 'CHANGED PRIVATE HINT' }
+      review_result('--used-hint', hint_ref, error: 'rerun shaka reviewer')
+    end
+  end
+
   def test_private_round_limit_stops_the_review_loop
     with_trial do
       update_private { |data| data['review']['local_max_rounds'] = 1 }
@@ -76,6 +93,15 @@ class PrivateReviewSettingsTest < Minitest::Test
   def settings_files
     _, fingerprint, = Shaka::Evidence::Inputs.capture(root: @root, ref: @ref, repository: 'owner/repo')
     fingerprint.fetch('components').fetch('files')
+  end
+
+  def private_hint_ref(text)
+    prepare_private_review
+    update_private { |data| data['review']['local_review_agents'][0]['hint'] = text }
+    hint_ref = invoke('reviewer', '--implementer', 'codex').fetch('considered').first.fetch('hint_ref')
+    assert_match(%r{\Awithheld:claude/claude-opus-4-6:\h{32}\z}, hint_ref)
+    refute_includes hint_ref, text
+    hint_ref
   end
 
   def prepare_private_review

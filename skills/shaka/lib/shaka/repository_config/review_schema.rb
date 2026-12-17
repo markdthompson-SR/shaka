@@ -141,8 +141,8 @@ module Shaka
       def entry!(entry, index)
         label = "review.#{LOCAL_REVIEW_AGENTS}[#{index}]"
         mapping!(entry, label)
-        keys!(entry, [], [ReviewerEntry::CLI, *IDENTITY, PROMPT_FILE, MODEL, EFFORT], label)
-        identity = ReviewAttestation.reviewer(ReviewerEntry.new(entry, label).to_h)
+        keys!(entry, [], [ReviewerEntry::CLI, *IDENTITY, PROMPT_FILE, MODEL, EFFORT, ReviewerEntry::HINT], label)
+        identity = ReviewAttestation.reviewer(ReviewerEntry.validated(entry, label))
         prompt_path!(entry[PROMPT_FILE], "#{label}.#{PROMPT_FILE}") if entry.key?(PROMPT_FILE)
         reviewer_model!(entry[MODEL], "#{label}.#{MODEL}") if entry.key?(MODEL)
         self.class.effort_level!(entry[EFFORT], "#{label}.#{EFFORT}") if entry.key?(EFFORT)

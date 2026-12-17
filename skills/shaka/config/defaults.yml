@@ -9,7 +9,7 @@ review:
   local_review_count: 1 # Local reviewers run on each committed head; unused when provider_coverage lists providers.
   provider_coverage: [] # One local reviewer per listed provider, in place of local_review_count.
   # local_review_agents has no default. Name each entry by cli (claude, codex, grok, agy, openrouter, opencode);
-  # provider and model_family remain accepted. See docs/settings.md.
+  # hint is optional and defaults to no preference. provider and model_family remain accepted. See docs/settings.md.
   # Added after the code review prompt when it exists. Naming it in config.yml makes the file required.
   custom_instructions_file: .agents/shaka/instructions/review.md
 

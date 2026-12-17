@@ -31,10 +31,9 @@ module Shaka
       def self.safe_root(root)
         return unless root
 
-        directory = File.realpath(root)
-        ENV['PATH'] =
-          LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: directory, drop_candidate: true)
-        directory
+        File.realpath(root).tap do |dir|
+          ENV['PATH'] = LocalReviewPathGuard.safe_path(ENV.fetch('PATH', ''), candidate_root: dir, drop_candidate: true)
+        end
       end
 
       def self.align_refs!(options)
@@ -92,7 +91,7 @@ module Shaka
         raise Error, 'Review settings changed during setup. Retry the review.' unless
           Configuration::SettingsPreview.ref(root: @root) == source[1][:preview_ref]
 
-        ledger_options(config, shared)
+        ledger_options(source, shared)
       end
 
       def finish(result)
@@ -110,13 +109,14 @@ module Shaka
       private
 
       # Rounds on one commit share a settings identity and a snapshot of configured coverage.
-      def ledger_options(config, shared)
-        review = config.review
-        @review_policy = { ReviewCoverage::KEY => ReviewCoverage.setting(review, ReviewCoverage::KEY),
-                           ReviewCoverage::COUNT => ReviewCoverage.count(review) }
+      def ledger_options(source, shared)
+        config, details, mode = source
+        @review_policy = { ReviewCoverage::KEY => ReviewCoverage.setting(config.review, ReviewCoverage::KEY),
+                           ReviewCoverage::COUNT => ReviewCoverage.count(config.review) }
         components = shared['components'].except('source')
         { ledger_settings: Configuration::FingerprintCanonical.digest('ledger-settings', components),
-          review_policy: @review_policy, validated_config: config }
+          review_policy: @review_policy, validated_config: config,
+          validated_source: { mode:, preview_ref: details[:preview_ref] } }
       end
 
       def result_fields(candidate_after, settings_after, commit_tree, changed)

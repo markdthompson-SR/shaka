@@ -27,6 +27,8 @@ module Shaka
       # A draft is read from the working tree, so a settings preview must not redirect it.
       def settings_ref = @options[:draft] ? @options[:criteria_ref] : super
 
+      def preview_ref = @options[:draft] ? nil : super
+
       def resolve_change!
         @change = @options.key?(:head)
         return @options.merge!(head: '<HEAD>', base: '<BASE>') unless @change

@@ -34,6 +34,7 @@ module Shaka
     def apply_trusted_settings!
       review = effective_review || {}
       agent = reviewer_settings(review)
+      @selection_hint = selection_hint(agent) if @options.key?(:used_hint)
       apply_repository_settings!(agent) if agent
       apply_requested_model!
       apply_machine_settings!(review)
@@ -62,8 +63,7 @@ module Shaka
 
     # Parses --reviewer as CLI[/MODEL] and keeps the PROVIDER/FAMILY the launch and catalog tables use.
     def select_reviewer!(value)
-      @requested_reviewer = ReviewAttestation.parse(value)
-      @options[:reviewer] = ReviewAttestation.family(@requested_reviewer)
+      @options[:reviewer] = ReviewAttestation.family(@requested_reviewer = ReviewAttestation.parse(value))
     end
 
     # Who the report must close as: the matching entry, spelled as the settings spell it, or the value given.
@@ -127,21 +127,19 @@ module Shaka
 
     # A reviewer's own file wins over the repository-wide one.
     def configured_prompt_path(review)
-      prompt_file = RepositoryConfig::ReviewSchema::PROMPT_FILE
+      key = RepositoryConfig::ReviewSchema::PROMPT_FILE
       agent = reviewer_settings(review)
       # This path reads the review section without the schema, so the old name must not be ignored.
       RepositoryConfig::ReviewSchema.renamed!(review)
       RepositoryConfig::ReviewSchema.renamed_agent_prompt_files!(review)
-      owner, path = agent&.key?(prompt_file) ? ["#{requested} ", agent[prompt_file]] : ['review.', review[prompt_file]]
+      owner, path = agent&.key?(key) ? ["#{@requested_reviewer} ", agent[key]] : ['review.', review[key]]
       return if path.nil?
-      raise Shaka::Error, "review #{prompt_file} must be a repository path" unless path.is_a?(String)
+      raise Shaka::Error, "review #{key} must be a repository path" unless path.is_a?(String)
 
-      @replacement = ["#{owner}#{prompt_file}", path]
+      @replacement = ["#{owner}#{key}", path]
       @prompt_source = @replacement.join(' ')
       path
     end
-
-    def requested = @requested_reviewer
 
     # The entry --reviewer names.
     def reviewer_settings(review)
@@ -151,7 +149,7 @@ module Shaka
 
     # Names the instructions the reviewer received, for the published review summary.
     def prompt_source
-      return 'Local settings preview (private source)' if @prompt_source && settings_ref != @options[:criteria_ref]
+      return 'Local settings preview (private source)' if @prompt_source && preview_ref
       return 'Individual settings (private source)' if @private_prompt
 
       @prompt_source || 'Shaka default'

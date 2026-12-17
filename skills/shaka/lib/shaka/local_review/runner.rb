@@ -318,7 +318,7 @@ module Shaka
 
     def ledger_round(result)
       round = result.slice('head', 'reviewer', 'report', 'prompt_source', 'criteria_ref', 'model', 'usage', 'coverage',
-                           'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands')
+                           'started_at', 'duration_ms', 'timeout_seconds', 'usage_record', 'commands', 'selection_hint')
       # The observed model comes from Claude's result or native usage, never from the request.
       round.merge('effort' => effort, 'requested_model' => @options[:model],
                   'review_policy' => @options[:review_policy]).compact
@@ -523,7 +523,7 @@ module Shaka
       { 'status' => 'completed', 'head' => head, 'reviewer' => reviewer_identity.to_h, 'report' => path,
         'prompt_source' => prompt_source, 'criteria_ref' => (@options[:criteria_ref] if @criteria_supplied),
         'model' => @options[:observed_model], 'usage' => @options[:usage], 'coverage' => coverage,
-        'commands' => @options[:commands] }.compact
+        'commands' => @options[:commands], 'selection_hint' => @selection_hint }.compact
     end
 
     # An adapter result names the reviewer that ran; a checkpoint keeps its PROVIDER/FAMILY.

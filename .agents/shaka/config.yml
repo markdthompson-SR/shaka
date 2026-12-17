@@ -37,6 +37,7 @@ review:
       # model_family: claude # Entries without cli name the reviewer by these two keys instead.
       # Ours: Sonnet 5.5, because `claude -p` otherwise runs Haiku 5.5 and weakens the required Anthropic review.
       model: claude-sonnet-5-5 # Default: the Claude CLI's default model. No effort: the CLI's default.
+      # hint: Changes to Ruby configuration readers # Optional. Without a hint, any change fits.
       # replacement_prompt_file: .agents/shaka/review-prompt-claude.md # Default: review.replacement_prompt_file.
     - cli: codex
       model: gpt-6.2-sol

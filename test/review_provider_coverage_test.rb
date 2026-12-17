@@ -18,16 +18,10 @@ module ProviderCoverageSelection
 
   def choose(implementers, coverage: BOTH, reviewers: PAIR, unavailable: [], not_set_up: [])
     blocked = identities(unavailable)
-    usable = ->(entry) { usable?(Shaka::ReviewAttestation.reviewer(entry), blocked, not_set_up) }
     Shaka::ReviewerSelection.new(
-      reviewers: Shaka::ReviewCoverage.candidates(reviewers, coverage, usable), implementers: identities(implementers),
+      reviewers: Shaka::ReviewCoverage.candidates(reviewers, coverage), implementers: identities(implementers),
       unavailable: blocked, not_set_up:, count: Shaka::ReviewCoverage.count('provider_coverage' => coverage)
-    ).call
-  end
-
-  def usable?(reviewer, blocked, not_set_up)
-    blocked.none? { Shaka::ReviewAttestation.same?(it, reviewer) } &&
-      not_set_up.none? { it.casecmp?(Shaka::ReviewAttestation.family(reviewer)) }
+    ).call(coverage: coverage.any?)
   end
 
   def identities(list) = list.map { |text| Shaka::ReviewAttestation.parse(text) }
@@ -76,6 +70,13 @@ class ReviewProviderCoverageTest < Minitest::Test
     assert_equal ['claude'], not_set_up.fetch('reviewers')
     assert_equal [gap('openai', Shaka::ReviewCoverage::NOT_SET_UP)], gaps(not_set_up)
     assert_equal [gap('openai', Shaka::ReviewCoverage::UNAVAILABLE)], gaps(unavailable)
+  end
+
+  def test_a_blocked_sibling_does_not_hide_the_first_missing_cli
+    result = choose(['claude'], reviewers: [CLAUDE, CODEX, CODEX.merge('model' => 'other')],
+                                not_set_up: ['openai/codex'], unavailable: ['codex/other'])
+
+    assert_equal [gap('openai', Shaka::ReviewCoverage::NOT_SET_UP)], gaps(result)
   end
 
   def test_an_unlisted_provider_is_a_gap

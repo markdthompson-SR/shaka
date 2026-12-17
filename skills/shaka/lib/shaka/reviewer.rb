@@ -7,6 +7,7 @@ require_relative 'repository_config'
 require_relative 'review_attestation'
 require_relative 'reviewer_selection'
 require_relative 'review_coverage'
+require_relative 'selection_hint'
 require_relative 'configuration'
 require_relative 'doctor/cli_inventory'
 require_relative 'reviewer_shortfall'
@@ -41,10 +42,16 @@ module Shaka
     def selection
       review = config.review
       machine, inventory = Doctor::CliInventory.new(root:, environment: ENV).with_machine(review)
+      result = select_with_fallbacks(review, machine, inventory)
+      result.merge('considered' => SelectionHint.attach(result, **SelectionHint.source(resolved_source)),
+                   **ReviewerShortfall.fields(result, count(review), inventory))
+    end
+
+    def select_with_fallbacks(review, machine, inventory)
       result = select(review, inventory, [])
-      fallbacks = machine&.fallbacks(repository_entries(review), covered: Configuration::MachineReviewers.covered(review))
-      result = with_fallbacks(review, inventory, fallbacks) if fallbacks&.any? && short?(review, result)
-      result.merge(ReviewerShortfall.fields(result, count(review), inventory))
+      fallbacks = machine&.fallbacks(repository_entries(review),
+                                     covered: Configuration::MachineReviewers.covered(review))
+      fallbacks&.any? && short?(review, result) ? with_fallbacks(review, inventory, fallbacks) : result
     end
 
     # Repository reviewers run first. Fallbacks join only when they leave a slot empty, and the
@@ -63,12 +70,14 @@ module Shaka
     end
 
     def select(review, inventory, fallbacks)
-      unavailable = identities(:unavailable)
-      not_set_up = Doctor::CliInventory.not_set_up(inventory)
-      result = ReviewerSelection.new(reviewers: candidates(review, repository_entries(review) + fallbacks,
-                                                           unavailable, not_set_up),
-                                     implementers: identities(:implementers, required: true),
-                                     unavailable:, not_set_up:, count: count(review)).call
+      candidates = ReviewCoverage.candidates(repository_entries(review) + fallbacks, covered(review))
+      selector = ReviewerSelection.new(reviewers: candidates,
+                                       implementers: identities(:implementers, required: true),
+                                       unavailable: identities(:unavailable),
+                                       not_set_up: Doctor::CliInventory.not_set_up(inventory),
+                                       count: count(review))
+      result = selector.call(coverage: covered(review).any?,
+                             preferred: SelectionHint.preferences(identities(:prefer), candidates))
       result.merge('provider_coverage' => coverage(review, result))
     end
 
@@ -85,15 +94,6 @@ module Shaka
       @options[:count]
     end
 
-    def candidates(review, entries, unavailable, not_set_up)
-      usable = lambda do |entry|
-        reviewer = ReviewAttestation.reviewer(entry)
-        unavailable.none? { ReviewAttestation.same?(it, reviewer) } &&
-          not_set_up.none? { it.casecmp?(ReviewAttestation.family(reviewer)) }
-      end
-      ReviewCoverage.candidates(entries, covered(review), usable)
-    end
-
     def coverage(review, selection) = ReviewCoverage.coverage(covered(review), selection)
 
     def covered(review) = ReviewCoverage.setting(review, ReviewCoverage::KEY)
@@ -105,11 +105,13 @@ module Shaka
       values.map { |value| ReviewAttestation.parse(value) }
     end
 
-    def config
-      return Configuration.worktree(root:) unless @options[:ref]
-
-      Configuration.resolve_source(root:, ref: @options[:ref]).first
+    def resolved_source
+      @resolved_source ||= @options[:ref] ? Configuration.resolve_source(root:, ref: @options[:ref]) : worktree_source
     end
+
+    def worktree_source = [Configuration.worktree(root:), {}, 'worktree/local']
+
+    def config = resolved_source.first
 
     def option_parser
       OptionParser.new do |flags|
@@ -125,6 +127,9 @@ module Shaka
     def add_identity_options(flags)
       flags.on('--implementer ID', 'CLI[/MODEL] that produced part of the change; repeatable') do |v|
         (@options[:implementers] ||= []) << v
+      end
+      flags.on('--prefer ID', 'Prefer a matching hinted candidate, in order; repeatable') do |v|
+        (@options[:prefer] ||= []) << v
       end
       flags.on('--unavailable ID', 'CLI[/MODEL] shown unavailable on evidence; repeatable') do |v|
         (@options[:unavailable] ||= []) << v

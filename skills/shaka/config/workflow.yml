@@ -256,6 +256,8 @@ phases:
       - Before implementation with planned local review, select the reviewers with
         `reviewer --root DIR --ref TRUSTED_SHA --implementer CLI[/MODEL]`, adding `--count N`
         when this task asked for a different number of reviewers.
+        If candidates have hints, [match them to the planned change](<{{package_root}}/skills/shaka/references/review.md#choose-a-local-reviewer>)
+        before consent and startup checks.
         Resolve [review consent](<{{package_root}}/skills/shaka/references/review-consent.md>)
         for those providers now, reusing covering standing consent without another question.
         For selected CLI reviewers, run `doctor --startup-review --root DIR --ref TRUSTED_SHA`, passing
