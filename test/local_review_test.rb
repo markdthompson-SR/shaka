@@ -1885,8 +1885,9 @@ module LocalReviewFixture
   def run_review(root, base, head, bin, options = {})
     reviewer = options.fetch(:reviewer, 'codex')
     arguments = review_arguments(root, base, head, reviewer, options)
-    Open3.capture3({ 'PATH' => "#{bin}:#{ENV.fetch('PATH')}" }.merge(options.fetch(:env, {})), *arguments,
-                   chdir: options.fetch(:cwd, Dir.pwd))
+    # A home without a reviewer list, so the developer's own list cannot change the run.
+    env = { 'PATH' => "#{bin}:#{ENV.fetch('PATH')}", 'HOME' => bin }.merge(options.fetch(:env, {}))
+    Open3.capture3(env, *arguments, chdir: options.fetch(:cwd, Dir.pwd))
   end
 
   def with_repository

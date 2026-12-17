@@ -51,8 +51,19 @@ module DoctorProbeFixture
   def with_probe
     with_repository('review' => review_policy('local_review_agents' => [AGENT])) do |root|
       Dir.mktmpdir('doctor-probe-cli') do |path|
-        yield root, path, File.join(path, 'trace.json')
+        without_machine_reviewers { yield root, path, File.join(path, 'trace.json') }
       end
+    end
+  end
+
+  # The reviewer list in the developer's own home adds fallbacks these tests do not expect.
+  def without_machine_reviewers
+    original = ENV.to_h
+    Dir.mktmpdir('doctor-probe-home') do |home|
+      ENV['HOME'] = home
+      yield
+    ensure
+      ENV.replace(original)
     end
   end
 
