@@ -1,0 +1,14 @@
+# frozen_string_literal: true
+
+# The test files the product exercise runs, each as its own record.
+module WindowsProductTests
+  START = %w[test/windows_helper_start_test.rb test/windows_command_start_test.rb
+             test/evidence_windows_check_test.rb test/update_check_path_test.rb].freeze
+  REVIEW = %w[test/windows_local_review_test.rb test/windows_review_lookup_test.rb
+              test/doctor_windows_stop_test.rb test/windows_check_pipes_test.rb].freeze
+  # The startup hook the installer writes to agent settings. test/antigravity_install_test.rb stays out: its
+  # repair test needs sh, which this PATH lacks, and its update test fails on Windows for an unrelated reason.
+  SESSION_HOOK = %w[test/session_hook_windows_test.rb test/session_hook_ownership_test.rb
+                    test/install_session_hook_test.rb].freeze
+  ALL = (START + REVIEW + SESSION_HOOK).freeze
+end

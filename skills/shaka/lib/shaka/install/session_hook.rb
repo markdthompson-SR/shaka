@@ -15,7 +15,8 @@ module Shaka
       SETTINGS = '.claude/settings.json'
       SUPPORTED = SessionHookFormat::FORMATS.keys.freeze
       # Any Shaka checkout's helper matches, so a reinstall from a moved checkout replaces the old entry.
-      HELPER = %r{\A/.*/skills/shaka/scripts/shaka\z}
+      # On Windows its path starts with a drive letter, such as C:/Users/me.
+      HELPER = %r{\A(?:[A-Za-z]:)?/.*/skills/shaka/scripts/shaka\z}
       ARGUMENTS = %w[update-check --session-start].freeze
 
       # Each supported host installation chooses again, so installing with --no-session-hook removes
@@ -70,7 +71,7 @@ module Shaka
       def apply(enabled, strict: enabled)
         settings = read(strict:)
         return (skipped if enabled) unless settings
-        return if @format.owned_commands(settings, OWNED) == (enabled ? [@command] : [])
+        return if enabled ? installed?(settings) : @format.owned_commands(settings, OWNED).empty?
 
         change(settings, enabled, strict:)
       end
@@ -79,11 +80,13 @@ module Shaka
 
       def preflight!
         settings = read(strict: true)
-        return if @format.owned_commands(settings, OWNED) == [@command]
+        return if installed?(settings)
 
         target = File.exist?(@path) ? File.realpath(@path) : @path
         refuse('cannot be written') unless writable_parent?(target)
       end
+
+      def installed?(settings) = @format.installed?(settings, OWNED, @command)
 
       def writable_parent?(target)
         parent = File.dirname(target)

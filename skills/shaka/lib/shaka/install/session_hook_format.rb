@@ -6,6 +6,8 @@ module Shaka
     module SessionHookFormat
       # Claude Code stores SessionStart hook groups under `hooks.SessionStart` in ~/.claude/settings.json.
       class Claude
+        MATCHER = 'startup'
+
         def path = '.claude/settings.json'
         def label = 'Claude Code'
         def subject = 'Claude Code settings'
@@ -22,6 +24,13 @@ module Shaka
           groups(settings).flat_map { |group| group_hooks(group).select(&owned) }.map { it['command'] }
         end
 
+        # What the installer leaves: one Shaka hook, running this command, under the matcher it writes. Under
+        # another matcher alone, a new chat would get no reminder.
+        def installed?(settings, owned, command)
+          owned_commands(settings, owned) == [command] &&
+            groups(settings).any? { |group| group_hooks(group).any?(&owned) && group['matcher'] == MATCHER }
+        end
+
         def remove_owned(settings, owned)
           return if owned_commands(settings, owned).empty?
 
@@ -31,7 +40,7 @@ module Shaka
 
         def add(settings, command)
           hooks = settings['hooks'] ||= {}
-          (hooks['SessionStart'] ||= []) << { 'matcher' => 'startup',
+          (hooks['SessionStart'] ||= []) << { 'matcher' => MATCHER,
                                               'hooks' => [{ 'type' => 'command', 'command' => command }] }
         end
 
@@ -73,6 +82,8 @@ module Shaka
         def owned_commands(settings, owned)
           entries(settings).select(&owned).map { it['command'] }
         end
+
+        def installed?(settings, owned, command) = owned_commands(settings, owned) == [command]
 
         def remove_owned(settings, owned)
           return if owned_commands(settings, owned).empty?
