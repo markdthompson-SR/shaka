@@ -268,6 +268,9 @@ phases:
         When a probe reports `account_model_refused` and this machine's reviewer list has a fallback,
         select again with that reviewer as `--unavailable`. When `fallbacks` then lists the replacement,
         its consent and probe replace the failed probe; otherwise the user chooses.
+        When `reviewer` returns `shortfall`, relay it per the
+        [shortfall rule](<{{package_root}}/skills/shaka/references/review.md#choose-a-local-reviewer>),
+        including before stopping below.
         Stop before implementation if consent is missing or declined, or a requested probe fails or is unverified.
         A successful probe establishes current access, not approval of a future code transfer.
       - Default to one PR. For larger tasks, read the
@@ -498,7 +501,10 @@ phases:
         managed section carries the writer identifier, keeping surrounding human text intact.
       - Push the reviewed head, then open or adopt its PR. Open a new PR with an empty body
         (`pr open OWNER/REPO --head BRANCH --base BASE --title TITLE`) and let `description` fill it.
-        Any text outside the managed region stays in the body. When carrying validation forward, confirm the live PR points
+        Any text outside the managed region stays in the body. After opening or adopting the PR,
+        rename the chat to `PREFIX PR #NUMBER · outcome` per Intake and the
+        [chat-naming guide](<{{package_root}}/skills/shaka/references/launchers-and-sessions.md#name-the-chat>)
+        before publishing `description`. When carrying validation forward, confirm the live PR points
         to the pushed head before publishing the review or description.
       - After opening or adopting a PR for a task known to require QA, including a draft,
         run `record-qa OWNER/REPO NUMBER --head SHA` before publishing its description.
