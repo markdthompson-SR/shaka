@@ -18,12 +18,16 @@ module Shaka
         return verify_claude if @host == 'claude-code'
 
         @codex_executable = ReviewReplaySandbox.codex(ENV.fetch('PATH'))
-        ReviewReplaySandbox.verify(@codex_executable, @environment, @scratch)
+        ReviewReplaySandbox.verify(@codex_executable, @environment, @scratch, denied: sandbox_denied)
         @environment['CODEX_HOME'] = copy_codex_login
         output, error, status = Open3.capture3(@environment, @codex_executable, 'login', 'status')
         return if status.success? && "#{output}\n#{error}".lines.any? { |line| line.strip == 'Logged in using ChatGPT' }
 
         raise IOError, 'Sign in to Codex with ChatGPT before replaying'
+      end
+
+      def sandbox_denied
+        [@directory, @environment['CODEX_HOME'], @options[:budget]].compact
       end
 
       def copy_codex_login
