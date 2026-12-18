@@ -7,6 +7,7 @@ class WindowsCommands < WindowsSession
   TEST = 'test/cursor_stop_hook_test.rb'
 
   def call
+    record('earlier review carries over') { ruby_tests('test/earlier_review_test.rb') }
     record('repository commands load') { load_commands }
     record('repository test command runs') { run_test_command }
     record('repository command tests') { ruby_tests('test/executable_file_test.rb', 'test/repository_config_test.rb') }

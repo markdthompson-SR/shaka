@@ -13,6 +13,7 @@ module MergeTreeProofRepository
     git('init', '--quiet', '--initial-branch=main')
     write('app.rb', "#{BLOCK}middle\n#{BLOCK}")
     write('run.sh', "echo run\n", mode: 0o755)
+    executable('run.sh', '+x')
     write('footer.txt', "footer\n")
     commit('base')
     branch_and_move_base
@@ -42,6 +43,12 @@ module MergeTreeProofRepository
     path = File.join(@root, name)
     File.write(path, text)
     File.chmod(mode, path)
+  end
+
+  # Windows files carry no executable bit, so the mode is also set in Git's index.
+  def executable(name, change)
+    git('add', name)
+    git('update-index', "--chmod=#{change}", name)
   end
 
   def commit(message)
@@ -84,6 +91,7 @@ class MergeTreeProofTest < Minitest::Test
   def test_removing_an_executable_bit_does_not_match
     rebased_head
     File.chmod(0o644, File.join(@root, 'run.sh'))
+    executable('run.sh', '-x')
 
     assert_match(/differs from a clean merge/, proof(commit('drop the executable bit')))
   end

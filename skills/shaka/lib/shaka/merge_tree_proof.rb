@@ -85,7 +85,8 @@ module Shaka
       _output, _error, status = run('git', 'init', '--quiet', '--bare', '--template=', @scratch)
       return false unless status.success?
 
-      File.write(File.join(@scratch, 'objects', 'info', 'alternates'), "#{objects}\n")
+      # Binary mode, because Windows text mode writes CRLF and Git then looks for a directory ending in CR.
+      File.binwrite(File.join(@scratch, 'objects', 'info', 'alternates'), "#{objects}\n")
       true
     rescue SystemCallError
       false
