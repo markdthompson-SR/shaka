@@ -30,7 +30,7 @@ module Shaka
       !named.nil? && named.casecmp?(repository)
     end
 
-    # `checks` are the head's check runs and commit statuses as `GitHub#rest_checks` rows. A reread during
+    # `checks` are the head's check runs and commit statuses as `Reads#head_facts` rows. A reread during
     # publication accepts a draft, since a blocked checkpoint makes one; the first read and the read just before
     # a ready checkpoint do not.
     # `options` are the prompt's requests, `review` and `screenshots`, and `reread`.
@@ -62,10 +62,12 @@ module Shaka
     end
 
     # Counted for the head the plan names; a finish publishes once nothing is pending. `states` lets a reread
-    # notice a check that changed outcome, or which same-named run failed, without changing the counts.
+    # notice a check that changed outcome, or which same-named run failed, without changing the counts. It leaves
+    # out runs of the evidence workflow, which this finish's own description edits start, unless one failed.
     def hosted_checks
-      states = hosted.map { |row| row.values_at('name', 'bucket', 'link') }
-      { 'head' => @pull['headRefOid'], 'total' => hosted.size, 'counts' => states.map { |state| state[1] }.tally,
+      compared = hosted.reject { it['evidence_run'] && it['bucket'] != 'fail' }
+      states = compared.map { |row| row.values_at('name', 'bucket', 'link') }
+      { 'head' => @pull['headRefOid'], 'total' => hosted.size, 'counts' => hosted.map { it['bucket'] }.tally,
         'failed' => checks_in('fail'), 'pending' => checks_in('pending'), 'states' => states.sort }
     end
 

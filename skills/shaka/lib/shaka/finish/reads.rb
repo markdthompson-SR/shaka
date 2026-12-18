@@ -29,9 +29,39 @@ module Shaka
       }
     GRAPHQL
 
+    # Marks the checks that come from the packaged evidence workflow, config/shaka-evidence.yml.
+    module EvidenceRuns
+      JOB = 'shaka-evidence'
+      RUNS = 'actions/workflows/shaka-evidence.yml/runs?event=pull_request_target&per_page=100'
+
+      private
+
+      # Another workflow or CI system can use the job's name, so GitHub's list of this workflow's runs decides.
+      # Unreadable runs stay unmarked, which only makes a reread ask for a refresh.
+      def mark_evidence_runs(checks, head)
+        return checks if checks.none? { |row| row['name'] == JOB }
+
+        ids = evidence_run_ids(head)
+        checks.map do |row|
+          row['name'] == JOB && ids.include?(run_id(row['link'])) ? row.merge('evidence_run' => true) : row
+        end
+      end
+
+      def evidence_run_ids(head)
+        listed = gh_json(['gh', 'api', "repos/#{@repository}/#{RUNS}&head_sha=#{head}"], 'the evidence runs')
+        Array(listed['workflow_runs']).map { |run| run['id'].to_s }
+      rescue Error, JSON::ParserError
+        []
+      end
+
+      def run_id(link) = link[%r{\Ahttps://github\.com/#{Regexp.escape(@repository)}/actions/runs/(\d+)/}i, 1]
+    end
+
     # What a finish plan reads: the live PR, its head's hosted checks, the repository's default branch through gh,
     # and the merge base from the checkout.
     class Reads
+      include EvidenceRuns
+
       # `runner` takes (argv, stdin_data:) like GitHub's.
       def initialize(repository, runner)
         @repository = repository
@@ -60,9 +90,11 @@ module Shaka
       # The head's hosted checks, and whether the PR changes Shaka's settings, which `description` refuses: a
       # finish must know before an optional step publishes anything.
       def head_facts(pull)
+        head = pull['headRefOid']
         github = GitHub.new(@repository, pull['number'], runner: @runner)
         paths = FeaturePublication.paths(github, { 'changed_files' => pull['changedFiles'] })
-        [github.rest_checks(pull['headRefOid']), paths.any? { |path| Configuration::FeatureGuard.configuration?(path) }]
+        settings = paths.any? { |path| Configuration::FeatureGuard.configuration?(path) }
+        [mark_evidence_runs(github.rest_checks(head), head), settings]
       end
 
       def qa_state(pull, root:, ref:)
