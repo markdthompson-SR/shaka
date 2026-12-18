@@ -54,8 +54,15 @@ module InstallScenarioSupport
   end
 
   def run_install(root, *)
-    output, process = Open3.capture2e(environment, RbConfig.ruby, File.join(root, 'bin/install'), *)
+    output, process = bin_install(root, *)
     assert_predicate process, :success?, output
+  end
+
+  # Every `bin/install` launch here goes through this; InProcessInstaller replaces it.
+  def bin_install(...) = spawn_bin_install(...)
+
+  def spawn_bin_install(root, *, env: {})
+    Open3.capture2e(environment.merge(env), RbConfig.ruby, File.join(root, 'bin/install'), *)
   end
 
   # Runs the next command a status report names, after checking which state named it.
@@ -65,9 +72,7 @@ module InstallScenarioSupport
     assert_predicate process, :success?, output
   end
 
-  def run_status(root, *flags)
-    Open3.capture2e(environment, RbConfig.ruby, File.join(root, 'bin/install'), '--status', *flags)
-  end
+  def run_status(root, *) = bin_install(root, '--status', *)
 
   def status(root)
     output, process = run_status(root, '--json')
@@ -145,13 +150,13 @@ module InstallRefusalSteps
   private
 
   def installer(root, *)
-    output, process = Open3.capture2e(environment, RbConfig.ruby, File.join(root, 'bin/install'), *)
+    output, process = bin_install(root, *)
     assert_predicate process, :success?, output
     output
   end
 
   def refusal(root, *)
-    output, process = Open3.capture2e(environment, RbConfig.ruby, File.join(root, 'bin/install'), *)
+    output, process = bin_install(root, *)
     refute_predicate process, :success?, output
     output
   end

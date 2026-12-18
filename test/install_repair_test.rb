@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require_relative 'install_repair_support'
+require_relative 'support/in_process_installer'
 
 # `install --repair` runs the steps status names for the states it may change. Each test builds a state
 # from a local remote, repairs it, checks the result, and repairs again to prove nothing changes.
 class InstallRepairTest < Minitest::Test
   include InstallScenarioSupport
   include InstallRepairSupport
+  include InProcessInstaller
 
   def test_a_pull_is_recorded
     root = local_install.tap { |checkout| pull(checkout) }
@@ -94,7 +96,7 @@ class InstallRepairTest < Minitest::Test
     { %w[--json] => '--json works only with --status', %w[--update] => 'Choose only one of',
       %w[--agent claude] => 'before maintenance', %w[--repository URL] => 'before maintenance',
       %w[--take-over] => 'Use --take-over alone' }.each do |flags, refusal|
-      output, process = Open3.capture2e(environment, RbConfig.ruby, File.join(@root, 'bin/install'), '--repair', *flags)
+      output, process = bin_install(@root, '--repair', *flags)
       refute_predicate process, :success?, flags.inspect
       assert_includes output, refusal, flags.inspect
     end

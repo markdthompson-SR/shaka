@@ -4,6 +4,7 @@ require_relative 'install_scenario_support'
 require_relative 'install_scenario_builders'
 require_relative 'install_row_scenarios'
 require_relative 'install_owned_worktree_scenarios'
+require_relative 'support/in_process_installer'
 require_relative '../skills/shaka/lib/shaka/install/status_states'
 
 # Builds every install state `install --status` names, in a temporary HOME, and checks the state,
@@ -16,6 +17,7 @@ class InstallScenariosTest < Minitest::Test
   include UnlistedRowScenarios
   include InstallRefusalSteps
   include OwnedWorktreeScenarios
+  include InProcessInstaller
 
   # Every row of the #683 install matrix. A row that is not a status state needs build_row_<id>.
   MATRIX = %w[A1 A2 A3 A4 A5 A6 A8 A9 B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 C1 C2 C3 C5

@@ -82,9 +82,7 @@ module UnlistedRowScenarios
     install_from(clone_to(File.join(@directory, 'second clone')), '--repository', @remote)
   end
 
-  def install_from(root, *)
-    Open3.capture2e(environment, RbConfig.ruby, File.join(root, 'bin/install'), '--directory', root, *)
-  end
+  def install_from(root, *) = bin_install(root, '--directory', root, *)
 
   def succeeded((output, process))
     assert_predicate process, :success?, output

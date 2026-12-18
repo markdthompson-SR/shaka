@@ -14,9 +14,7 @@ module InstallRepairSupport
 
   def host_link = File.join(@home, '.agents/skills/shaka')
 
-  def repair(root, extra = {})
-    Open3.capture2e(environment.merge(extra), RbConfig.ruby, File.join(root, 'bin/install'), '--repair')
-  end
+  def repair(root, extra = {}) = bin_install(root, '--repair', env: extra)
 
   # Repair reaches the expected state, deletes nothing but the records it renames, and a second run
   # changes nothing.
