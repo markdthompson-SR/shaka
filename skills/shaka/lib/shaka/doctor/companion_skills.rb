@@ -3,6 +3,7 @@
 require 'json'
 require_relative 'check'
 require_relative 'companion_skills_text'
+require_relative '../executable_file'
 require_relative '../install/locations'
 require_relative 'antigravity_plugins'
 
@@ -21,7 +22,9 @@ module Shaka
       CLAUDE = Install::Locations::HOSTS.fetch('claude')
       PLUGINS = File.join('.claude', 'plugins', 'installed_plugins.json')
       SETTINGS = File.join('.claude', 'settings.json')
-      READ_FLAGS = File::RDONLY | (File.const_defined?(:NONBLOCK) ? File::NONBLOCK : 0)
+      # NONBLOCK keeps a named pipe from stalling doctor. On Windows Ruby gives it WRONLY's value, 1, so
+      # the file would open for writing only and the read would raise IOError.
+      READ_FLAGS = File::RDONLY | (ExecutableFile.windows? ? 0 : File::NONBLOCK)
 
       def initialize(home:)
         @home = home

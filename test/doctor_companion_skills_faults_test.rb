@@ -104,6 +104,8 @@ class DoctorCompanionSkillsFaultsTest < Minitest::Test
 
   # A child process, so the empty HOME never reaches the other tests running in this one.
   def test_an_empty_home_resolves_to_no_home
+    skip 'Windows Ruby falls back to USERPROFILE when HOME is empty' if Gem.win_platform?
+
     lib = File.expand_path('../skills/shaka/lib', __dir__)
     out, status = Open3.capture2({ 'HOME' => '' }, RbConfig.ruby, "-I#{lib}", '-rshaka/doctor',
                                  '-e', 'p Shaka::Doctor::System.home', chdir: @home)

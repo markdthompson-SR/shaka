@@ -124,6 +124,8 @@ class DoctorAntigravityPluginsFaultsTest < Minitest::Test
   end
 
   def test_regular_file_at_antigravity_config_dir_is_reported_degraded
+    skip 'Windows reports a path under a regular file as missing, not as ENOTDIR' if Gem.win_platform?
+
     write('.gemini/config', 'not a directory')
     assert_includes report, '[DEGRADED] Companion skills — Antigravity plugin skills not read: Not a directory'
   end
