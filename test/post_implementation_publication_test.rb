@@ -7,7 +7,7 @@ module PostImplementationPublicationFixture
   class GitHub < Shaka::GitHub
     attr_reader :bodies
     attr_accessor :description_body
-    attr_writer :comments, :walkthrough, :draft
+    attr_writer :comments, :walkthrough, :draft, :qa_records
 
     def initialize(head)
       super('example/test', '1')
@@ -42,6 +42,7 @@ module PostImplementationPublicationFixture
 
     def api_list(path)
       return walkthroughs if path.include?('/reviews')
+      return Array(@qa_records) if path.include?('/matching-refs/shaka/qa-required/')
 
       [{ 'commit' => { 'message' => "Fix\n\nCo-authored-by: Ada <ada@example.test>" } }]
     end

@@ -110,14 +110,14 @@ module Shaka
     end
 
     # A ready checkpoint closes the PR's reports, so a due walkthrough it follows has to be there already,
-    # and no question can still be open beside it.
+    # and neither an open question nor an unreadable QA record can stand beside it.
     # A merge queue takes no message, so its checkpoint says what the queue writes instead.
     def ready_message(github, head, pull)
       if WalkthroughDue.new(github, publish: RepositoryConfig::WalkthroughSchema.gate(trusted_seam)).missing_for?(head)
         raise Error, "Ready checkpoint follows this account's walkthrough for #{head}; publish the walkthrough first."
       end
 
-      CheckpointRecommendation.refuse_merge_over_decisions!(github, head)
+      CheckpointRecommendation.refuse_merge!(github, head)
       @queue = MergeQueueCommit.for(github, pull)
       @queue || squash_message(github)
     end

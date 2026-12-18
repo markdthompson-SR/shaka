@@ -3,6 +3,7 @@
 require_relative '../decision_labels'
 require_relative '../error'
 require_relative '../post_implementation/evidence'
+require_relative '../task_qa'
 require_relative 'merge_warning_region'
 require_relative 'publishing'
 
@@ -55,6 +56,19 @@ module Shaka
       raise Error, "This head's checkpoint recommends Merge. Before asking, publish the same result again with " \
                    "#{PostImplementationReport::AWAITING_DECISION}, and with Merge once answered. " \
                    'When only merge approval remains, run `attention --state merge` instead of listing a decision.'
+    end
+
+    def refuse_merge!(github, head)
+      refuse_merge_over_decisions!(github, head)
+      refuse_merge_without_qa_record!(github)
+    end
+
+    # An unreadable record could hide a QA requirement. A readable one does not refuse Merge, pending or not, since
+    # QA approval can follow the checkpoint.
+    def refuse_merge_without_qa_record!(github)
+      TaskQa.new(github).required?
+    rescue Error => e
+      raise Error, "A Merge recommendation needs to know whether this PR requires QA. #{e.message}"
     end
 
     # The same contradiction from the other side. A waiting warning for this head is the way back: Merge settles it,
