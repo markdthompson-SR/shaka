@@ -48,6 +48,10 @@ review:
       model: deepseek/deepseek-v4.1-flash
       effort: low
     - cli: grok # Needs a model named in the task.
+    # Example OpenCode reviewer (commented out so this repository keeps its active reviewers):
+    # - cli: opencode # Needs ROUTE/MODEL (no #variant); company comes from the model name.
+    #   model: anthropic/claude-opus-5-5
+    #   effort: high # Optional; becomes the OpenCode #variant.
 
 checkpoint: # Defaults: the final "did we build the right thing?" check before merge.
   enabled: true # false skips the checkpoint; the PR then needs a visible opt-out note.
