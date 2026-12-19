@@ -108,6 +108,19 @@ class MergeTreeProofTest < Minitest::Test
     assert_match(/not available locally/, proof('0' * 40))
   end
 
+  # Git exits 1 for a commit it cannot find, the same status as a conflict.
+  def test_a_missing_reviewed_commit_is_not_reported_as_a_conflict
+    @reviewed = '1' * 40
+
+    assert_match(/not available locally/, proof(@new_base))
+  end
+
+  def test_a_missing_base_is_not_reported_as_a_conflict
+    @new_base = '1' * 40
+
+    assert_match(/not available locally/, proof(@reviewed))
+  end
+
   def test_a_directory_outside_git_cannot_be_proven
     Dir.mktmpdir do |outside|
       problem = Shaka::MergeTreeProof.new(outside).problem(reviewed: @reviewed, base: @new_base, head: @reviewed)

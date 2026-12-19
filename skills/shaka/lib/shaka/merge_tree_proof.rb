@@ -93,11 +93,19 @@ module Shaka
     end
 
     # Exit 0 is a clean merge and 1 a conflict; anything else means the objects or Git are unusable.
+    # Git also exits 1 for a commit it cannot find, so the merge runs only between commits it has.
     def merged_tree(base, reviewed)
+      return [nil, nil] unless commit?(base) && commit?(reviewed)
+
       output, _error, status = git('merge-tree', '--write-tree', '--no-messages', base, reviewed)
       [output.lines.first&.strip, status.exitstatus]
     rescue SystemCallError
       [nil, nil]
+    end
+
+    def commit?(sha)
+      _output, _error, status = git('rev-parse', '--verify', '--quiet', '--end-of-options', "#{sha}^{commit}")
+      status.success?
     end
 
     def tree(commit)
