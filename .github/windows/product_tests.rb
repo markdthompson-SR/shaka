@@ -7,8 +7,10 @@ module WindowsProductTests
   REVIEW = %w[test/windows_local_review_test.rb test/windows_review_lookup_test.rb
               test/doctor_windows_stop_test.rb test/windows_check_pipes_test.rb].freeze
   # The startup hook the installer writes to agent settings. test/antigravity_install_test.rb stays out: its
-  # repair test needs sh, which this PATH lacks, and its update test fails on Windows for an unrelated reason.
+  # repair test needs sh, which this PATH lacks.
   SESSION_HOOK = %w[test/session_hook_windows_test.rb test/session_hook_ownership_test.rb
                     test/install_session_hook_test.rb].freeze
-  ALL = (START + REVIEW + SESSION_HOOK).freeze
+  # An update of a checkout cloned with the installer's options, whose staged revision must keep stored line endings.
+  UPDATE = %w[test/antigravity_install_update_test.rb].freeze
+  ALL = (START + REVIEW + SESSION_HOOK + UPDATE).freeze
 end

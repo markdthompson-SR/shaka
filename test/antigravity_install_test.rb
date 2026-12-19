@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-require_relative 'official_install_support'
-require 'shaka/install/session_hook'
+require_relative 'antigravity_install_support'
 
-# Verifies Antigravity installation, shared ~/.agents/skills links, and ~/.gemini/config/hooks.json management.
+# Verifies Antigravity installation, repair of its ~/.agents/skills link, and ~/.gemini/config/hooks.json management.
 class AntigravityInstallTest < Minitest::Test
-  include OfficialInstallSupport
+  include AntigravityInstallSupport
 
   UNRELATED = {
     'orca-status' => {
@@ -13,16 +12,6 @@ class AntigravityInstallTest < Minitest::Test
       'PostToolUse' => [{ 'matcher' => '*', 'hooks' => [{ 'type' => 'command', 'command' => 'tool' }] }]
     }
   }.freeze
-
-  def test_install_shares_agents_skills_with_codex_without_duplicates_and_updates
-    install_antigravity('--agent', 'codex')
-    assert_shared_install
-    assert_equal 1, installed('--status').scan('  link ').size
-    publish_updated_skill
-    assert_includes installed('--update'), 'Verified Shaka installation'
-    assert_equal 'updated skill', File.read(File.join(skill_link, 'SKILL.md'))
-    assert_equal [helper_command], shaka_commands
-  end
 
   def test_verify_detects_missing_link_and_repair_restores_it
     install_antigravity
@@ -81,40 +70,12 @@ class AntigravityInstallTest < Minitest::Test
     File.symlink(real, hooks_path)
   end
 
-  def assert_shared_install
-    assert_equal File.realpath(@source), File.readlink(skill_link)
-    assert_equal 1, recorded_targets.size
-    assert_equal [helper_command], shaka_commands
-  end
-
   def hook(path) = Shaka::Install::SessionHook.new(path, home: @home, agent: 'antigravity')
-  def skill_link = File.join(@home, '.agents/skills/shaka')
-  def hooks_path = File.join(@home, '.gemini/config/hooks.json')
-  def hooks = JSON.parse(File.read(hooks_path))
-  def recorded_targets = JSON.parse(File.read(File.join(@root, '.git/shaka-install.json'))).fetch('targets')
-
-  def helper_command = "#{File.join(@home, '.agents/skills/shaka/scripts/shaka')} update-check --session-start"
-
-  def shaka_commands
-    (hooks.dig('shaka-update-check', 'SessionStart') || []).select { Shaka::Install::SessionHook.owned?(it) }
-                                                           .map { it['command'] }
-  end
 
   def write_hooks(value)
     FileUtils.mkdir_p(File.dirname(hooks_path))
     File.write(hooks_path, value.is_a?(String) ? value : JSON.generate(value))
   end
 
-  def install_antigravity(*extra)
-    installed('--directory', @root, '--repository', @remote, '--agent', 'antigravity', *extra)
-  end
-
-  def publish_updated_skill
-    File.write(File.join(@source, 'SKILL.md'), 'updated skill')
-    commit_source
-    git('-C', @root, 'push', '-q', 'origin', 'main')
-  end
-
-  def installed(*) = invoke(*).tap { |output, status| assert_predicate status, :success?, output }.first
   def refused(*) = invoke(*).tap { |output, status| refute_predicate status, :success?, output }.first
 end
