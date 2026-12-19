@@ -10,7 +10,7 @@ from working is a major version.
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-11-27
+## [1.0.0] - 2026-12-21
 
 Shaka 1.0 is the first stable release of the Shaka skill for AI coding agents.
 Give your agent a task and get a pull request with the checks it ran, an
@@ -27,7 +27,7 @@ did not run for 1.0.0; it applies again to later releases.
   `shaka evidence run` also works there with full Git for Windows, which
   provides `sh.exe`.
   Stopping a check on Windows is best effort, and a stopped check never counts
-  as passing. Windows CI checks do not yet block merges. See
+  as passing. See
   [manual installation](https://shaka.shakacode.com/docs/manual-installation)
   for the PowerShell steps.
 - For a fresh install on Ruby 3.4 or later, run `gem install shaka --version 1.0.0`
@@ -64,6 +64,69 @@ did not run for 1.0.0; it applies again to later releases.
 - Make and validate a change in Claude Code on the web, then continue in a local
   session to open and finish its PR. See
   [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
+  Cloud sessions can also open the PR and label it for merge approval.
+- Install with the Skills CLI; see
+  [install with the Skills CLI](https://shaka.shakacode.com/docs/manual-installation#install-with-the-skills-cli).
+  Antigravity users can install with `bin/install --agent antigravity` or the
+  Antigravity plugin, and can choose `google/gemini` as a local reviewer.
+  Opt-in Antigravity control towers install with `--with-antigravity-towers`;
+  see
+  [control towers](https://shaka.shakacode.com/docs/control-towers).
+- Run `/shaka Finish PR_URL` on a teammate's PR written with another coding
+  agent to add Shaka's description and checkpoint, plus fix commits on a
+  same-repository branch. Teammates can ask for one with the `ready-for-shaka`
+  label. Teams can also require a `shaka/evidence` status before merging. See
+  [mixed agent teams](https://shaka.shakacode.com/docs/mixed-agent-teams).
+- Shaka can restate the goal before coding and show a documentation draft
+  before its slower checks, so you can steer early; see
+  [working with Shaka](https://shaka.shakacode.com/docs/working-with-shaka).
+  Reply `tour` for an interactive code walkthrough.
+- Under Ask, add the `merge-approved` label to switch an eligible PR to Auto
+  when its agent resumes; see
+  [`merge.preference`](https://shaka.shakacode.com/docs/settings#mergepreference).
+  Agents pause when someone else pushes to their task branch. Claude Code users
+  can add `shaka claude-stop-hook` as a Stop hook so owed PR work comes back
+  before a turn ends.
+- Review your delivery across merged PRs: `shaka pr-record report` collects the
+  **Not verified** lines it finds, retrospectives can report recurring review
+  findings and save their records on an issue, and `shaka pr stats` records CI-to-ready
+  and ready-to-merged times.
+- Run `shaka help` for a topic index. A general question about Shaka gets
+  interactive help instead of a new pull request.
+- Flag a task for QA in your first prompt or with the `qa-required` issue
+  label, and Shaka holds its merge for approval labels. Read
+  [`merge.required_labels`](https://shaka.shakacode.com/docs/settings#mergerequired_labels)
+  and [adopt required approval labels](https://shaka.shakacode.com/docs/migration#adopt-required-approval-labels)
+  before you update. Private repositories need Contents read access for
+  every merge and handoff, including for tasks that are not flagged.
+- Name each local reviewer in `review.local_review_agents` by `cli`, list one
+  CLI several times with different models, and give a reviewer an optional
+  hint that guides selection. Local reviews can run through OpenCode. Your
+  machine reviewer list (`~/.agents/shaka/local-reviewers.yml`) can add
+  fallback reviewers for a round the repository reviewers cannot fill. Update
+  every installation that reads your shared settings before you use `cli` or
+  a hint there; older installs refuse them. Check existing reviewer `model`
+  values with the target release before switching, because 1.0 refuses some
+  names earlier revisions accepted. See
+  [`review.local_review_agents`](https://shaka.shakacode.com/docs/settings#reviewlocal_review_agents).
+- Shaka recognizes T3 Code sessions under any coding provider. Opt-in T3 Code
+  control towers install with `--with-t3-towers`; see
+  [control towers](https://shaka.shakacode.com/docs/control-towers). Run
+  `/shaka Finish PR_URL` in the chat that wrote a PR with another workflow to
+  keep that chat's request and any checks that ran on the published tree.
+- Run `shaka stalls OWNER/REPO` to list agent PRs that went quiet; `--post`
+  writes an alert comment for each confirmed stall.
+- Use `shaka ui-check compose` for annotated before-and-after PNG comparisons.
+  UI checks fold the original captures behind a collapsed disclosure.
+- Where `walkthrough.publish` is `always`, a Claude Code cloud session can
+  publish the walkthrough that comes due, without inline notes. Ask for a
+  walkthrough from a local session.
+  Cursor cloud agents can follow a setup script for Ruby 3.4 and Shaka; see
+  [cloud sessions](https://shaka.shakacode.com/docs/cloud-sessions).
+- After accepting each concern it lists, a maintainer can override a
+  Simplify/reframe checkpoint on the same commit with
+  `disposition.verdict_override`. The checkpoint also flags a skill that
+  trusted repository criteria require when the PR does not list it.
 
 ### Changed
 
@@ -97,6 +160,50 @@ did not run for 1.0.0; it applies again to later releases.
 - Branch installs reuse recent successful update checks. Claude Code installs add
   a chat-start reminder unless you select `--no-session-hook`.
   Published releases stay pinned to the release commit you chose.
+- `merge.required_checks` now adds to the checks GitHub requires instead of
+  applying only when GitHub requires none. In Shaka's own readiness and merge, a listed check that never reports
+  blocks the PR.
+- The checkpoint verdict `adequate with accepted gaps` is now `adequate with
+  named gaps`; update a custom checkpoint prompt that names the old one. The
+  checkpoint also asks for the case against the change and explains each risk
+  rating.
+- Settings checks refuse YAML merge keys (`<<`), keys tagged other than `!!str`,
+  padded `merge.hold_labels` entries, and settings nested over 100 levels.
+  Individual `merge.hold_labels` now stop `shaka merge` too.
+- A documentation-only update can reuse earlier validation that still applies.
+  Review comments are shorter: one line per triage change, and no duplicated coverage.
+- Usage-journal comments use a compact compressed format, and `handoff` lists
+  a missing usage snapshot as owed work. Older installs ignore the new comments
+  until updated. Codex usage through a custom provider is priced when its model
+  has OpenAI list rates.
+- Update Shaka on every machine that publishes or merges PRs before mixing
+  it with older installs. Reviewer values are now `cli[/model]`, and full
+  timings live in a linked timings comment with a one-line Time split in the
+  description. That comment also records, to the second, when each recent
+  wait on you started and ended; see
+  [agent time](https://shaka.shakacode.com/docs/reference/timings#agent-time).
+- Local review no longer stops after eight commits by default. See
+  [`review.local_max_rounds`](https://shaka.shakacode.com/docs/settings#reviewlocal_max_rounds)
+  to keep a limit, and for reviews already in progress when you update.
+  Review reports show how
+  many commits were reviewed, how many reviews started and finished, and
+  whether the limit was reached.
+- Open decisions and merge warnings that Shaka recorded in the PR
+  description block `attention --state merge`, `handoff`, and `merge`. The hosted
+  `shaka/evidence` status applies the same check to PRs that owe finish
+  evidence once you update its workflow pin; see
+  [require a Shaka finish before merge](https://shaka.shakacode.com/docs/settings#require-a-shaka-finish-before-merge).
+  The checkpoint proposes cheaper ways to deliver an outcome you asked for
+  instead of recommending you drop it.
+- Descriptions, walkthroughs, and replies refuse raw HTML tags and comments
+  outside code in supplied prose, and name the field.
+- The `shaka` CLI loads subcommands on demand, which makes common commands
+  start faster. Local validation reports how long each check took and why it
+  ran the full suite.
+- The hosted Claude review workflow reads current local review comments again
+  and names the model that ran. Copy the updated workflow into repositories
+  that use it.
+- Usage reports price GPT-6.3 Astra.
 
 ### Removed
 
@@ -121,7 +228,10 @@ did not run for 1.0.0; it applies again to later releases.
   On an older Ruby, the installer suggests mise or rbenv. Interrupted branch
   updates can clean up their temporary worktree. `bin/install --directory`
   aimed at a worktree of the default install gives a next step that works for
-  that worktree's state.
+  that worktree's state. On Linux and macOS, the installer refuses to clone
+  Shaka or update a branch checkout when Git would convert line endings
+  (`core.autocrlf=true`) and names the file to change. Its old-Ruby refusal
+  prints a rerun command that works.
 - In a public repository, `shaka reply` links a cited comment whose author
   `shaka comments` would withhold instead of quoting it. Your own comments
   are still quoted.
@@ -129,6 +239,20 @@ did not run for 1.0.0; it applies again to later releases.
   branch are tracked separately when that branch already fails a check.
 - Claude Code cloud sessions can read PR status and publish PR descriptions when
   GitHub's GraphQL transport is unavailable. Some other commands still require it.
+- With a GitHub App installation token, such as a Cursor cloud agent's, Shaka
+  commands that look up their own comments stop with an error that names the
+  bot when GitHub reports it, instead of a bare 403.
+- `shaka repo view` and the repository check in Claude Code cloud sessions
+  read over REST when GitHub refuses GraphQL. `shaka finish` works with
+  `gh` 2.45, as on Ubuntu 24.04. On Windows, `shaka update-check` finds `git`
+  and `gh`.
+- `shaka doctor` no longer reports one Antigravity skill linked from two
+  folders as a duplicate, or prints `0 reviewers available` beside a fresh
+  host review that remains available. Antigravity 2.0 chats get Shaka titles
+  and keep later manual renames.
+- Review comments show triage changes in full while the comment fits under
+  GitHub's limit. `shaka pr-record report` reads more Markdown forms, and
+  `shaka timings report` handles CRLF line endings.
 
 ## [0.1.0.pre.1] - 2026-09-16
 
