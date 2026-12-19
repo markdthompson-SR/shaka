@@ -11,6 +11,7 @@ class WindowsCommands < WindowsSession
     record('repository commands load') { load_commands }
     record('repository test command runs') { run_test_command }
     record('repository command tests') { ruby_tests('test/executable_file_test.rb', 'test/repository_config_test.rb') }
+    record('repository setup tests') { ruby_tests('test/seam_init_file_mode_test.rb') }
     self
   end
 

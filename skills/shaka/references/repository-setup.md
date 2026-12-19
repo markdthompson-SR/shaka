@@ -261,7 +261,9 @@ The initializer writes `.agents/shaka/config.yml`, the three required wrappers i
 `review`, `merge`, the default `branches.name`, and `wip.include_checkout_path: true`.
 Each wrapper finds the repository root with Git, so it runs the same from any
 directory and from a linked worktree; `--root` must therefore be the Git worktree
-root. The initializer checks write access before writing anything. It defaults to Ask. Add `--merge-preference auto`
+root. The initializer checks write access before writing anything. Where Git ignores file modes,
+as on Windows, it also stages the wrappers a first setup creates so the commit records them as executable, and says so;
+inspect those with `git diff --cached`. It defaults to Ask. Add `--merge-preference auto`
 only with established authority, `--base-branch` for another base, and
 `--required-check` for seam-declared checks, and `--local-review-agent` for each
 accepted reviewer. Add reviewer models, efforts, prompt files, and `repo_prefix`

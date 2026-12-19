@@ -2,6 +2,7 @@
 
 require 'open3'
 require 'pathname'
+require 'shellwords'
 require_relative 'error'
 require_relative 'configuration/git_memo'
 
@@ -10,9 +11,17 @@ module Shaka
   class TrustedPathResolver
     SYMLINK = %w[120000 blob].freeze
     TREE = %w[040000 tree].freeze
+    EXECUTABLE = %w[100755 blob].freeze
+    NOT_EXECUTABLE = %w[100644 blob].freeze
     MAX_SYMLINKS = 40
 
     GIT = ->(*arguments) { Open3.capture3('git', *arguments) }
+
+    # The sentence that tells someone how to commit scripts Git stored without the execute bit.
+    def self.record_execute_bit(paths)
+      'Git does not record the execute bit of files added on Windows. From the repository root, run ' \
+        "`git add --chmod=+x #{paths.shelljoin}`, which also stages the current content of those files, then commit."
+    end
 
     # `git` takes Git arguments and returns stdout, stderr, and status. The local review runner passes
     # one that uses its vetted executable and timeout; other callers use Git from PATH.

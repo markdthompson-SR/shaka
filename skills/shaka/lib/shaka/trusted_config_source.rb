@@ -128,14 +128,22 @@ module Shaka
       return if type == 'blob' && mode == '100755'
       return validate_symlink_target(path, sha, resolver) if type == 'blob' && mode == '120000'
 
-      raise Error, "#{path} at #{sha} must be an executable file or symlink"
+      raise Error, "#{path} at #{sha} must be an executable file or symlink#{execute_bit_fix(entry, resolver)}"
     end
 
     def validate_symlink_target(path, sha, resolver)
       resolved, entry = resolver.resolve(path)
-      return if entry == %w[100755 blob]
+      return if entry == TrustedPathResolver::EXECUTABLE
 
       raise Error, "#{path} at #{sha} must target a tracked executable file: #{resolved}"
+    end
+
+    # Names every script with the same problem, so one commit fixes them all.
+    def execute_bit_fix(entry, resolver)
+      return unless entry == TrustedPathResolver::NOT_EXECUTABLE
+
+      paths = [*LAYOUT.required.values, *LAYOUT.optional.values].select { resolver.entry(it) == entry }
+      ". #{TrustedPathResolver.record_execute_bit(paths)}"
     end
   end
 end

@@ -2,6 +2,7 @@
 
 require 'fileutils'
 require_relative '../error'
+require_relative '../executable_file'
 require_relative '../configuration/paths'
 
 module Shaka
@@ -53,7 +54,7 @@ module Shaka
 
       def matching_destination?(path, content)
         return false unless File.file?(path) && !File.symlink?(path)
-        return false unless (File.stat(path).mode & 0o7777) == destination_mode(path)
+        return false unless (File.stat(path).mode & 0o7777) == reported_mode(path)
 
         existing = Configuration.generated_text(root: @root, path:)
         existing == content || previously_generated_readme?(path, existing) ||
@@ -103,6 +104,12 @@ module Shaka
       end
 
       def destination_mode(path) = wrapper_path?(path) ? 0o755 : 0o644
+
+      # Windows reports no execute bit for a script without an extension, so a file init wrote reads back without it.
+      def reported_mode(path)
+        mode = destination_mode(path)
+        ExecutableFile.windows? ? mode & ~0o111 : mode
+      end
 
       def wrapper_path?(path)
         File.dirname(path) == Configuration::Paths.at(@root, Initializer::LAYOUT.command_directory)

@@ -51,12 +51,7 @@ module Shaka
 
       def merge_policy = { 'preference' => Defaults.fetch('merge', 'preference') }
 
-      def validate_policies
-        return if seeding?
-
-        RepositoryConfig::ReviewSchema.new(review_policy).validate
-        RepositoryConfig::MergeSchema.new(merge_policy).validate
-      end
+      def validate_policies = seeding? ? nil : super
 
       def refuse_trusted_or_adopted!
         validate_policies
