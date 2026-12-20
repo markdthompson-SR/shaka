@@ -1052,7 +1052,9 @@ phases:
       - At the stopping point, refresh usage for affected commits and turns, replacing overlapping
         snapshots. When this task owns the PR, republish its description with that usage and remove
         the `WIP Details` note after GitHub confirms the outcome, except after an Ask
-        GitHub merge click, which leaves the note in place on purpose. Review-only work leaves
+        GitHub merge click, which leaves the note in place on purpose. Once GitHub confirms the PR
+        merged or closed, run `attention --state none` with the trusted settings flags, unless
+        `merge` already reported them removed in `attention_labels`. Review-only work leaves
         the description alone. Report every PR link and outcome, brief validation, and remaining
         work or blocker. After the report, list again every `before merge` or `after merge` step
         besides merging that is still open, with who does it, so a merged PR does not leave one

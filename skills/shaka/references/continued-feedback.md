@@ -82,7 +82,7 @@ When the coding tool resumes the chat, read the exit reason and refresh the live
 | --- | --- |
 | Trusted feedback | Follow step 4 below. |
 | New PR commit | Refresh evidence and save a baseline for the new head before restarting. |
-| PR closed or merged | Stop monitoring and task work; preserve local work unpushed. |
+| PR closed or merged | Run `attention --state none` with the trusted settings flags, then stop monitoring and task work; preserve local work unpushed. |
 | Owner value changed | Verify ownership as described below. |
 | Timeout | Refresh ownership and PR state. Restart if this task still owns the work and the coding tool can resume it; otherwise use the manual fallback. |
 | Error, including missing Owner | Report coverage unavailable until the reader or monitor recovers; otherwise use the manual fallback. |
