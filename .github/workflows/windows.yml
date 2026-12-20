@@ -3,8 +3,8 @@ name: Windows
 # Free windows-latest runner. Pull requests and pushes run the quick steps, and a
 # failing quick step fails this check. Once Ruby is set up, each later step runs even
 # when an earlier one failed, so one Windows bug does not hide the others. The full test
-# suite takes over an hour and does not pass on Windows yet, so it runs nightly
-# and when someone starts this workflow by hand, and its failure does not fail the check.
+# suite takes over an hour and does not pass on Windows yet. It runs nightly only in
+# upstream Shaka, or when someone starts this workflow by hand. Its failure does not fail the check.
 # Every pull request reports this check, so main can require it. A change the shared
 # classifier admits as documentation only skips every step after detection.
 on:
@@ -25,6 +25,7 @@ permissions:
 
 jobs:
   windows:
+    if: github.event_name != 'schedule' || github.repository == 'shakacode/shaka'
     runs-on: windows-latest
     # Full-suite runs get 120 minutes: the 682-file suite outgrew 45 (issue 799).
     timeout-minutes: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 120 || 45 }}
