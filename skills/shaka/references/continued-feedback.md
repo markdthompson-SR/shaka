@@ -76,10 +76,10 @@ The command polls GitHub. It has no callback service or Repository Control Tower
 
 ## 3. Handle the monitor's result
 
-When the coding tool resumes the chat, read the exit reason and refresh the live PR. Whatever the exit
-reason, if the refreshed PR shows it merged and its WIP Details still show the Owner value this monitor
-started with, run `attention --state none` with the trusted settings flags. Then follow the
-closed-or-merged row. A PR closed without merging keeps its labels.
+When the coding tool resumes the chat, read the exit reason and refresh the live PR. If the refreshed
+PR shows it merged, follow the closed-or-merged row whatever the exit reason. Before stopping, run
+`attention --state none` with the trusted settings flags if its WIP Details still show the Owner value
+this monitor started with. A PR closed without merging keeps its labels.
 
 | Result | Next action |
 | --- | --- |

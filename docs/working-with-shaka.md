@@ -109,9 +109,10 @@ A label does not wake the agent. See [merge and queue details](reference/pr-reco
 
 When the agent merges a PR, it removes the `awaiting-` labels it manages; if GitHub refuses, the agent
 reports it and tries again before it stops. When you merge a PR on GitHub, the agent tries to remove
-the label if its comment monitor wakes it afterwards or it reaches its stopping point. If neither
-happens, or GitHub refuses, the label stays until you remove it. A PR closed without merging keeps its
-labels. The searches above include `is:open`, so those PRs stay out of your queue.
+the label if its comment monitor wakes it afterwards or it reaches its stopping point, and only while
+it still owns the PR. Otherwise, or if GitHub refuses, the label stays until you remove it. A PR closed
+without merging keeps its labels. The searches above include `is:open`, so those PRs stay out of your
+queue.
 
 A required check waiting for a deployment approval shows as `blocked (approval hold)`, and the PR keeps its label until you approve the run.
 
