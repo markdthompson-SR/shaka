@@ -108,9 +108,10 @@ Open your repository's **Pull requests** tab on GitHub and search:
 A label does not wake the agent. See [merge and queue details](reference/pr-record.md#merge-messages).
 
 When the agent merges a PR, it removes the `awaiting-` labels it manages; if GitHub refuses, the agent
-reports it and tries again before it stops. When you merge or close a PR on GitHub, its labels stay
-until you remove them or resume the agent's chat while it still owns the PR. The searches above
-include `is:open`, so closed and merged PRs stay out of your queue.
+reports it and tries again before it stops. When you merge a PR on GitHub, the label stays until you
+remove it, unless the agent later reaches its stopping point while it still owns the PR, such as when
+you resume its chat. The searches above include `is:open`, so closed and merged PRs stay out of your
+queue.
 
 A required check waiting for a deployment approval shows as `blocked (approval hold)`, and the PR keeps its label until you approve the run.
 
