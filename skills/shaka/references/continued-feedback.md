@@ -76,13 +76,15 @@ The command polls GitHub. It has no callback service or Repository Control Tower
 
 ## 3. Handle the monitor's result
 
-When the coding tool resumes the chat, read the exit reason and refresh the live PR.
+When the coding tool resumes the chat, read the exit reason and refresh the live PR. Whatever the exit
+reason, if the refreshed PR shows it merged, first run `attention --state none` with the trusted
+settings flags; a PR closed without merging keeps its labels.
 
 | Result | Next action |
 | --- | --- |
 | Trusted feedback | Follow step 4 below. |
 | New PR commit | Refresh evidence and save a baseline for the new head before restarting. |
-| PR closed or merged | If the refreshed PR shows it merged, run `attention --state none` with the trusted settings flags; a PR closed without merging keeps its labels. Then stop monitoring and task work; preserve local work unpushed. If it reopened, run `handoff` and continue from its report. |
+| PR closed or merged | Stop monitoring and task work; preserve local work unpushed. If it reopened, run `handoff` and continue from its report. |
 | Owner value changed | Verify ownership as described below. |
 | Timeout | Refresh ownership and PR state. Restart if this task still owns the work and the coding tool can resume it; otherwise use the manual fallback. |
 | Error, including missing Owner | Report coverage unavailable until the reader or monitor recovers; otherwise use the manual fallback. |
