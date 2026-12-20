@@ -32,17 +32,18 @@ module Shaka
       attr_reader :root, :record, :repository, :release
 
       # The installer's run names fresh_install, its command for these selections in the default location, and
-      # skills_dir, the --skills-dir the development step checks for links into worktrees it would remove.
+      # skills_dir, the --skills-dir the development step checks for links into worktrees it would remove, and
+      # installer, the checkout it runs from.
       def initialize(directory, repository: nil, branch: nil, release: nil, **run)
         @root = File.expand_path(directory)
         @root = File.realpath(@root) if File.directory?(@root)
         @repository = repository
         @branch = branch
         @release = release
-        unknown = run.keys - %i[fresh_install skills_dir]
+        unknown = run.keys - %i[fresh_install skills_dir installer]
         raise ArgumentError, "Unknown checkout options: #{unknown.join(', ')}" unless unknown.empty?
 
-        @fresh_install, @skills_dir = run.values_at(:fresh_install, :skills_dir)
+        @fresh_install, @skills_dir, @installer = run.values_at(:fresh_install, :skills_dir, :installer)
       end
 
       def prepare(action)

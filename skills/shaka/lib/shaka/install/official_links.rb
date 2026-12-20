@@ -6,9 +6,11 @@ module Shaka
   module Install
     # Points host links at the official checkout, replacing verified Shaka links without removing their targets.
     class OfficialLinks < Links
-      # A take-over also owns links that point at the previous registered checkout.
-      def initialize(*, previous_source: nil)
+      # A take-over also owns links that point at the previous registered checkout. A missing link is put back by
+      # the reinstall command.
+      def initialize(*, reinstall:, previous_source: nil)
         super(*)
+        @reinstall = reinstall
         @previous_source = previous_source
       end
 
@@ -21,7 +23,7 @@ module Shaka
       def verify(target)
         @names.each do |name|
           expected = File.join(target, 'skills', name)
-          raise ArgumentError, link_refusal(name, expected, target) unless linked?(name, expected)
+          raise ArgumentError, link_refusal(name, expected) unless linked?(name, expected)
         end
       end
 
@@ -54,14 +56,13 @@ module Shaka
         false
       end
 
-      def link_refusal(name, expected, root)
+      def link_refusal(name, expected)
         path = destination(name)
         repair = Refusal.command('ln', '-sfn', expected, path)
         return existing_refusal("Installation link differs: #{path}", name, repair) if
           File.symlink?(path) || File.exist?(path)
 
-        Refusal.message("Installation link is missing: #{path}", "it should point to #{expected}",
-                        Refusal.command(File.join(root, 'bin/install')))
+        Refusal.message("Installation link is missing: #{path}", "it should point to #{expected}", @reinstall)
       end
 
       def validate_location(target)

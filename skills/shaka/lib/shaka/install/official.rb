@@ -33,7 +33,7 @@ module Shaka
         @owner = owning_checkout(@selected, @skills_dir, registered_source(source)) if options[:take_over]
         @source = source
         @checkout = Checkout.new(@selected, **source_options(options), fresh_install: fresh_command(source, options),
-                                                                       skills_dir: @skills_dir)
+                                                                       skills_dir: @skills_dir, installer: source)
       end
 
       def run(action)
@@ -123,10 +123,10 @@ module Shaka
       end
 
       def links_for(target, previous_source: nil)
-        directory = target.fetch('directory')
+        reinstall = SettingsLocation.reinstall(@checkout.root, installer: @source)
 
-        OfficialLinks.new(directory, File.join(Dir.home, '.local/share/shaka/installs'),
-                          @checkout.root, target.fetch('names'), previous_source:)
+        OfficialLinks.new(target.fetch('directory'), File.join(Dir.home, '.local/share/shaka/installs'),
+                          @checkout.root, target.fetch('names'), previous_source:, reinstall:)
       end
 
       def identity(targets, root = @checkout.root)

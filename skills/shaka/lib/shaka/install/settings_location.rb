@@ -6,7 +6,8 @@ require_relative 'refusal'
 module Shaka
   module Install
     # The settings folder in HOME holds Shaka settings, so a source checkout there is refused with the one
-    # command that moves its links to a checkout in the default location. Nothing is migrated: the old
+    # command that moves its links to a checkout in the default location, or with a step for a person when
+    # another checkout's installer finds it. Nothing is migrated: the old
     # checkout stays for the user. The refusal is fixed, with no override: ADR 0002 keeps an install out of
     # a location that has no supported path once compatibility code is removed.
     module SettingsLocation
@@ -80,6 +81,28 @@ module Shaka
       def decision(home)
         "a person must decide what to do with #{default_directory(home)}, which already exists; move it aside, " \
           'then run this checkout\'s bin/install --directory with that path and --take-over'
+      end
+
+      # An installer checking another checkout never prints that checkout's installer, which it has not verified.
+      def outside?(installer, root) = real(installer) != root
+
+      # Its record is unverified too, so a person confirms the installation. A named folder moves only the
+      # installation it links to, and a new clone has no links of its own to move. The caller names the checkout.
+      def outside_decision(home)
+        'a person must confirm that they made this Shaka installation; to move its links, run bin/install from a ' \
+          "new Shaka clone, not from this checkout, with --directory for a new folder (#{default_directory(home)} " \
+          'unless it is in use), --take-over, and --skills-dir for a folder whose shaka link leads to this checkout'
+      end
+
+      # Registers the checkout at root again. From outside it, a repair would link skills wherever the
+      # unverified record says, so a person confirms the record first.
+      def reinstall(root, installer:)
+        outside?(installer, root) ? outside_repair : Refusal.command(File.join(root, 'bin/install'))
+      end
+
+      def outside_repair(update: false)
+        'a person must confirm that they made this Shaka installation and that its record names the skills ' \
+          "folders they expect; then run this installer with --directory for this checkout#{' and --update' if update}"
       end
 
       def real(path)

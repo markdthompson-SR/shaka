@@ -22,7 +22,7 @@ module Shaka
 
         state = "Installation checkout is under #{File.join(Dir.home, Locations::SETTINGS)}, where Shaka keeps " \
                 'settings, not source'
-        raise ArgumentError, old_install(state, root) if registered?(root)
+        raise ArgumentError, old_install(state, root, source) if registered?(root)
 
         raise ArgumentError, Refusal.message(state, root, fresh_command(source, options))
       end
@@ -33,7 +33,7 @@ module Shaka
         root = SettingsLocation.resolved(selected)
         state = "Installation checkout is under #{AntigravityPlugin.plugins_dir}, where Antigravity keeps " \
                 'plugins, not Shaka source checkouts'
-        raise ArgumentError, old_install(state, root) if registered?(root)
+        raise ArgumentError, old_install(state, root, source) if registered?(root)
 
         raise ArgumentError, Refusal.message(state, root, fresh_command(source, options))
       end
@@ -107,10 +107,10 @@ module Shaka
                                              Refusal.command(File.join(@source, 'bin/install'), *directory))
       end
 
-      def old_install(state, root)
-        command = SettingsLocation.take_over(root, Dir.home, recorded(root))
-        Refusal.message("#{state}; this location is no longer supported", root,
-                        command || SettingsLocation.decision(Dir.home),
+      def old_install(state, root, installer)
+        step = SettingsLocation.outside_decision(Dir.home) if SettingsLocation.outside?(installer, root)
+        step ||= SettingsLocation.take_over(root, Dir.home, recorded(root)) || SettingsLocation.decision(Dir.home)
+        Refusal.message("#{state}; this location is no longer supported", root, step,
                         note: 'The take-over leaves this checkout in place; delete it afterward')
       end
 

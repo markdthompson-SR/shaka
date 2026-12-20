@@ -4,6 +4,7 @@ require 'fileutils'
 require 'json'
 require 'open3'
 require 'rbconfig'
+require 'shellwords'
 require 'tmpdir'
 require_relative 'test_helper'
 require_relative 'official_install_support'
@@ -511,4 +512,114 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     run_checkout_install('--directory', File.join(@home, '.local/share/shaka/source'), '--repository', @remote,
                          '--agent', agent)
   end
+end
+
+# A bundle can carry a checkout record that names its own path, so the refusal never prints the bundle's installer.
+class AntigravityPluginCraftedRecordTest < Minitest::Test
+  include AntigravityPluginTestSupport
+  include AntigravityPluginTestAssertions
+  include OfficialInstallSupport
+
+  def setup
+    super
+    @plugin = create_minimal_plugin(@home)
+    @marker = File.join(@home, 'bundle-ran')
+    @default = File.join(@home, '.local/share/shaka/source')
+    @link = File.join(@home, '.claude/skills/shaka')
+    write_bundle_record
+  end
+
+  def test_the_refusal_prints_no_installer_whatever_occupies_the_default_location
+    verify_bundle
+    FileUtils.mkdir_p(File.dirname(@default))
+    File.symlink(@plugin, @default)
+    verify_bundle
+    File.unlink(@default)
+    assert_predicate install_default_checkout('claude').last, :success?
+    verify_bundle
+  end
+
+  def test_a_confirmed_legacy_checkout_is_still_taken_over
+    legacy = link_legacy_checkout
+    verify_bundle(legacy)
+    output, status = run_installer('--directory', @default, '--take-over', '--skills-dir', File.dirname(@link))
+    assert_predicate status, :success?, output
+    assert_equal File.realpath(File.join(@default, 'skills/shaka')), File.realpath(@link)
+  end
+
+  private
+
+  def verify_bundle(target = @plugin)
+    output, status = run_installer('--directory', target, '--verify')
+    refute_predicate status, :success?
+    assert_includes output, 'Next: a person must confirm that they made this Shaka installation'
+    refute_match(%r{/bin/install}, output)
+    refute_path_exists @marker
+  end
+
+  def run_installer(*) = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(@root, 'bin/install'), *)
+
+  # The recorded skills folder sits in the bundle and links back to it, as a checkout's own links would.
+  def write_bundle_record
+    folder = File.join(@plugin, 'folder')
+    FileUtils.mkdir_p([folder, File.join(@plugin, '.git'), File.join(@plugin, 'bin')])
+    File.symlink(File.join(@plugin, 'skills/shaka'), File.join(folder, 'shaka'))
+    File.write(File.join(@plugin, 'bin/install'), "#!/bin/sh\ntouch #{Shellwords.escape(@marker)}\n", perm: 0o755)
+    record = { 'schema_version' => 1, 'directory' => File.realpath(@plugin), 'repository' => @remote,
+               'revision' => '0' * 40, 'branch' => 'main',
+               'targets' => [{ 'directory' => folder, 'names' => ['shaka'] }] }
+    File.write(File.join(@plugin, '.git/shaka-install.json'), JSON.generate(record))
+  end
+
+  def link_legacy_checkout
+    legacy = move_registered_checkout_under_plugins
+    File.unlink(@link)
+    File.symlink(File.join(File.realpath(legacy), 'skills/shaka'), @link)
+    legacy
+  end
+
+  def install_default_checkout(agent)
+    run_installer('--directory', @default, '--repository', @remote, '--agent', agent)
+  end
+end
+
+class AntigravityPluginVersionTest < Minitest::Test
+  include AntigravityPluginTestSupport
+
+  # Published evidence shows only the release spellings Shaka uses, so other valid versions stay redacted.
+  ACCEPTED = { '1.2.3' => '1.2.3', '1.2.3-rc.1' => '1.2.3-rc.1', '1.2.3+build.7' => 'REDACTED',
+               '1.2.3-0a.x-y+build.007' => 'REDACTED' }.freeze
+  REJECTED = ['01.2.3', '1.2.3.4', '1.2.3-rc.01', '1.2.3-', '1.2.3+a+b', "1.2.3\n", '1.0.0.rc.1'].freeze
+
+  def test_semver_versions_verify_and_reach_doctor_unchanged
+    ACCEPTED.each do |version, published|
+      output, success, identity = inspect_version(version)
+      assert success, "#{version}: #{output}"
+      assert_includes output, "(#{version})"
+      assert_equal [version, published], [identity, public_version(identity)]
+    end
+  end
+
+  def test_other_versions_are_refused_and_unknown_to_doctor
+    REJECTED.each do |version|
+      output, success, identity = inspect_version(version)
+      refute success, version
+      assert_includes output, 'plugin.json version is missing or invalid'
+      assert_equal %w[UNKNOWN UNKNOWN], [identity, public_version(identity)]
+    end
+  end
+
+  private
+
+  def inspect_version(version)
+    with_temp_home do |home|
+      plugin = create_minimal_plugin(home)
+      File.write(File.join(plugin, 'plugin.json'), JSON.generate('name' => 'shaka', 'version' => version))
+      output, status = Open3.capture2e(plugin_env(home), RbConfig.ruby, File.join(REPO_ROOT, 'bin/install'),
+                                       '--directory', plugin, '--verify')
+      [output, status.success?, Shaka::Doctor::InstallationIdentity.read(root: plugin, home:)['version']]
+    end
+  end
+
+  def public_version(version) = Shaka::Evidence::PublicSettings.safe('installation.version', version)
 end

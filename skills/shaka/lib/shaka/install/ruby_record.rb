@@ -2,6 +2,7 @@
 
 require 'rbconfig'
 require_relative 'refusal'
+require_relative 'settings_location'
 require_relative '../ruby_requirement'
 
 module Shaka
@@ -34,7 +35,7 @@ module Shaka
         links = targets.map { |target| "#{target.fetch('names').join(', ')} in #{target.fetch('directory')}" }
         raise ArgumentError, Refusal.message(
           "Shaka's installation Ruby is unavailable", "#{ruby}, recorded in #{record}",
-          Refusal.command(File.join(@checkout.root, 'bin/install')),
+          SettingsLocation.reinstall(@checkout.root, installer: @source),
           note: "Run the installer with Ruby #{RubyRequirement::MINIMUM} or newer; " \
                 "it keeps the registered skills (#{links.join('; ')})"
         )

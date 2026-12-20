@@ -2,6 +2,7 @@
 
 require 'shellwords'
 require_relative 'refusal'
+require_relative 'settings_location'
 
 module Shaka
   module Install
@@ -36,7 +37,7 @@ module Shaka
                  "checkout #{revision[0, 7]})."
         return "#{detail} Release #{@release} must remain at its recorded commit." if release?
 
-        return "#{detail} Run #{Shellwords.escape(helper)} install --update to record it." if pulled?
+        return "#{detail} #{record_step}" if pulled?
 
         "#{detail} It must match #{Refusal.url(@repository)} #{@branch}. Next: #{drift_step}"
       end
@@ -78,6 +79,14 @@ module Shaka
       end
 
       def helper = File.join(@root, 'skills/shaka/scripts/shaka')
+
+      # An installer outside this checkout has not verified its helper or its record.
+      def record_step
+        outside = @installer && SettingsLocation.outside?(@installer, @root)
+        return "Next: #{SettingsLocation.outside_repair(update: true)}" if outside
+
+        "Run #{Shellwords.escape(helper)} install --update to record it."
+      end
     end
   end
 end

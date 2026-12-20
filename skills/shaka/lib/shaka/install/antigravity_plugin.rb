@@ -7,6 +7,14 @@ require_relative 'settings_location'
 
 module Shaka
   module Install
+    # SemVer 2.0, which also rejects the gem spelling of a prerelease, such as 1.0.0.rc.1.
+    module SemanticVersion
+      NUMBER = /(?:0|[1-9]\d*)/
+      PRERELEASE = /(?:#{NUMBER}|\d*[A-Za-z-][0-9A-Za-z-]*)/
+      BUILD = /[0-9A-Za-z-]+/
+      PATTERN = /\A#{NUMBER}(?:\.#{NUMBER}){2}(?:-#{PRERELEASE}(?:\.#{PRERELEASE})*)?(?:\+#{BUILD}(?:\.#{BUILD})*)?\z/
+    end
+
     # Parses ~/.gemini/config/config.json and manifest enablement for the native Antigravity plugin.
     module AntigravityPluginConfig
       READ_FLAGS = File::RDONLY | (File.const_defined?(:NONBLOCK) ? File::NONBLOCK : 0)
@@ -99,7 +107,7 @@ module Shaka
       UPDATE_GUIDANCE = "For an official GitHub install, run `#{UPDATE_HINT}`. " \
                         'For other sources, repeat the original install command'.freeze
       REINSTALL_HINT = "agy plugin uninstall shaka && #{UPDATE_HINT}".freeze
-      VERSION_PATTERN = /\A\d+\.\d+\.\d+(?:[.-][A-Za-z0-9]+)*\z/
+      VERSION_PATTERN = SemanticVersion::PATTERN
       CHAIN = ['.gemini', '.gemini/config', PLUGINS_RELATIVE, RELATIVE].freeze
 
       module_function
