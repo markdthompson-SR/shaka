@@ -34,7 +34,7 @@ module OpencodeReviewFixture
 
   def run_opencode_review(repo, env: {}, reviewer: "opencode/#{MODEL}", effort: 'high')
     args = [*COMMAND, 'review', 'run', '--root', repo[:root], '--base', repo[:base], '--head', repo[:head],
-            '--reviewer', reviewer, *(['--effort', effort] if effort)]
+            '--reviewer', reviewer, '--criteria-ref', repo[:base], *(['--effort', effort] if effort)]
     output, error, status = Open3.capture3({ 'PATH' => "#{repo[:bin]}:#{ENV.fetch('PATH')}" }.merge(env), *args)
     [JSON.parse(output), error, status]
   end

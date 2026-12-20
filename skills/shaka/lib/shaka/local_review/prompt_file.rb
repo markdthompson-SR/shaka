@@ -103,11 +103,11 @@ module Shaka
     # Individual setup keeps its own instructions in its untracked settings directory. Any other
     # path is read at the settings commit, so a branch cannot supply its own instructions.
     def configured_prompt(path, label)
+      refuse_excluded_instructions!(path)
       @private_prompt = individual_prompt?(path)
       return Configuration.private_prompt(root:, path:, label:) if @private_prompt
 
-      access = { executable: git_executable, capture: method(:capture), resolver: method(:bounded_git) }
-      Configuration.prompt_at_commit(root:, ref: settings_ref, path:, git_access: access)
+      Configuration.prompt_at_commit(root:, ref: settings_ref, path:, git_access: prompt_access)
     end
 
     def individual_prompt?(path)

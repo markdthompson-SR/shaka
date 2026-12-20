@@ -14,6 +14,7 @@ require_relative 'pr_description_schema'
 require_relative 'project_guidance_schema'
 require_relative 'high_risk_areas_schema'
 require_relative 'wip_schema'
+require_relative 'excluded_paths'
 require_relative 'review_schema'
 require_relative 'validation'
 
@@ -27,7 +28,7 @@ module Shaka
       OPTIONAL = %w[base_branch branches walkthrough wip pr_description repo_prefix prose_limits project_guidance
                     checkpoint high_risk_areas medium_risk_areas].freeze
       OPTIONAL_REVIEW_KEYS = [ReviewSchema::CI_REVIEW_JOBS, ReviewSchema::LOCAL_REVIEW_AGENTS, ReviewSchema::PROMPT_FILE,
-                              ReviewSchema::CUSTOM_INSTRUCTIONS,
+                              ReviewSchema::CUSTOM_INSTRUCTIONS, ExcludedPaths::KEY,
                               ReviewSchema::LOCAL_REVIEW_COUNT, ReviewCoverage::KEY, ReviewLimit::KEY,
                               'ci_review_wait', 'startup_check'].freeze
 
@@ -99,7 +100,7 @@ module Shaka
 
       def validate_review
         validate_checkpoint
-        review = mapping!(@data['review'], 'review')
+        review = ExcludedPaths.validated(mapping!(@data['review'], 'review'))
         ReviewSchema.retired!(review)
         ReviewSchema.renamed!(review)
         keys!(review, ['required'], OPTIONAL_REVIEW_KEYS, 'review')

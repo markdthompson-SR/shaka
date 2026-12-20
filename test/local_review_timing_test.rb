@@ -172,7 +172,7 @@ class OpenrouterTimingTest < Minitest::Test
 
   def assert_api_timing(root, base, head)
     run_began = Time.now
-    result = Shaka::LocalReviewRunner.new(root:, base:, head:, reviewer: 'deepseek/openrouter',
+    result = Shaka::LocalReviewRunner.new(root:, base:, head:, criteria_ref: base, reviewer: 'deepseek/openrouter',
                                           model: MODEL, effort: 'high', timeout_seconds: 1).run
     assert_timing(result, run_began)
     assert_equal 1, result.fetch('timeout_seconds')
@@ -313,7 +313,7 @@ class LocalReviewTimingInputTest < Minitest::Test
   private
 
   def input_run(root, base, head, path, **overrides)
-    options = { root:, base:, head:, reviewer: 'openai/codex', ledger: path }.merge(overrides)
+    options = { root:, base:, head:, criteria_ref: base, reviewer: 'openai/codex', ledger: path }.merge(overrides)
     @run_began = Time.now
     Shaka::LocalReviewRunner.new(options).run
   end

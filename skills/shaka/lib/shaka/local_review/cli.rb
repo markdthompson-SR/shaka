@@ -168,7 +168,7 @@ module Shaka
     private
 
     def codex(prompt)
-      executable = reviewer_executable('codex')
+      executable = @options.fetch(:codex_executable) { reviewer_executable('codex') }
       return missing('codex') unless executable
 
       stdout, stderr, status = codex_process(executable, prompt)
@@ -180,11 +180,11 @@ module Shaka
     end
 
     def codex_process(executable, prompt)
-      args = [executable, 'exec', '-s', 'read-only', '--ignore-rules', '--ignore-user-config',
-              '-c', 'skills.include_instructions=false', *CodexExec::TOOL_RESTRICTIONS,
+      args = [executable, 'exec', *(@options[:codex_profile] || %w[-s read-only]), '--ignore-rules',
+              '--ignore-user-config', '-c', 'skills.include_instructions=false', *CodexExec::TOOL_RESTRICTIONS,
               '--skip-git-repo-check', '--json', '-o', @report, *codex_choices, '-']
       lookup = @options.fetch(:codex_usage_environment, ENV)
-      LocalReviewCodexHome.with_reviewer_home(@options.fetch(:codex_sign_in_environment, ENV)) do |home|
+      LocalReviewCodexHome.with_reviewer_home(@options) do |home|
         result = reviewer_process(args, prompt, env: home ? { 'CODEX_HOME' => home } : {})
         @codex_session = LocalReviewCodexHome.session(result.first, home, environment: lookup) if
           result.last&.success? && @options.fetch(:capture_usage, true)
@@ -217,7 +217,7 @@ module Shaka
       args = [executable, '-p', '--permission-mode', 'plan', '--permission-prompts', 'none', '--restricted',
               '--safe-mode', '--strict-mcp-config']
       # --safe-mode keeps CLAUDE.md, skills, commands, settings, hooks, and MCP files in the export from loading.
-      args.push('--add-dir', @options[:commit_export]) if @options[:commit_export]
+      args.push('--add-dir', @options[:commit_export], *@options[:claude_tools]) if @options[:commit_export]
       args.push('--model', @options[:model]) if @options[:model]
       args.push('--effort', effort) if effort
       args.push('--output-format', 'json', '-')

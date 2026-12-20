@@ -445,7 +445,8 @@ phases:
         list in run order. None is an error:
         when all listed paths fail, start a new host chat with the implementation model and no
         implementation conversation or Task/subagent context; its own failed CLI does not remove
-        that fallback. On a `review_blocked` result, follow its `guidance`.
+        that fallback. With `review.local_excluded_paths` set, ask the user before starting it: a host
+        session can read the excluded files. On a `review_blocked` result, follow its `guidance`.
         Run a selected CLI through `shaka review run` as described in
         [invoke a reviewer locally](<{{package_root}}/skills/shaka/references/local-review.md>);
         do not substitute a current-host Task or subagent, or a more expensive same-provider model,
@@ -823,7 +824,7 @@ phases:
         to every public comment you read.
       - To run a chosen CLI reviewer locally, use the saved helper's `review run --root DIR
         --head SHA --base REF --reviewer CLI[/MODEL] [--effort NAME] [--model NAME]
-        [--criteria-ref TRUSTED_SHA] [--ledger PATH]`. A fresh
+        --criteria-ref TRUSTED_SHA [--ledger PATH]`. A fresh
         host-model review uses `review check --head SHA --reviewer ID --report PATH`, whose
         `reported` result does not claim verified CLI execution. A local review is
         UNVERIFIED until you publish it with `review publish OWNER/REPO NUMBER --content-file PATH`. See

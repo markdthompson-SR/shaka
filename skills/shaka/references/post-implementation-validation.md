@@ -2,7 +2,7 @@
 
 Before declaring an implementation ready to merge, step back from code correctness
 and ask whether the finished result remains worth carrying. A restricted reviewer performs
-this review using the original request, project context, whole diff, validation
+this review using the original request, project context, diff, validation
 evidence, and review/repair history. The task owner supplies existing evidence, checks the judgment, and publishes it
 on the existing PR. Technical review remains separate.
 
@@ -35,8 +35,8 @@ for how the reviewer weighs request provenance and prior decisions):
 Ruby checks only that `audience`, `repair_history`, and any `evidence` entries are
 non-empty strings; it does not enforce whether these topics are present or honest.
 The runner refuses a file that still states `problem`, `outcome`, or `validation`.
-It supplies the whole committed diff and applicable trusted `AGENTS.md` files. Remove
-private context and links before invoking or publishing.
+It supplies the committed diff, without `review.local_excluded_paths` files, and applicable
+trusted `AGENTS.md` files. Remove private context and links before invoking or publishing.
 
 ```sh
 shaka post-implementation run --root DIR --base BASE_SHA --head HEAD_SHA \

@@ -23,15 +23,18 @@ module Shaka
 
       Dir.mktmpdir('shaka-review-commit-') do |directory|
         export_commit(File.realpath(directory))
+        confine_codex!
         yield
       ensure
-        @options.delete(:commit_export)
+        %i[commit_export codex_executable codex_profile].each { |key| @options.delete(key) }
       end
     end
 
     def commit_export? = READERS.include?(reviewer) || LocalReviewOpencode.reviewer?(reviewer) || codex_commit_export?
 
-    def codex_commit_export? = reviewer == 'openai/codex' && ENV['SHAKA_CODEX_COMMIT_EXPORT'] == '1'
+    def codex_commit_export?
+      reviewer == 'openai/codex' && (ENV['SHAKA_CODEX_COMMIT_EXPORT'] == '1' || exclusions?)
+    end
 
     # Raw blobs, not a checkout: checkout filters, which the candidate's attributes select, could
     # run commands or write decrypted or downloaded content that the commit does not hold.
@@ -48,6 +51,7 @@ module Shaka
     def commit_entries
       capture(git_executable, '-C', root, 'ls-tree', '-r', '-z', '--full-tree', head)
         .b.split("\0").filter_map { |entry| entry.match(ENTRY)&.captures }
+        .reject { |_, path| excluded_path?(path) }
     end
 
     def write_blobs(directory, entries, blobs)

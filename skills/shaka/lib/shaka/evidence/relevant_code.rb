@@ -41,7 +41,7 @@ module Shaka
         lib/shaka/review_coverage.rb
         lib/shaka/selection_hint.rb
         lib/shaka/repository_config/{post_implementation_schema,prompt_files,review_limit,review_schema}.rb
-        lib/shaka/repository_config/{reviewer_entry,validation}.rb
+        lib/shaka/repository_config/{excluded_paths,reviewer_entry,validation}.rb
         lib/shaka/configuration.rb
         lib/shaka/configuration/machine_reviewers.rb
         lib/shaka/configuration/checkout_path.rb

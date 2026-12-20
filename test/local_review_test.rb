@@ -130,7 +130,7 @@ class LocalReviewSetupCommandTest < Minitest::Test
   def test_missing_base_commit_reports_the_git_error_without_the_checkout_path
     with_repository do |root, _base, head, bin|
       missing = '1234567890abcdef1234567890abcdef12345678'
-      output, _error, status = run_review(root, missing, head, bin)
+      output, _error, status = run_review(root, missing, head, bin, criteria_ref: head)
       refute_predicate status, :success?
       result = JSON.parse(output)
       assert_equal 'setup_failure', result.fetch('failure_stage')
@@ -914,7 +914,8 @@ class LocalReviewTimeoutTest < Minitest::Test
   # the stub's sleep still proves the stalled Git was killed.
   def test_stalled_setup_command_returns_structured_noncompletion
     with_repository do |root, base, head, bin|
-      write_executable(bin, 'git', "#!/bin/sh\nsleep 60\n")
+      # Only the checkout check stalls: the trusted settings reads before it have no deadline of their own.
+      write_executable(bin, 'git', "#!/bin/sh\n[ \"$3\" = status ] && exec sleep 60\nexec #{`which git`.strip} \"$@\"")
       started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       output, _error, status = run_review(root, base, head, bin, timeout_seconds: 1)
       refute_predicate status, :success?
@@ -1652,7 +1653,6 @@ class LocalReviewCapRunnerTest < Minitest::Test
       capped = cap_settings_sha
       loop_round(capped, findings: 0, criteria_ref: capped)
       FileUtils.rm(@trace)
-      assert_retained_cap(fix_commit, criteria_ref: nil)
       ['review: {local_max_round: 1}', 'review: []', '{}', '[]', 'review: {}'].each do |settings|
         assert_retained_cap(cap_settings_sha(settings))
       end
@@ -1733,7 +1733,9 @@ end
 module LocalReviewArguments
   private
 
+  # The base stands in for the trusted commit unless a test names one, or nil to leave it out.
   def review_arguments(root, base, head, reviewer, options)
+    options = { criteria_ref: base }.merge(options) unless options[:settings_ref]
     arguments = [*self.class::COMMAND, 'review', 'run', '--root', root, '--base', base, '--head', head,
                  '--reviewer', reviewer]
     append_review_options(arguments, reviewer, options)

@@ -70,7 +70,7 @@ module GeminiReviewRepoFixture
 
   def gemini_review_args(repo, options)
     args = [*COMMAND, 'review', 'run', '--root', repo[:root], '--base', repo[:base], '--head', repo[:head],
-            '--reviewer', 'agy']
+            '--reviewer', 'agy', '--criteria-ref', repo[:base]]
     effort = options.fetch(:effort, 'medium')
     args.push('--effort', effort) if effort
     args.push('--model', options[:model]) if options[:model]

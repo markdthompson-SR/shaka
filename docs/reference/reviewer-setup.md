@@ -27,7 +27,8 @@ The exclusions are your instruction to the agent, not a limit on the reviewer.
 A reviewer given the checkout path can read other files its own sandbox allows,
 so keep secrets out of the checkout. The Claude reviewer reads a copy of the
 reviewed commit's files instead, so it never sees untracked files such as `.env`;
-the default Codex reviewer can. For a managed launcher, see
+the default Codex reviewer can. To keep tracked files from both, set
+[`review.local_excluded_paths`](../settings.md#reviewlocal_excluded_paths). For a managed launcher, see
 [Hand committed source to an isolated Codex launcher](#hand-committed-source-to-an-isolated-codex-launcher).
 
 Shaka tells the agent to read each diff for real credentials before review and to

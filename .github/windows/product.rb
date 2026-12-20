@@ -50,6 +50,7 @@ class WindowsProduct < WindowsSession
   def review_run
     head = git_output('rev-parse', 'HEAD')
     output, error, = capture([scoped_native_path, *helper, 'review', 'run', '--root', root, '--head', head,
+                              '--criteria-ref', head,
                               '--base', head, '--reviewer', 'claude', '--timeout-seconds', '60'], 300)
     result = review_result(output, error)
     puts "  #{result['failure_stage']}: #{result['reason']}"

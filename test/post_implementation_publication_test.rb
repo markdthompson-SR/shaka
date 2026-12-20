@@ -168,6 +168,16 @@ class PostImplementationPublicationTest < Minitest::Test
     end
   end
 
+  # Break caught: a ready checkpoint hides that the change edits a file its reviewer never received.
+  def test_excluded_files_are_published_when_the_report_omits_them
+    with_result do |result, path|
+      result['excluded_files'] = 'Coverage gap: this change edits excluded files no reviewer saw, under "config".'
+      body = publish(result, path).first.bodies.first.first
+
+      assert_includes body.split('<details>').first, "**Excluded files:** #{result['excluded_files']}"
+    end
+  end
+
   def test_stale_head_and_technical_evidence_cannot_be_published_as_checkpoint
     with_result do |result, path|
       result['head'] = 'b' * 40

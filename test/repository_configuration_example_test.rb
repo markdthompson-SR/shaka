@@ -15,7 +15,7 @@ class RepositoryConfigurationExampleTest < Minitest::Test
   ROOT = File.expand_path('..', __dir__)
   POLICY_KEYS = %w[
     required ci_review_jobs local_review_agents local_review_count post_implementation replacement_prompt_file
-    provider_coverage custom_instructions_file time_zone
+    provider_coverage custom_instructions_file time_zone local_excluded_paths
   ].freeze
 
   def setup

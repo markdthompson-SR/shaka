@@ -7,7 +7,7 @@ require_relative '../publication/risk_review'
 module Shaka
   # A separate judgment from the verdict: whether the description's checks prove what its intent rests on,
   # shown beside the risk rating. Mixed into the checkpoint publication, which supplies @head, @state,
-  # @previews, and any @disposition_line.
+  # @result, @previews, and any @disposition_line.
   module PostImplementationAdequacy
     # A reader needs to know whose judgment the gaps got, because the maintainer has accepted nothing yet.
     DISPLAYED = { 'adequate with named gaps' => 'Adequate, with gaps the reviewer judged acceptable' }.freeze
@@ -18,8 +18,12 @@ module Shaka
       verdict = adequacy(report)
       rating = risk_rating(report)
       preview = auto_merge_line if @state == 'ready'
-      [verdict, rating, RiskReview.checkpoint_guidance(@risk_assessment, auto_merge: preview)].join("\n\n")
+      guidance = RiskReview.checkpoint_guidance(@risk_assessment, auto_merge: preview)
+      [verdict, *excluded_files, rating, guidance].join("\n\n")
     end
+
+    # Ruby's own record of what the reviewer never received, whatever the report says.
+    def excluded_files = @result['excluded_files'] ? ["**Excluded files:** #{@result['excluded_files']}"] : []
 
     def auto_merge_line
       @previews[:auto_merge]&.call(verdict: @adequacy&.fetch('verdict'))

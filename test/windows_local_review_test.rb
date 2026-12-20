@@ -227,7 +227,7 @@ class WindowsReviewLifecycleTest < Minitest::Test
     environment = ENV.slice('HOME', 'TMPDIR')
     ENV['HOME'] = home
     ENV['TMPDIR'] = root
-    command = %W[run --root #{root} --base #{head} --head #{head} --reviewer codex
+    command = %W[run --root #{root} --base #{head} --head #{head} --criteria-ref #{head} --reviewer codex
                  --ledger #{ledger} --model gpt-6.2-sol --effort medium]
     output, = capture_io { assert_equal 1, Shaka::LocalReview.run(command) }
     JSON.parse(output)

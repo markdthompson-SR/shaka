@@ -63,6 +63,10 @@ module Shaka
       evidence = Evidence::Review.start(@options, action:)
       result = action == 'run' ? LocalReviewRunner.new(@options).run : LocalReviewReportCheck.new(@options).run
       evidence ? evidence.finish(result) : result
+    rescue Evidence::Inputs::TeamSettingsError => e
+      raise unless action == 'run' && !evidence
+
+      LocalReviewRunner.new(@options).run(setup_error: e)
     ensure
       ENV['PATH'] = original_path
     end

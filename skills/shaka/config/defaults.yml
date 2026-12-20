@@ -12,6 +12,7 @@ review:
   # hint is optional and defaults to no preference. provider and model_family remain accepted. See docs/settings.md.
   # Added after the code review prompt when it exists. Naming it in config.yml makes the file required.
   custom_instructions_file: .agents/shaka/instructions/review.md
+  local_excluded_paths: [] # Team settings only. Tracked files or directories local code reviewers and the checkpoint never receive.
 
 checkpoint: # The finished-result checkpoint before merge readiness.
   enabled: true

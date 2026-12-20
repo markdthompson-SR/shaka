@@ -29,17 +29,16 @@ module Shaka
       TrustedConfigSource.load(root:, ref:, candidate_commands:)
     end
 
-    # A preview or individual settings source cannot change the team’s approval label names.
+    # A preview or individual settings source cannot change the team’s approval label names or drop exclusions.
     def team_required_labels(root:, ref:) = team_merge(root:, ref:).fetch('required_labels', [])
     def team_hold_labels(root:, ref:) = team_merge(root:, ref:).fetch('hold_labels', [])
+    def team_excluded_paths(root:, ref:) = team_config(root:, ref:)&.review&.fetch('local_excluded_paths', []) || []
+    def team_merge(root:, ref:) = team_config(root:, ref:)&.merge || {}
 
-    def team_merge(root:, ref:)
-      sha = resolve_commit(root:, ref:, label: 'settings ref') if ref
-      return {} unless sha && Layout.commit(root:, sha:, allow_missing: true)
-
-      trusted(root:, ref: sha, candidate_commands: false).merge
+    def team_config(root:, ref:)
+      trusted(root:, ref:, candidate_commands: false) if ref && contract_at_commit?(root:, ref:)
     end
-    private_class_method :team_merge
+    private_class_method :team_merge, :team_config
 
     # Explicit task selections replace the complete configuration; private fallback
     # settings apply only when the repository has no shared setup.

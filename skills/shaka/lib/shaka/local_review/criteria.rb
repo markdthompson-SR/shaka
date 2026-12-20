@@ -79,6 +79,7 @@ module Shaka
 
       entries = trusted_tree(ref)
       sources = applicable_criteria(entries)
+      sources.to_h.each_value { |source| refuse_excluded_instructions!(source) }
       @criteria_supplied = sources.any? { |_path, source| source }
       sources.map { |path, source| criteria_block(ref, marker, path, source && entries.fetch(source).last) }
     end

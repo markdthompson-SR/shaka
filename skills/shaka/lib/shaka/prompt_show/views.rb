@@ -19,10 +19,18 @@ module Shaka
         resolve_change!
         prepare!
         @notes = []
-        @disabled ? nil : prompt_sections(SecureRandom.hex(16))
+        return nil if @disabled
+
+        @notes << unconfined_reviewer_note if exclusions? && !LocalReviewExclusions::CONFINED.include?(reviewer)
+        prompt_sections(SecureRandom.hex(16))
       end
 
       private
+
+      def unconfined_reviewer_note
+        "#{LocalReviewExclusions::LABEL} is set, so Shaka will refuse to launch #{reviewer}; " \
+          "choose #{confined_choices}."
+      end
 
       # A draft is read from the working tree, so a settings preview must not redirect it.
       def settings_ref = @options[:draft] ? @options[:criteria_ref] : super
@@ -59,6 +67,9 @@ module Shaka
         nested = trusted_tree(@options[:criteria_ref]).keys.grep(%r{/AGENTS\.md\z}).sort
         @notes += nested.map { |file| "#{file} is added when a change touches #{File.dirname(file)}/" }
       end
+
+      # Without a change there is no commit range to compare.
+      def changed_exclusions = @change ? super : []
 
       def diff_section(marker)
         placeholder("diff #{@options[:base]}...#{head}", 'DIFF DATA', marker, '')

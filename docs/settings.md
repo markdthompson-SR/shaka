@@ -27,7 +27,8 @@ the team’s default-branch settings determine the approval labels, including du
 | Shared Shaka settings exist on the default branch | The default-branch configuration, including when reviewing a PR that changes it. |
 | No shared settings; individual setup is configured | Your local `.agents/shaka/config.yml`, kept out of Git. |
 
-Sources never fill each other's gaps. When the chosen source leaves out a value,
+Sources never fill each other's gaps, except that a settings preview cannot remove entries from
+[`review.local_excluded_paths`](#reviewlocal_excluded_paths). When the chosen source leaves out a value,
 Shaka uses its own default for it, never your individual setting. For example, if
 team settings leave out `prose_limits`, PR descriptions use the default limit of
 300 words, whatever your individual setup says. Two parts of your personal file are
@@ -65,8 +66,8 @@ shared settings.
 
 Individual setup honors the same settings as shared setup: reviewers, custom
 code-review instructions, checkpoint choices, writing limits, opening checks, and
-WIP reporting. [Prompt files](#where-shaka-reads-a-prompt-file) are the one
-setting whose location matters.
+WIP reporting. [Prompt files](#where-shaka-reads-a-prompt-file) depend on location,
+and [`review.local_excluded_paths`](#reviewlocal_excluded_paths) works only in team settings.
 
 ## Start individual setups from your preferences
 
@@ -377,7 +378,8 @@ and no-op changes may skip it, and not under `always`:
 
 - Use a separate session without the implementation conversation.
 - Prefer a different provider and model. If other reviewers are unavailable, the
-  current workflow allows the implementation model in a fresh session.
+  current workflow allows the implementation model in a fresh session; with
+  [`review.local_excluded_paths`](#reviewlocal_excluded_paths) set, the agent asks you first.
 - Address findings before pushing.
 - To have several reviewers read each commit, set
   [`review.local_review_count`](#reviewlocal_review_count), or name the providers with
@@ -680,7 +682,8 @@ Each developer reviews with the listed reviewers their machine has: Shaka skips 
 whose CLI is not installed, or DeepSeek when `OPENROUTER_API_KEY` is not set. A
 [fallback](#choose-reviewers-for-your-machine) from the machine can take its slot. When the
 round still falls short, the agent names the missing reviewers with setup steps, once per
-session. When none can run, a fresh session of the model that wrote the change reviews it.
+session. When none can run, a fresh session of the model that wrote the change reviews it; with
+[`review.local_excluded_paths`](#reviewlocal_excluded_paths) set, the agent asks you first.
 
 Name each reviewer by its `cli`, and Shaka knows the provider and model family it
 runs. Entries written with `provider` and `model_family` instead, as earlier
@@ -930,7 +933,9 @@ On Linux, Codex's read-only sandbox needs unprivileged user namespaces. A contai
 without them, such as a default Docker container, fails every command the Codex
 reviewer tries with `bwrap: No permissions to create a new namespace`. The reviewer
 still answers from the diff in its prompt, so it reads no callers, tests, or
-configuration. **Code Review** names the reviewer on the Setup gaps line when
+configuration. With [`review.local_excluded_paths`](#reviewlocal_excluded_paths) set,
+a failed sandbox check stops the review before launch instead. **Code Review** names
+the reviewer on the Setup gaps line when
 the review records the sandbox failure. A description backed by current
 results also shows that warning under [Verification](reference/pr-record.md#verification-results).
 
@@ -1084,6 +1089,65 @@ commit and prevent edits. See [what Shaka enforces](workflow.md#what-is-enforced
 
 The file configures local reviews. A CI review job gets its prompt from its own
 workflow; to give it the same instructions, have the workflow read this file.
+
+## `review.local_excluded_paths`
+
+**Optional. Default: none.** Name tracked files, such as committed credentials, that local
+code reviewers and the [checkpoint](#checkpoint) must never receive:
+
+```yaml
+review:
+  local_excluded_paths:
+    - config/credentials.yml
+    - deploy/keys
+```
+
+Each entry is an exact path from the repository root, spelled as Git prints it. A directory
+covers every file in it. Wildcards are refused.
+
+Shaka leaves these files out of the diff, the prompt, and the copy of the commit the reviewer
+reads. The reviewer gets no path to your checkout. When a change edits an excluded file, the
+review and checkpoint comments name the entry that covers it, so you know to check the file
+yourself. They also name an entry that matches no tracked file, because a misspelled path
+protects nothing.
+
+Shaka reads the list only from team settings at the default-branch commit your agent supplies, so a
+branch cannot shorten it. Shaka does not check that the commit is on the default branch.
+A settings preview can add entries but not remove them. Individual settings cannot hold the list:
+a review stops when yours names it.
+
+| Reviewer | What keeps the files out |
+| --- | --- |
+| `claude` | Its only tools read files, and Claude Code limits them to the copy. |
+| `codex` | A Codex permission profile lets commands read only the copy and basic system files. Before each review, Shaka checks that the installed Codex can open the copy but not your checkout, its Git data, or its other worktrees. |
+| `openrouter` | It has no file access and receives only the prompt (code reviews only; checkpoints support `anthropic/claude` or `openai/codex`). |
+| `grok`, `agy`, `opencode`, or any other | Nothing Shaka can confirm, so the review stops before it starts. |
+
+The review also stops before it starts when:
+
+- Codex fails its check. Update the Codex CLI, or use Claude.
+- Codex keeps its sign-in somewhere other than an `auth.json` file, such as the system keychain.
+  It would then start from your own Codex home and load instructions Shaka does not check.
+- The change renames or copies a file across an excluded path in a way Git detects, puts an
+  excluded file's exact contents at another path, or adds a file that closely resembles an
+  excluded one from before the change. Either would show the contents under another name.
+- An excluded file also supplies review instructions, such as `AGENTS.md`, directly or
+  through a link.
+
+The setting works on paths, not contents. These can still reveal an excluded value:
+
+- another file that holds it, including one this change pastes it into, or an excluded file
+  that is edited and moved onto an existing tracked file
+- the file a tracked link points to, when you exclude only the link
+- a PR description, checkpoint evidence, or review finding that quotes it
+- a hosted review, your coding agent itself, or a review in a fresh session of that agent
+- the [opening check](#pr_descriptionopening_check), which sends no repository files but runs
+  Codex without this limit
+
+Excluding a file does not make a committed credential safe. Replace it and move it out of Git
+when you can. Update Shaka for every teammate before relying on this setting: older versions
+refuse unknown settings during seam checks, but an older direct `review run` or checkpoint
+ignores the key.
 
 ## `checkpoint`
 

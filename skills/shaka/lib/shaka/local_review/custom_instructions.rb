@@ -28,6 +28,8 @@ module Shaka
       text = custom_instructions_text(path)
       return [] unless text
 
+      refuse_excluded_instructions!(path)
+
       @custom_instructions_source = path
       [PromptSection.new(custom_instructions_label(path), custom_instructions_block(marker, path, text))]
     end
@@ -50,10 +52,9 @@ module Shaka
       _, named = custom_instructions_choice
       return private_custom_instructions(path, named) if individual_prompt?(path)
 
-      access = { executable: git_executable, capture: method(:capture), resolver: method(:bounded_git) }
-      return Configuration.prompt_at_commit(root:, ref: settings_ref, path:, git_access: access) if named
+      return Configuration.prompt_at_commit(root:, ref: settings_ref, path:, git_access: prompt_access) if named
 
-      Configuration.optional_prompt_at_commit(root:, ref: settings_ref, path:, git_access: access)
+      Configuration.optional_prompt_at_commit(root:, ref: settings_ref, path:, git_access: prompt_access)
     end
 
     def private_custom_instructions(path, named)

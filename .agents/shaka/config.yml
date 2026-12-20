@@ -29,6 +29,9 @@ review:
   custom_instructions_file: .agents/shaka/instructions/review.md
   # Default: Shaka's review prompt. A file here replaces it; prefer custom_instructions_file.
   # replacement_prompt_file: .agents/shaka/review-prompt.md
+  # Default: none. Team settings only. Exact paths of tracked files or directories to keep from local reviewers.
+  # Commented out; see docs/settings.md#reviewlocal_excluded_paths for upgrade notes.
+  # local_excluded_paths: [config/credentials.yml]
   # Default: none, so the implementing model reviews in a fresh session.
   # Ours: reviewers from other providers first, in this order.
   local_review_agents:

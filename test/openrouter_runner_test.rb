@@ -11,8 +11,8 @@ module OpenrouterCommandFixture
   private
 
   def with_run(root, base, head, **choices)
-    args = { root:, base:, head:, reviewer: 'openrouter', model: MODEL, effort: 'high' }.merge(choices)
-    command = ['run', *review_arguments(args)]
+    args = { root:, base:, head:, criteria_ref: base, reviewer: 'openrouter', model: MODEL, effort: 'high' }
+    command = ['run', *review_arguments(args.merge(choices))]
     with_key do
       output, error = capture_io { @status = Shaka::LocalReview.run(command) }
       assert_empty error

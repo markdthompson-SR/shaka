@@ -198,6 +198,7 @@ class LocalReviewCommitExportUnitTest < Minitest::Test
   # Stands in for the runner: replies to each Git call with fixed output.
   class Exporter
     include Shaka::LocalReviewCommitExport
+    include Shaka::LocalReviewExclusions
 
     def initialize(listing, blobs)
       @listing = listing
@@ -216,6 +217,7 @@ class LocalReviewCommitExportUnitTest < Minitest::Test
     def git_executable = 'git'
     def root = '/repo'
     def head = 'abc'
+    def excluded_paths = []
   end
 
   ID = 'a' * 40

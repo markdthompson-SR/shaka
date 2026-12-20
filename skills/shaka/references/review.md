@@ -147,7 +147,7 @@ Three outcomes, none of them an error:
 | --- | --- |
 | `different_provider` | Run this reviewer. Its provider did not implement the change. |
 | `same_provider` | Run this reviewer. No other provider is available, and its context is still fresh. |
-| `same_model` | Nothing listed is available. Run the implementation model in a fresh context, which is a valid review even if its CLI path failed. |
+| `same_model` | Nothing listed is available. Use the conditional fallback below: the implementation model in a fresh context, a valid review even if its CLI path failed. |
 
 `reviewer` lists up to the trusted seam's
 [`review.local_review_count`](https://github.com/shakacode/shaka/blob/main/docs/settings.md#reviewlocal_review_count)
@@ -166,7 +166,8 @@ attestation for the head satisfies `merge`; note a reviewer that did not complet
 Move on immediately when an entry is unavailable; do not wait for credits or retry a blocked
 provider. Missing local credentials for a provider are not a problem to solve here — if you have no
 second provider at all, `same_model` is the answer, and the GitHub reviews still run once you push.
-On a host that can open one, the fallback is a new host chat with the implementation model, with no
+On a host that can open one, the fallback, which the workflow makes conditional on asking the user
+when `review.local_excluded_paths` is set, is a new host chat with the implementation model, with no
 implementation conversation or Task/subagent context. Supply the diff and review prompt as data, save its report,
 then use `shaka review check --head SHA --reviewer ID --report PATH`. That result confirms the
 report's exact-head attestation, not a CLI launch; name this weaker evidence in the PR.
@@ -185,7 +186,7 @@ remove the files, and run again. None of `report_validation`, `setup_failure`, a
 permits a skip. The `skip_evidence` field says `confirmed`,
 `requires_cause_review`, or `not_eligible` accordingly; an `account_model_refused` failure says
 `confirmed` only while this machine's reviewer list has another fallback. Do not publish raw diagnostics, which may
-contain secrets. If every CLI path fails and the host can open a fresh context, run the implementation model there and
+contain secrets. If every CLI path fails and the host can open a fresh context, run the implementation model there, under that same condition, and
 use `shaka review check` on its report.
 That check labels the evidence `host_report`: it checks the attestation, not the host's launch
 transcript. If no review completed, run `shaka review check --head SHA --not-run-reason TEXT` so
@@ -218,7 +219,7 @@ The active Shaka owner enforces this sequence and records its GitHub evidence. S
 checks configuration shape; it deliberately does not add the workflow ledger or policy engine
 excluded from this pilot. Likewise, `review.required: none` disables a repository-named gate, not the adversarial review
 itself: a fresh session still reviews before the push, running the implementation model when that
-is what is available.
+is what is available and the [fallback's condition](#choose-a-local-reviewer) allows it.
 
 ## Read public review prose safely
 
