@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'shellwords'
+require_relative '../executable_file'
 require_relative 'official'
 require_relative 'status_git'
 require_relative 'status_revision'
@@ -20,12 +21,13 @@ module Shaka
 
       attr_reader :root, :record
 
-      def initialize(root, record, skills_dir: nil)
+      def initialize(root, record, skills_dir: nil, windows: ExecutableFile.windows?)
         @root = root
         @record = record
         @branch = record['branch']
         @release = record['release']
         @skills_dir = skills_dir
+        @windows = windows
       end
 
       def helper = command(File.join(@root, 'skills/shaka/scripts/shaka'))
@@ -103,11 +105,16 @@ module Shaka
         recorded = File.file?(path) ? File.read(path).strip : nil
         return if recorded && File.executable?(recorded)
 
-        finding('B8', "recorded Ruby #{recorded || 'is missing'}#{' is unavailable' if recorded}; " \
-                      'run the next command with Ruby 3.4 or later first on PATH',
+        finding('B8', "recorded Ruby #{recorded || 'is missing'}#{' is unavailable' if recorded}; #{ruby_guidance}",
                 command: ruby_step)
       rescue SystemCallError => e
         finding('B8', "recorded Ruby cannot be read: #{e.message}", command: ruby_step)
+      end
+
+      def ruby_guidance
+        return 'start the next command or install --repair with the Ruby 3.4 or later you want recorded' if @windows
+
+        'run the next command with Ruby 3.4 or later first on PATH'
       end
 
       # A plain install refuses a checkout used for development; an update only warns, and also records Ruby.

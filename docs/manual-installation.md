@@ -327,7 +327,8 @@ If status gives you a decision instead of a command, leave the links in place
 and ask your agent to inspect the checkouts before you choose which to keep.
 
 Repair keeps local commits on a `kept-<commit>` branch and renames unused
-records so you can inspect them later. It deletes only the temporary checkout
+records so you can inspect them later. On Windows, repair prints the rename
+for an unused record and stops, so you run it yourself. It deletes only the temporary checkout
 left by an interrupted update. It stops when it needs a decision.
 
 To remove the startup reminder, run

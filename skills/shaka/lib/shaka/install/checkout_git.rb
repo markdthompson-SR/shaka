@@ -17,6 +17,12 @@ module Shaka
       STAGING_RECORD = 'shaka-update-staging'
       STAGING_PATH = %r{/shaka-update\d{8}-\d+-[a-z0-9]+/source\z}
 
+      # Git variables to clear, except those kept. Windows reads a variable's name in any case, so git_dir
+      # is cleared as GIT_DIR is; status and repair share this, so both read the same checkout.
+      def self.environment(kept = [], names = ENV.keys)
+        names.grep(/\AGIT_/i).reject { |name| kept.include?(name.upcase) }.to_h { |name| [name, nil] }
+      end
+
       def revision = git('rev-parse', 'HEAD')
 
       # A killed update skips stage's cleanup. The caller holds the checkout lock, so no update is using it.
@@ -97,8 +103,7 @@ module Shaka
       # this one shares, so a checkout that finishes a clone reads the settings the clone read.
       def run_git(*arguments, like: nil)
         preserved = %w[clone fetch ls-remote].include?(like || arguments.first) ? AUTHENTICATION_ENV : []
-        environment = (ENV.keys.grep(/\AGIT_/) - preserved).to_h { |key| [key, nil] }
-        Open3.capture3(environment, 'git', '-c', "core.hooksPath=#{File::NULL}",
+        Open3.capture3(CheckoutGit.environment(preserved), 'git', '-c', "core.hooksPath=#{File::NULL}",
                        '-c', 'submodule.recurse=false', '-C', @root, *arguments, umask: 0o022)
       end
     end

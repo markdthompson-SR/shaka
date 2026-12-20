@@ -3,6 +3,7 @@
 require 'open3'
 require 'shellwords'
 require_relative 'antigravity_plugin'
+require_relative 'checkout_git'
 require_relative 'settings_location'
 require_relative 'status_states'
 
@@ -71,8 +72,7 @@ module Shaka
       end
 
       def read(root, *)
-        environment = ENV.keys.grep(/\AGIT_/).to_h { |key| [key, nil] }
-        output, process = Open3.capture2e(environment, 'git', '-C', root, *)
+        output, process = Open3.capture2e(CheckoutGit.environment, 'git', '-C', root, *)
         value = output.strip
         value if process.success? && !value.empty?
       end

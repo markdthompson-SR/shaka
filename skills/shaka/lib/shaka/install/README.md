@@ -43,7 +43,9 @@ The code in this directory handles four parts of that installation:
   matrix in [#683](https://github.com/shakacode/shaka/issues/683).
 - `Repair` answers `install --repair`: it runs the next command status names, one
   finding at a time, for the states listed in `Repair::REPAIRABLE`, and stops at a
-  healthy install, a decision, or any other state.
+  healthy install, a decision, or any other state. On Windows, `RepairStep` runs
+  supported steps without a shell and refuses any other command, such as retiring
+  an unused record (see `docs/manual-installation.md`).
 - `Version` reads the Shaka product version from `skills/shaka/lib/shaka/version.rb`
   without running that file. It does not read a repository workflow setting.
 

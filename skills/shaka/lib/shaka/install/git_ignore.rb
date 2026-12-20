@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'open3'
+require_relative 'checkout_git'
 
 module Shaka
   module Install
@@ -60,7 +61,7 @@ module Shaka
       end
 
       # Matches Source#git_raw, so ignore filtering and the clean check read the same checkout and rules.
-      def checkout_git_environment = ENV.keys.grep(/\AGIT_/).to_h { |key| [key, nil] }
+      def checkout_git_environment = CheckoutGit.environment
     end
   end
 end

@@ -3,6 +3,7 @@
 require 'open3'
 require 'uri'
 require_relative '../executable_file'
+require_relative 'checkout_git'
 require_relative 'version'
 
 module Shaka
@@ -41,8 +42,7 @@ module Shaka
       def git(*) = git_raw(*)&.strip
 
       def git_raw(*)
-        environment = ENV.keys.grep(/\AGIT_/).to_h { |key| [key, nil] }
-        output, status = Open3.capture2(environment, 'git', '-C', @root, *, err: File::NULL)
+        output, status = Open3.capture2(CheckoutGit.environment, 'git', '-C', @root, *, err: File::NULL)
         output if status.success?
       rescue Errno::ENOENT
         nil
