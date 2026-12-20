@@ -93,7 +93,7 @@ module Shaka
 
       def healthy_plugin?
         plugin = @inventory.antigravity_plugin
-        !plugin.nil? && plugin['error'].nil? && plugin['enabled'] == true
+        !plugin.nil? && !plugin['retired_checkout'] && plugin['error'].nil? && plugin['enabled'] == true
       end
 
       def state(id, location, detail = nil, **) = StatusStates.finding(id, location, detail, **)

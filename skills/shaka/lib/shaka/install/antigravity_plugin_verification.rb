@@ -140,15 +140,34 @@ module Shaka
       end
 
       def summary(home: Dir.home)
-        return unless AntigravityPlugin.present?(home:)
-
         root = AntigravityPlugin.path(home:)
+        return native_summary(root, home:) if AntigravityPlugin.present?(home:)
+        return retired_summary(root, home:) if AntigravityPlugin.retired_legacy_checkout_with_manifest?(root)
+
+        nil
+      end
+
+      def retired_plugin_checkouts(home: Dir.home)
+        AntigravityPlugin.retired_plugin_checkout_paths(home:, exclude_canonical: true).map do |root|
+          retired_summary(root, home:)
+        end
+      end
+
+      def native_summary(root, home:)
         manifest = read_manifest(root)
         state = AntigravityPlugin.config_state(home:)
         status = check(root, home:)
         { 'path' => resolved_or_self(root), 'version' => manifest&.fetch('version', nil),
           'enabled' => state['enabled'], 'disabled_by' => state['disabled_by'], 'config_error' => state['error'],
           'error' => status[:error], 'unsafe' => status[:unsafe], 'unsafe_step' => status[:unsafe_step] }
+      end
+
+      def retired_summary(root, home:)
+        manifest = read_manifest(root)
+        state = AntigravityPluginDiscovery.plugin_state(root, name: File.basename(root), home:)
+        { 'path' => resolved_or_self(root), 'version' => manifest&.fetch('version', nil),
+          'enabled' => state['enabled'], 'disabled_by' => state['disabled_by'], 'config_error' => state['error'],
+          'manifest_error' => state['manifest_error'], 'retired_checkout' => true }
       end
 
       def check(root, home: Dir.home)

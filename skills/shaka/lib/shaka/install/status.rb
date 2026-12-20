@@ -27,62 +27,47 @@ module Shaka
       def print_status = Status.new(source: @source, directory: @options[:directory]).print(json: @options[:json])
     end
 
-    # Names the installation state with one next step. Read-only and offline: it never fetches,
-    # creates a directory, or rewrites a record or link.
-    class Status
-      def initialize(source:, directory: nil, home: Dir.home)
-        @inventory = StatusInventory.new(source:, directory:, home:)
-        @healthy = StatusHealthy.new(@inventory)
+    # Builds status findings for native Antigravity plugins and retired legacy checkouts.
+    module StatusPluginFindings
+      module_function
+
+      def findings(inventory, healthy)
+        entries = [inventory.antigravity_plugin, *inventory.retired_antigravity_checkouts].compact
+        entries.filter_map { |plugin| plugin_issue(plugin, inventory.home, healthy) }
       end
 
-      def call
-        findings = problems
-        chosen = first_problem(findings) || @healthy.finding
-        title, severity = StatusStates::STATES.fetch(chosen['id'])
-        { 'schema_version' => 1, 'state' => chosen['id'], 'title' => title, 'severity' => severity,
-          **chosen.slice('location', 'detail', 'next_command', 'decision'),
-          'variants' => @healthy.variants, 'findings' => findings.map { |item| item.except('rank') },
-          'inventory' => inventory }
+      def plugin_issue(plugin, home, healthy)
+        return retired_checkout_plugin(plugin, home) if plugin['retired_checkout']
+
+        native_plugin_issue(plugin, home, healthy)
       end
 
-      def render(report = call) = StatusText.render(report)
-
-      def print(json: false)
-        report = call
-        puts json ? JSON.pretty_generate(report) : render(report)
-      end
-
-      private
-
-      def first_problem(findings)
-        ranked = findings.group_by { |item| item['rank'] || item['id'] }
-        StatusStates::PROBLEMS.lazy.filter_map { |id| ranked[id]&.first }.first
-      end
-
-      def problems
-        findings = base_problems + plugin_findings + [@healthy.unregistered_helper]
-        findings.compact.uniq { |item| [item['id'], item['location']] }
-      end
-
-      def base_problems
-        @inventory.checkouts.values.flat_map(&:findings) + StatusLinks.new(@inventory).findings +
-          StatusUnsupported.new(@inventory).findings
-      end
-
-      def plugin_findings
-        plugin = @inventory.antigravity_plugin
-        return [] unless plugin
-
-        [plugin_issue(plugin)].compact
-      end
-
-      def plugin_issue(plugin)
+      def native_plugin_issue(plugin, home, healthy)
         return unsafe_plugin(plugin) if plugin['unsafe']
         return damaged_plugin(plugin) if plugin['error']
-        return disabled_plugin(plugin) if plugin['enabled'] == false && @healthy.primary.nil?
+        return disabled_plugin(plugin) if plugin['enabled'] == false && healthy.primary.nil?
 
-        duplicate = duplicate_antigravity_skill(plugin)
+        duplicate = duplicate_antigravity_skill(plugin, home)
         duplicate_plugin(plugin, duplicate) if plugin['enabled'] == true && duplicate
+      end
+
+      def retired_checkout_plugin(plugin, home)
+        StatusStates.finding('B12', plugin['path'], retired_checkout_detail(plugin, home),
+                             decision: "Delete or move #{plugin['path']} so Antigravity stops discovering " \
+                                       'the retired checkout.')
+      end
+
+      def retired_checkout_detail(plugin, home)
+        base = "Retired Shaka checkout under ~/#{AntigravityPlugin::PLUGINS_RELATIVE} still contains plugin.json"
+        return "#{base}, and Antigravity plugin config could not be read (#{plugin['config_error']})" if
+          plugin['config_error']
+        return "#{base}, which could not be read (#{plugin['manifest_error']})" if plugin['manifest_error']
+        return "#{base} (disabled in Antigravity)" if plugin['enabled'] == false
+
+        duplicate = duplicate_antigravity_skill(plugin, home)
+        return "#{base}, so Antigravity loads Shaka twice (retired checkout and #{duplicate})" if duplicate
+
+        "#{base}, so Antigravity still discovers it as a plugin"
       end
 
       def unsafe_plugin(plugin)
@@ -118,13 +103,55 @@ module Shaka
                                        'the checkout, or remove the duplicate skill to use only the plugin.')
       end
 
-      def duplicate_antigravity_skill(plugin)
-        skills = Package::ALLOWED.select { |name| File.file?(File.join(plugin['path'], 'skills', name, 'SKILL.md')) }
-        [Locations::HOSTS.fetch('antigravity'), '.gemini/config/skills'].each do |folder|
-          match = skills.find { |name| File.file?(File.join(@inventory.home, folder, name, 'SKILL.md')) }
-          return File.join('~', folder, match) if match
-        end
-        nil
+      def duplicate_antigravity_skill(plugin, home)
+        AntigravityPluginDiscovery.duplicate_personal_skill(plugin['path'], home:, allowed: Package::ALLOWED)
+      end
+
+      private_class_method :plugin_issue, :native_plugin_issue, :retired_checkout_plugin, :retired_checkout_detail,
+                           :unsafe_plugin, :damaged_plugin, :disabled_plugin, :duplicate_plugin,
+                           :duplicate_antigravity_skill
+    end
+
+    # Names the installation state with one next step. Read-only and offline: it never fetches,
+    # creates a directory, or rewrites a record or link.
+    class Status
+      def initialize(source:, directory: nil, home: Dir.home)
+        @inventory = StatusInventory.new(source:, directory:, home:)
+        @healthy = StatusHealthy.new(@inventory)
+      end
+
+      def call
+        findings = problems
+        chosen = first_problem(findings) || @healthy.finding
+        title, severity = StatusStates::STATES.fetch(chosen['id'])
+        { 'schema_version' => 1, 'state' => chosen['id'], 'title' => title, 'severity' => severity,
+          **chosen.slice('location', 'detail', 'next_command', 'decision'),
+          'variants' => @healthy.variants, 'findings' => findings.map { |item| item.except('rank') },
+          'inventory' => inventory }
+      end
+
+      def render(report = call) = StatusText.render(report)
+
+      def print(json: false)
+        report = call
+        puts json ? JSON.pretty_generate(report) : render(report)
+      end
+
+      private
+
+      def first_problem(findings)
+        ranked = findings.group_by { |item| item['rank'] || item['id'] }
+        StatusStates::PROBLEMS.lazy.filter_map { |id| ranked[id]&.first }.first
+      end
+
+      def problems
+        findings = base_problems + StatusPluginFindings.findings(@inventory, @healthy) + [@healthy.unregistered_helper]
+        findings.compact.uniq { |item| [item['id'], item['location']] }
+      end
+
+      def base_problems
+        @inventory.checkouts.values.flat_map(&:findings) + StatusLinks.new(@inventory).findings +
+          StatusUnsupported.new(@inventory).findings
       end
 
       def inventory
@@ -134,7 +161,8 @@ module Shaka
                  'trials' => @inventory.trials }
         plugin = @inventory.antigravity_plugin
         if plugin
-          data['antigravity_plugin'] = plugin.slice('path', 'version', 'enabled', 'config_error', 'error').compact
+          data['antigravity_plugin'] = plugin.slice('path', 'version', 'enabled', 'retired_checkout',
+                                                    'config_error', 'error').compact
         end
         data
       end

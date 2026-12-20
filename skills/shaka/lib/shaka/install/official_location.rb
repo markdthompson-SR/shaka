@@ -58,8 +58,8 @@ module Shaka
       end
 
       def print_antigravity_coexistence
-        shared = [Locations::HOSTS.fetch('antigravity'), '.gemini/config/skills']
-                 .flat_map { |rel| path_spellings(File.join(Dir.home, rel)) }
+        shared = AntigravityPluginDiscovery.personal_skill_paths(home: Dir.home)
+                                           .flat_map { |path| path_spellings(path) }
         installed = Array(@checkout.record&.fetch('targets'))
                     .flat_map { |target| path_spellings(target.fetch('directory')) }
         return unless installed.intersect?(shared)

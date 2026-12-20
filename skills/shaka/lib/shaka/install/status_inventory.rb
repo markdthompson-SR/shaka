@@ -10,7 +10,7 @@ module Shaka
   module Install
     # Finds every Shaka link, install record, Antigravity plugin, and PR trial a status report names.
     class StatusInventory
-      attr_reader :home, :source, :checkouts, :links, :unreadable, :antigravity_plugin
+      attr_reader :home, :source, :checkouts, :links, :unreadable, :antigravity_plugin, :retired_antigravity_checkouts
 
       def initialize(source:, home:, directory: nil)
         @home = home
@@ -68,6 +68,7 @@ module Shaka
 
       def discover
         @antigravity_plugin = AntigravityPluginVerification.summary(home: @home)
+        @retired_antigravity_checkouts = AntigravityPluginInspection.retired_plugin_checkouts(home: @home)
         candidates = [@source, default_directory, old_directory, *@directory]
         loop do
           candidates.each { |root| register(root) }

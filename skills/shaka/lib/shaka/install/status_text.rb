@@ -32,7 +32,8 @@ module Shaka
 
       def antigravity_plugin(entry)
         state = { true => 'enabled', false => 'disabled' }.fetch(entry['enabled'], 'enablement unknown')
-        "  antigravity plugin #{entry['path']} (#{entry['version'] || 'version unknown'}, #{state})"
+        label = entry['retired_checkout'] ? 'retired checkout with plugin.json' : 'antigravity plugin'
+        "  #{label} #{entry['path']} (#{entry['version'] || 'version unknown'}, #{state})"
       end
 
       def checkout(entry)
