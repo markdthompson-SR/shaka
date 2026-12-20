@@ -3,7 +3,6 @@
 require_relative 'github_helper'
 require 'shaka/attention'
 require 'shaka/decision_labels'
-require 'shaka/merge_hold'
 
 class AttentionTest < Minitest::Test
   include GitHubHelper
@@ -85,14 +84,6 @@ class AttentionTest < Minitest::Test
 
     assert_equal({ 'state' => 'none', 'labels' => [] }, result)
     assert_equal(%w[GET DELETE DELETE], requests.map { |request| request[1] })
-  end
-
-  def test_clear_leaves_a_merge_hold_that_shares_an_attention_name
-    github = client(labels_response('awaiting-resume', 'awaiting-answer'), labels_response('awaiting-resume'))
-    hold = Shaka::MergeHold.new(%w[hold awaiting-resume])
-
-    assert_equal %w[awaiting-answer], Shaka::Attention.new(github, hold:).clear
-    assert_equal(%w[GET DELETE], requests.map { |request| request[1] })
   end
 
   def test_none_clears_a_label_on_the_second_page

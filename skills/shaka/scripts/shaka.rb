@@ -718,7 +718,7 @@ begin
              merge.required_label_policy = task_labels
              merge.label_approval = options[:label_approval] && Shaka::MergeApprovalLabel.new(github)
              merge.attention = Shaka::Attention.new(
-               github, manage_qa: attention_qa(github, hold, root: options[:root] || Dir.pwd, ref: options[:ref]), hold:
+               github, manage_qa: attention_qa(github, hold, root: options[:root] || Dir.pwd, ref: options[:ref])
              )
              merge.call(head:, base: options.fetch(:base), walkthrough: options[:walkthrough],
                         limits: merge_limits(options, seam), squash_message:)
@@ -731,7 +731,7 @@ begin
                                   .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
-               attention = Shaka::Attention.new(github, manage_qa: attention_qa(github, hold, root:, ref:), hold:)
+               attention = Shaka::Attention.new(github, manage_qa: attention_qa(github, hold, root:, ref:))
                labels = attention.call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
              end

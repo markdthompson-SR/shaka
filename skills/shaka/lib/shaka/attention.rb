@@ -110,10 +110,9 @@ module Shaka
       @github.api(path, method: 'POST', fields: { labels: [wanted] }, expected: Array) if missing
     end
 
-    # Returns the labels it deleted. A label the maintainer configured as a merge hold is theirs to
-    # remove, even when it shares an attention label's name.
+    # Returns the labels it deleted.
     def remove_other_attention_labels(current, wanted)
-      current.select { |name| attention?(name) && !name.casecmp?(wanted.to_s) && !@hold&.label([name]) }.each do |name|
+      current.select { |name| attention?(name) && !name.casecmp?(wanted.to_s) }.each do |name|
         @github.api(path(name), method: 'DELETE', expected: Array)
       end
     end
