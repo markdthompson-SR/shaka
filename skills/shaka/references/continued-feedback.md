@@ -77,8 +77,8 @@ The command polls GitHub. It has no callback service or Repository Control Tower
 ## 3. Handle the monitor's result
 
 When the coding tool resumes the chat, read the exit reason and refresh the live PR. Whatever the exit
-reason, if the refreshed PR shows it merged, first run `attention --state none` with the trusted
-settings flags; a PR closed without merging keeps its labels.
+reason, if the refreshed PR shows it merged, run `attention --state none` with the trusted settings
+flags, then follow the closed-or-merged row; a PR closed without merging keeps its labels.
 
 | Result | Next action |
 | --- | --- |
