@@ -84,7 +84,7 @@ flags, then follow the closed-or-merged row; a PR closed without merging keeps i
 | --- | --- |
 | Trusted feedback | Follow step 4 below. |
 | New PR commit | Refresh evidence and save a baseline for the new head before restarting. |
-| PR closed or merged | Stop monitoring and task work; preserve local work unpushed. If it reopened, run `handoff` and continue from its report. |
+| PR closed or merged | Stop monitoring and task work; preserve local work unpushed. |
 | Owner value changed | Verify ownership as described below. |
 | Timeout | Refresh ownership and PR state. Restart if this task still owns the work and the coding tool can resume it; otherwise use the manual fallback. |
 | Error, including missing Owner | Report coverage unavailable until the reader or monitor recovers; otherwise use the manual fallback. |
