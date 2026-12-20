@@ -422,6 +422,14 @@ class CliQaCleanupTest < Minitest::Test
     end
   end
 
+  # Closing a PR must not lift a merge hold the maintainer gave an attention label's name.
+  def test_cleanup_preserves_a_team_hold_named_like_another_wait
+    with_merge_repository(merge_policy.merge('hold_labels' => ['awaiting-resume'])) do |root, ref, _mutation|
+      qa_github(root)
+      cleanup(root, qa_env(labels: 'awaiting-resume'), ref:, removed: nil)
+    end
+  end
+
   def test_cleanup_does_not_remove_a_selected_preview_hold
     with_merge_repository do |root, ref, _mutation|
       qa_github(root)
