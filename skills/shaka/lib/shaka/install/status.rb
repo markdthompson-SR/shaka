@@ -53,8 +53,9 @@ module Shaka
 
       def retired_checkout_plugin(plugin, home)
         StatusStates.finding('B12', plugin['path'], retired_checkout_detail(plugin, home),
-                             decision: "Delete or move #{plugin['path']} so Antigravity stops discovering " \
-                                       'the retired checkout.')
+                             decision: "Move #{plugin['path']} outside ~/#{AntigravityPlugin::PLUGINS_RELATIVE}/, " \
+                                       'or delete it after confirming no local work remains, so Antigravity stops ' \
+                                       'discovering the retired checkout.')
       end
 
       def retired_checkout_detail(plugin, home)
@@ -159,12 +160,19 @@ module Shaka
                  'unreadable_records' => @inventory.unreadable.keys,
                  'links' => @inventory.links.map { |link| link_entry(link) },
                  'trials' => @inventory.trials }
-        plugin = @inventory.antigravity_plugin
-        if plugin
-          data['antigravity_plugin'] = plugin.slice('path', 'version', 'enabled', 'retired_checkout',
-                                                    'config_error', 'error').compact
-        end
+        add_plugin_inventory(data)
         data
+      end
+
+      def add_plugin_inventory(data)
+        plugin = @inventory.antigravity_plugin
+        data['antigravity_plugin'] = plugin_inventory_entry(plugin) if plugin
+        retired = @inventory.retired_antigravity_checkouts
+        data['retired_antigravity_checkouts'] = retired.map { |entry| plugin_inventory_entry(entry) } if retired.any?
+      end
+
+      def plugin_inventory_entry(plugin)
+        plugin.slice('path', 'version', 'enabled', 'retired_checkout', 'config_error', 'error').compact
       end
 
       def link_entry(link) = link.slice('path', 'target').merge('owner' => @inventory.owner(link))

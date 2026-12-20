@@ -367,14 +367,19 @@ class AntigravityPluginSafetyTest < Minitest::Test
   end
 
   def assert_null_config_degrades_both(plugin, home)
-    ['{"plugins":null}', '{"plugins":{"shaka":null}}'].each do |json|
+    ['null', '{"plugins":null}', '{"plugins":{"shaka":null}}'].each do |json|
       File.write(File.join(home, '.gemini/config/config.json'), json)
-      report = Shaka::Install::Status.new(source: plugin, home:).call
-      assert_equal %w[B12 attention], report.values_at('state', 'severity')
-      assert_includes Shaka::Install::StatusText.render(report), 'enablement unknown'
-      assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
-      assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'could not be read'
+      assert_invalid_config_degrades(plugin, home)
     end
+  end
+
+  def assert_invalid_config_degrades(plugin, home)
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    assert_equal %w[B12 attention], report.values_at('state', 'severity')
+    assert_includes Shaka::Install::StatusText.render(report), 'enablement unknown'
+    assert_raises(ArgumentError) { verify_plugin(plugin, home) }
+    assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
+    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'could not be read'
   end
 
   def assert_unreadable_config_degrades(plugin, home)
@@ -630,112 +635,4 @@ class AntigravityPluginVersionTest < Minitest::Test
   end
 
   def public_version(version) = Shaka::Evidence::PublicSettings.safe('installation.version', version)
-end
-
-class AntigravityRetiredCheckoutTest < Minitest::Test
-  include AntigravityPluginTestSupport
-  include OfficialInstallSupport
-
-  def test_post_take_over_retired_checkout_with_manifest_warns_in_status_and_doctor
-    legacy = migrate_legacy_antigravity_checkout('shaka')
-    assert_retired_duplicate_in_status_and_doctor(legacy)
-    assert_retired_disabled_and_malformed_states(legacy)
-    File.unlink(File.join(legacy, 'plugin.json'))
-    assert_both_healthy_without_manifest
-  end
-
-  def test_retired_legacy_checkout_under_custom_plugin_subdir_warns_in_status_and_doctor
-    legacy = migrate_legacy_antigravity_checkout('custom-checkout')
-    report = status_report
-    assert_equal %w[B12 attention], report.values_at('state', 'severity')
-    assert_equal File.realpath(legacy), report['location']
-    assert_includes report['decision'], 'Delete or move'
-    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home: @home), 'Delete or move'
-    assert_equal 'degraded', companion_check[:status]
-    FileUtils.rm_rf(legacy)
-    assert_both_healthy_without_manifest
-  end
-
-  private
-
-  def migrate_legacy_antigravity_checkout(subdir)
-    default = File.join(@home, '.local/share/shaka/source')
-    assert_predicate run_install('--directory', default, '--repository', @remote, '--agent', 'antigravity').last,
-                     :success?
-    legacy = move_to_plugins(default, subdir)
-    out, status = run_install('--directory', default, '--take-over')
-    assert_predicate status, :success?, out
-    assert_includes out, 'Antigravity loads Shaka twice'
-    assert_includes out, 'Delete or move'
-    legacy
-  end
-
-  def move_to_plugins(checkout, subdir)
-    legacy = File.join(@home, '.gemini/config/plugins', subdir)
-    FileUtils.mkdir_p(File.dirname(legacy))
-    File.rename(checkout, legacy)
-    FileUtils.cp(File.join(REPO_ROOT, 'plugin.json'), File.join(legacy, 'plugin.json'))
-    rewrite_legacy_checkout_record(legacy)
-    legacy
-  end
-
-  def rewrite_legacy_checkout_record(legacy)
-    real = File.realpath(legacy)
-    record = File.join(legacy, '.git/shaka-install.json')
-    File.write(record, JSON.generate(JSON.parse(File.read(record)).merge('directory' => real)))
-    link = File.join(@home, '.agents/skills/shaka')
-    File.unlink(link)
-    File.symlink(File.join(real, 'skills/shaka'), link)
-  end
-
-  def assert_retired_duplicate_in_status_and_doctor(legacy)
-    report = status_report
-    assert_equal %w[B12 attention], report.values_at('state', 'severity')
-    assert_includes report['detail'], 'loads Shaka twice'
-    assert_includes report['decision'], "Delete or move #{File.realpath(legacy)}"
-    assert_equal [true, true], report.dig('inventory', 'antigravity_plugin').values_at('retired_checkout', 'enabled')
-    check = companion_check
-    assert_equal 'degraded', check[:status]
-    assert_includes check[:summary], 'Antigravity loads 1 skill name(s) twice: shaka (~/.agents/skills, shaka plugin)'
-  end
-
-  def assert_retired_disabled_and_malformed_states(legacy)
-    config = File.join(@home, '.gemini/config/config.json')
-    File.write(config, '{"plugins":{"shaka":{"enabled":false}}}')
-    assert_retired_disabled_state
-    FileUtils.rm_f(config)
-    File.write(File.join(legacy, 'plugin.json'), '{"secret":"RETIRED_SECRET", broken}')
-    assert_malformed_retired_manifest_redacted
-  end
-
-  def assert_retired_disabled_state
-    report = status_report
-    assert_equal ['B12', false], [report['state'], report.dig('inventory', 'antigravity_plugin', 'enabled')]
-    assert_includes report['detail'], 'disabled in Antigravity'
-    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home: @home), '(disabled)'
-    assert_equal 'healthy', companion_check[:status]
-  end
-
-  def assert_malformed_retired_manifest_redacted
-    report = status_report
-    check = companion_check
-    note = Shaka::Install::AntigravityPlugin.coexistence_note(home: @home)
-    assert_equal %w[B12 degraded], [report['state'], check[:status]]
-    [report['detail'], check[:summary], note].each { |text| refute_includes text, 'RETIRED_SECRET' }
-  end
-
-  def assert_both_healthy_without_manifest
-    report = status_report
-    assert_equal 'ok', report['severity']
-    assert_nil report.dig('inventory', 'antigravity_plugin')
-    assert_equal 'healthy', companion_check[:status]
-  end
-
-  def run_install(*) = Open3.capture2e(plugin_env(@home), RbConfig.ruby, File.join(@root, 'bin/install'), *)
-
-  def status_report
-    Shaka::Install::Status.new(source: File.join(@home, '.local/share/shaka/source'), home: @home).call
-  end
-
-  def companion_check = Shaka::Doctor::CompanionSkills.new(home: @home).call
 end

@@ -92,6 +92,7 @@ module Shaka
       SKILLS_RELATIVE = File.join('.gemini', 'config', 'skills')
       AGENTS_SKILLS_RELATIVE = Locations::HOSTS.fetch('antigravity')
       PERSONAL_SKILL_FOLDERS = [SKILLS_RELATIVE, AGENTS_SKILLS_RELATIVE].freeze
+      MISSING = Object.new.freeze
       # NONBLOCK keeps a named pipe from stalling reads. On Windows Ruby gives it WRONLY's value, 1,
       # so opening with NONBLOCK would open for writing only and raise IOError.
       READ_FLAGS = File::RDONLY | (ExecutableFile.windows? ? 0 : File::NONBLOCK)
@@ -113,7 +114,7 @@ module Shaka
       def read_plugins_config(home: Dir.home)
         path = config_path(home:)
         raw = read_json(path, label: shown(path, home:), optional: true, reject_dangling: true)
-        return {} if raw.nil?
+        return {} if raw.equal?(MISSING)
 
         root = require_object(raw, CONFIG_RELATIVE)
         return {} unless root.key?('plugins')
@@ -136,7 +137,7 @@ module Shaka
         path = File.join(plugin_dir, 'plugin.json')
         label = shown(path, home:)
         raw = read_json(path, label:, optional: true, reject_dangling: true)
-        return nil if raw.nil?
+        return nil if raw.equal?(MISSING)
 
         data = require_object(raw, label)
         require_boolean(data['disabled'], 'disabled') if data.key?('disabled')
@@ -175,7 +176,7 @@ module Shaka
         skills = discovered_skills(plugin_dir, allowed:)
         return nil if skills.empty?
 
-        PERSONAL_SKILL_FOLDERS.each do |folder|
+        [AGENTS_SKILLS_RELATIVE, SKILLS_RELATIVE].each do |folder|
           match = skills.find { |name| File.file?(File.join(home, folder, name, 'SKILL.md')) }
           return File.join('~', folder, match) if match
         end
@@ -203,7 +204,7 @@ module Shaka
       rescue Errno::ENOENT
         raise if !optional || (reject_dangling && File.symlink?(path))
 
-        nil
+        MISSING
       rescue JSON::ParserError
         raise JSON::ParserError, "#{label} is not valid JSON"
       end

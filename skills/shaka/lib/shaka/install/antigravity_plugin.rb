@@ -35,10 +35,10 @@ module Shaka
       module_function
 
       def note(home: Dir.home)
-        return native_note(home:) if AntigravityPlugin.present?(home:)
-
-        retired = retired_target(home:)
-        retired_note(retired, home:) if retired
+        notes = []
+        notes << native_note(home:) if AntigravityPlugin.present?(home:)
+        AntigravityPlugin.retired_plugin_checkout_paths(home:).each { |root| notes << retired_note(root, home:) }
+        notes.empty? ? nil : notes.join("\n")
       end
 
       def native_note(home:)
@@ -61,34 +61,31 @@ module Shaka
         retired_enabled_note(root, shown)
       end
 
+      def retired_cleanup(shown)
+        "Move #{shown} outside ~/#{AntigravityPluginDiscovery::PLUGINS_RELATIVE}/, or delete it " \
+          'after confirming no local work remains.'
+      end
+
       def retired_unreadable_note(shown)
-        "Note: retired checkout at #{shown} still contains an unreadable plugin.json; delete or move #{shown}."
+        "Note: retired checkout at #{shown} still contains an unreadable plugin.json. #{retired_cleanup(shown)}"
       end
 
       def retired_disabled_note(shown)
-        "Note: retired checkout at #{shown} still contains plugin.json (disabled). " \
-          "Delete or move #{shown} if you no longer need it."
+        "Note: retired checkout at #{shown} still contains plugin.json (disabled). #{retired_cleanup(shown)}"
       end
 
       def retired_error_note(shown, error)
         "Note: retired checkout at #{shown} still contains plugin.json, and its Antigravity enabled state " \
-          "could not be read (#{error}). Delete or move #{shown}."
+          "could not be read (#{error}). #{retired_cleanup(shown)}"
       end
 
       def retired_enabled_note(root, shown)
         if discovered_shaka(root).any?
           return "Note: retired checkout at #{shown} still contains plugin.json, so Antigravity loads Shaka twice. " \
-                 "Delete or move #{shown}."
+                 "#{retired_cleanup(shown)}"
         end
 
-        "Note: retired checkout at #{shown} still contains plugin.json; delete or move #{shown}."
-      end
-
-      def retired_target(home:)
-        canonical = AntigravityPlugin.path(home:)
-        return canonical if AntigravityPlugin.retired_legacy_checkout_with_manifest?(canonical)
-
-        AntigravityPlugin.retired_plugin_checkout_paths(home:, exclude_canonical: true).first
+        "Note: retired checkout at #{shown} still contains plugin.json. #{retired_cleanup(shown)}"
       end
 
       def discovered_shaka(root)
@@ -100,9 +97,9 @@ module Shaka
           "(#{error}). Fix ~/#{CONFIG_RELATIVE} or run `agy plugin disable shaka`."
       end
 
-      private_class_method :native_note, :retired_note, :retired_unreadable_note, :retired_disabled_note,
-                           :retired_error_note, :retired_enabled_note, :retired_target, :discovered_shaka,
-                           :unknown_native
+      private_class_method :native_note, :retired_note, :retired_cleanup, :retired_unreadable_note,
+                           :retired_disabled_note, :retired_error_note, :retired_enabled_note,
+                           :discovered_shaka, :unknown_native
     end
 
     # Distinguishes active and retired legacy bin/install checkouts under ~/.gemini/config/plugins.
