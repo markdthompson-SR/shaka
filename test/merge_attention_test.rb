@@ -66,6 +66,18 @@ class MergeAttentionTest < Minitest::Test
     assert_equal 'removed: awaiting-qa', merge.fetch('attention_labels')
   end
 
+  # A QA-record read that succeeds once and then fails must not report a label it left in place.
+  def test_reports_only_the_labels_it_deleted_when_qa_ownership_changes_between_reads
+    answers = [true, false]
+    @client.labels = %w[awaiting-qa awaiting-merge-approval]
+    @merge.attention = Shaka::Attention.new(@client, manage_qa: -> { answers.shift || false })
+
+    reported = merge.fetch('attention_labels').delete_prefix('removed: ').split(', ')
+    deleted = @client.label_calls.filter_map { |method, path| path.split('/').last if method == 'DELETE' }
+
+    assert_equal deleted, reported
+  end
+
   def test_reports_none_when_no_attention_label_was_left
     @client.labels = %w[bug]
 

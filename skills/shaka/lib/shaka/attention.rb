@@ -59,6 +59,9 @@ module Shaka
     # The attention labels among names, which default to the PR's current labels.
     def current(names = all) = names.select { |name| attention?(name) }
 
+    # Removes every attention label in one read and one pass, returning the names it deleted.
+    def clear = remove_other_attention_labels(current_labels, nil)
+
     private
 
     def verify_open!(expected)
@@ -107,6 +110,7 @@ module Shaka
       @github.api(path, method: 'POST', fields: { labels: [wanted] }, expected: Array) if missing
     end
 
+    # Returns the labels it deleted.
     def remove_other_attention_labels(current, wanted)
       current.select { |name| attention?(name) && !name.casecmp?(wanted.to_s) }.each do |name|
         @github.api(path(name), method: 'DELETE', expected: Array)

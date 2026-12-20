@@ -20,9 +20,8 @@ module Shaka
     # The PR is already merged, so a failure is reported rather than raised: raising would
     # make a confirmed merge look like a failed one.
     def removed
-      present = @attention.current
-      @attention.call(state: 'none')
-      present.empty? ? 'none' : "removed: #{present.join(', ')}"
+      deleted = @attention.clear
+      deleted.empty? ? 'none' : "removed: #{deleted.join(', ')}"
     rescue StandardError => e
       "failed: #{e.message}"
     end
