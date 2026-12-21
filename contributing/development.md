@@ -65,13 +65,16 @@ text, then follow these steps. They work from a fresh checkout with any editor.
    action. Say who acts and use the exact command, flag, or field name. Keep
    warnings that explain a plausible mistake. Cut repeated instructions and
    phrases that add no meaning.
-3. **Compare the revision with the original on the same task.** Check that
-   the agent still knows who acts, what triggers the step, what is required,
-   and when to stop or ask for approval. Preserve authority boundaries and
-   failure handling. For example, a walkthrough of a merged PR uses the
-   comparison recorded for that PR even if the default branch has moved.
-   For a substantial rewrite, try a representative task from the normal
-   entry point. Report which decisions the trial exercised.
+3. **Compare the revision with the original on the same task.** For each
+   instruction you remove or shorten, name what still makes the agent do it,
+   confirm the change intentionally drops it, or restore it. Check that the
+   agent still knows who acts, what triggers the step, what is required, and
+   when to stop or ask for approval. Preserve authority boundaries and failure
+   handling. For example, a walkthrough of a merged PR uses the comparison
+   recorded for that PR even if the default branch has moved. For a
+   substantial rewrite, try a representative task from the normal entry point.
+   Require the trial to quote the instruction behind each action or say
+   `not instructed`, and report which decisions it exercised.
 
 For a prose pass, read pstack's
 [Technical writing](https://github.com/cursor/plugins/blob/main/pstack/skills/technical-writing/SKILL.md)
