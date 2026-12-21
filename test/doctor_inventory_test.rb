@@ -68,13 +68,17 @@ class DoctorInventoryTest < Minitest::Test
     end
   end
 
-  # OpenCode's company comes from each entry's model, so a configured row names the company it runs.
+  # OpenCode's provider comes from each entry's model, falling back to `opencode` for unrecognized names.
   def test_a_configured_opencode_entry_reports_under_its_models_company
-    agents = [{ 'cli' => 'opencode', 'model' => 'github-copilot/gpt-6-sol' }]
+    agents = [{ 'cli' => 'opencode', 'model' => 'github-copilot/gpt-6-sol' },
+              { 'cli' => 'opencode', 'model' => 'opencode-go/muse-spark-1.3-contributor' },
+              { 'cli' => 'opencode', 'model' => 'opencode/big-pickle' }]
     with_repository('review' => review_policy('local_review_agents' => agents)) do |root|
       report, = doctor(root:, executable: ->(name, *) { name == 'opencode' ? '/tools/opencode' : nil })
 
       assert_includes report, 'openai/opencode: opencode on PATH at /tools/opencode (configured)'
+      assert_includes report, 'meta/opencode: opencode on PATH at /tools/opencode (configured)'
+      assert_includes report, 'opencode/opencode: opencode on PATH at /tools/opencode (configured)'
       refute_match(/^\s*opencode: opencode/, report)
     end
   end

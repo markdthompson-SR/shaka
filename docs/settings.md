@@ -732,15 +732,21 @@ Use these values for Shaka's supported local reviewers:
 | Gemini via Antigravity CLI | `agy` | `google`, `gemini` | `low`, `medium`, `high`, `xhigh`, `max` |
 | Grok | `grok` | `xai`, `grok` | `low`, `medium`, `high` |
 | DeepSeek via OpenRouter API | `openrouter` | `deepseek`, `openrouter` | `low`, `high`, `max` |
-| OpenCode, for a model from one of these companies | `opencode` | the model's company, `opencode` | the model's variant names |
+| OpenCode | `opencode` | the model's company or `opencode`, `opencode` | the model's variant names |
 
 OpenCode reaches models from several companies, so an OpenCode entry always names its
-`model` the way OpenCode does, as `ROUTE/MODEL`, and Shaka reads the company from the name
-after the route. `anthropic/claude-opus-5-5` and `github-copilot/claude-opus-5-5` are both
-Anthropic's model: the first reaches it directly, the second through GitHub Copilot. Shaka
-recognizes model names starting `claude-`, `gpt-`, `gemini-`, `grok-`, and `deepseek-`, and
-`shaka seam check` refuses any other, because a wrong company would claim a different-provider
-review or [`provider_coverage`](#reviewprovider_coverage) that did not happen.
+`model` the way OpenCode does, as `ROUTE/MODEL` with non-empty segments, and Shaka derives
+the provider from the name after the last `/`. `anthropic/claude-opus-5-5` and
+`github-copilot/claude-opus-5-5` are both Anthropic's model: the first reaches it directly,
+the second through GitHub Copilot. Shaka maps model names starting `claude-` (`anthropic`),
+`gpt-` (`openai`), `gemini-` (`google`), `grok-` (`xai`), `deepseek-` (`deepseek`), and
+`muse-` (`meta`). Any other valid `ROUTE/MODEL`, such as `opencode/big-pickle` or
+`opencode-go/beam-contributor`, uses fallback provider `opencode`: it counts as a different
+provider from named companies such as `anthropic` or `openai`, and as the same provider as
+another unrecognized OpenCode model. Shaka cannot verify who trained an unrecognized model,
+so it never satisfies [`provider_coverage`](#reviewprovider_coverage) for a named company.
+An explicit `provider` in YAML must still match the derived provider, and review consent
+still names the OpenCode route when it differs from the provider.
 
 ```yaml
 - cli: opencode

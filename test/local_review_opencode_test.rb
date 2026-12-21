@@ -25,8 +25,8 @@ module OpencodeReviewFixture
     { 'type' => 'text', 'sessionID' => SESSION, 'part' => { 'messageID' => message, 'text' => body } }
   end
 
-  def review_events(head, effort: 'high')
-    footer = "REVIEWED #{head} BY opencode MODEL #{MODEL} PROVIDER anthropic EFFORT #{effort} FINDINGS 0"
+  def review_events(head, model: MODEL, provider: 'anthropic', effort: 'high')
+    footer = "REVIEWED #{head} BY opencode MODEL #{model} PROVIDER #{provider} EFFORT #{effort} FINDINGS 0"
     [{ 'type' => 'step_start', 'sessionID' => SESSION }, text('msg-1', 'Reading the diff first.'),
      { 'type' => 'tool_use', 'sessionID' => SESSION, 'part' => { 'tool' => 'read' } },
      text('msg-2', "No findings.\n"), text('msg-2', footer)]
@@ -71,10 +71,23 @@ class LocalReviewOpencodeTest < Minitest::Test
     end
   end
 
-  REFUSED = { 'opencode' => 'needs a model', 'opencode/opencode/big-pickle' => 'names no company',
+  def test_unrecognized_opencode_model_runs_under_fallback_provider
+    model = 'opencode/big-pickle'
+    with_gemini_repo do |repo|
+      fake_opencode(repo[:bin], review_events(repo[:head], model:, provider: 'opencode', effort: 'UNKNOWN'))
+      result, error, status = run_opencode_review(repo, reviewer: "opencode/#{model}", effort: nil)
+      assert_predicate status, :success?, error
+      assert_equal({ 'cli' => 'opencode', 'model' => model, 'provider' => 'opencode' }, result.fetch('reviewer'))
+    ensure
+      cleanup_artifacts(result)
+    end
+  end
+
+  REFUSED = { 'opencode' => 'needs a model', 'opencode/big-pickle' => 'must be ROUTE/MODEL',
+              'opencode/anthropic/' => 'must be ROUTE/MODEL', 'opencode//big-pickle' => 'must be ROUTE/MODEL',
               "opencode/#{MODEL}#high" => "must not contain '#'" }.freeze
 
-  def test_a_value_without_an_attributable_model_stops_before_launch
+  def test_a_malformed_opencode_value_stops_before_launch
     with_gemini_repo do |repo|
       fake_opencode(repo[:bin], [])
       trace = File.join(repo[:root], 'trace.json')

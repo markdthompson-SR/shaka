@@ -15,11 +15,12 @@ module Shaka
       # Each supported CLI with the provider and model family it runs.
       CLIS = { 'claude' => %w[anthropic claude], 'codex' => %w[openai codex], 'grok' => %w[xai grok],
                'agy' => %w[google gemini], 'openrouter' => %w[deepseek openrouter] }.freeze
-      # OpenCode runs models from several companies, so its entries name a ROUTE/MODEL and the company
-      # comes from the model name after the route: `github-copilot/claude-opus-5-5` is Anthropic's.
+      # OpenCode runs models from several companies, so its entries name a ROUTE/MODEL and the provider
+      # comes from the model name after the last `/`: `github-copilot/claude-opus-5-5` is Anthropic's,
+      # and unrecognized model prefixes fall back to `opencode`.
       OPENCODE = 'opencode'
       COMPANIES = { 'claude' => 'anthropic', 'gpt' => 'openai', 'gemini' => 'google', 'grok' => 'xai',
-                    'deepseek' => 'deepseek' }.freeze
+                    'deepseek' => 'deepseek', 'muse' => 'meta' }.freeze
       HINT = 'hint'
       CLI = 'cli'
       PROVIDER = 'provider'
@@ -52,7 +53,7 @@ module Shaka
       def self.names = [*CLIS.keys, OPENCODE]
 
       # The [provider, model family] a CLI runs with this model, or nil when the CLI is unknown or
-      # an OpenCode model names no company Shaka recognizes.
+      # an OpenCode model is not a valid ROUTE/MODEL.
       def self.pair(cli, model = nil)
         return CLIS[cli] unless cli == OPENCODE
 
@@ -69,20 +70,23 @@ module Shaka
       end
 
       def self.company(model)
-        name = model.to_s.split('/').last.to_s.downcase
-        COMPANIES.find { |prefix, _| name.start_with?("#{prefix}-") }&.last
+        return if opencode_refusal(model)
+
+        name = model.split('/').last.downcase
+        COMPANIES.find { |prefix, _| name.start_with?("#{prefix}-") }&.last || OPENCODE
       end
 
       # Why an OpenCode model cannot name a reviewer, or nil when it can.
       def self.opencode_refusal(model)
         return 'needs a model, written ROUTE/MODEL such as anthropic/claude-opus-5-5' unless model.is_a?(String)
         return "model #{model} must not contain '#'; set effort instead" if model.include?('#')
-        return "model #{model} must be ROUTE/MODEL, such as anthropic/claude-opus-5-5" unless model.include?('/')
-        return if company(model)
+        return if routed_model?(model)
 
-        names = COMPANIES.keys.map { "#{it}-*" }.join(', ')
-        "model #{model} names no company Shaka recognizes; the name after the route must start with #{names}"
+        "model #{model} must be ROUTE/MODEL, such as anthropic/claude-opus-5-5"
       end
+
+      def self.routed_model?(model) = model.split('/', -1).then { it.size >= 2 && it.none? { |s| s.strip.empty? } }
+      private_class_method :routed_model?
 
       def self.validated(entry, label)
         Validation.reviewer_hint!(entry[HINT], "#{label}.#{HINT}") if entry.key?(HINT)
@@ -113,15 +117,15 @@ module Shaka
         end
       end
 
-      # The company is the one the model names, so a written provider must agree with it.
+      # The provider comes from the model name (or `opencode` for unrecognized prefixes), so a written
+      # provider must agree with it.
       def opencode!
         refusal = self.class.opencode_refusal(@entry['model'])
         raise Error, "#{@label}: OpenCode #{refusal}" if refusal
+        return if @provider.casecmp?(company = self.class.company(@entry['model']))
 
-        company = self.class.company(@entry['model'])
-        return if @provider.casecmp?(company)
-
-        raise Error, "#{@label}.#{PROVIDER} #{@provider} disagrees with model #{@entry['model']}, which is #{company}'s"
+        why = company == OPENCODE ? "uses fallback provider #{OPENCODE}" : "is #{company}'s"
+        raise Error, "#{@label}.#{PROVIDER} #{@provider} disagrees with model #{@entry['model']}, which #{why}"
       end
 
       def from_cli

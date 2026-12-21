@@ -105,6 +105,15 @@ class MachineReviewersTest < Minitest::Test
     }.each { |reviewers, message| assert_malformed(reviewers, message) }
   end
 
+  def test_refuses_malformed_or_conflicting_opencode_entries
+    {
+      [{ 'cli' => 'opencode', 'model' => 'anthropic/' }] => 'must be ROUTE/MODEL',
+      [{ 'cli' => 'opencode', 'model' => '/big-pickle' }] => 'must be ROUTE/MODEL',
+      [{ 'cli' => 'opencode', 'model' => 'opencode/big-pickle', 'provider' => 'anthropic' }] =>
+        'uses fallback provider opencode'
+    }.each { |reviewers, message| assert_malformed(reviewers, message) }
+  end
+
   def test_refuses_another_version
     assert_malformed([claude], 'version', version: 2)
   end
@@ -169,12 +178,17 @@ class MachineReviewersFallbackTest < Minitest::Test
     end
   end
 
-  # OpenCode names its company from the model, so its entry is a fallback for that company.
-  def test_an_opencode_entry_is_a_fallback_for_its_models_company
-    with_home([{ 'cli' => 'opencode', 'model' => 'openai/gpt-6-sol' }]) do |home|
-      fallbacks = Machine.load(home:).fallbacks([claude], covered: %w[anthropic openai])
+  OPENCODE_FALLBACKS = [{ 'cli' => 'opencode', 'model' => 'openai/gpt-6-sol' },
+                        { 'cli' => 'opencode', 'model' => 'opencode-go/muse-spark-1.3-contributor' },
+                        { 'cli' => 'opencode', 'model' => 'opencode/big-pickle' }].freeze
 
-      assert_equal([%w[openai opencode]], fallbacks.map { it.values_at('provider', 'model_family') })
+  # OpenCode names its provider from the model (falling back to `opencode`), so coverage filters fallbacks by it.
+  def test_an_opencode_entry_is_a_fallback_for_its_models_company
+    with_home(OPENCODE_FALLBACKS) do |home|
+      machine = Machine.load(home:)
+      pairs = ->(covered) { machine.fallbacks([claude], covered:).map { it.values_at('provider', 'model_family') } }
+      assert_equal([%w[openai opencode]], pairs.call(%w[anthropic openai]))
+      assert_equal([%w[meta opencode], %w[opencode opencode]], pairs.call(%w[meta opencode]))
     end
   end
 
