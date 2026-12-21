@@ -58,14 +58,16 @@ module Shaka
       end
 
       def print_antigravity_coexistence
+        note = AntigravityPlugin.coexistence_note(shared_antigravity_skills: installs_antigravity_skills?)
+        puts note if note
+      end
+
+      def installs_antigravity_skills?
         shared = AntigravityPluginDiscovery.personal_skill_paths(home: Dir.home)
                                            .flat_map { |path| path_spellings(path) }
         installed = Array(@checkout.record&.fetch('targets'))
                     .flat_map { |target| path_spellings(target.fetch('directory')) }
-        return unless installed.intersect?(shared)
-
-        note = AntigravityPlugin.coexistence_note
-        puts note if note
+        installed.intersect?(shared)
       end
 
       def path_spellings(path) = [File.expand_path(path), SettingsLocation.resolved(path)].uniq

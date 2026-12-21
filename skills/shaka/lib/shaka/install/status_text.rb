@@ -21,7 +21,20 @@ module Shaka
         end
         return [] if others.empty?
 
-        ['', 'Also found:', *others.map { |item| "  #{item['id']} #{item['location']}: #{item['detail']}" }]
+        retired = retired_paths(report['inventory'])
+        ['', 'Also found:', *others.map { |item| also_found_line(item, retired) }]
+      end
+
+      def also_found_line(item, retired)
+        line = "  #{item['id']} #{item['location']}: #{item['detail']}"
+        return line unless retired.include?(item['location']) && item['decision']
+
+        "#{line}. #{item['decision']}"
+      end
+
+      def retired_paths(inventory)
+        entries = [inventory['antigravity_plugin'], *inventory['retired_antigravity_checkouts']].compact
+        entries.select { |entry| entry['retired_checkout'] }.map { |entry| entry['path'] }
       end
 
       def inventory(data)

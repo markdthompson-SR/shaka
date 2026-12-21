@@ -34,10 +34,12 @@ module Shaka
 
       module_function
 
-      def note(home: Dir.home)
+      def note(home: Dir.home, shared_antigravity_skills: true)
         notes = []
-        notes << native_note(home:) if AntigravityPlugin.present?(home:)
-        AntigravityPlugin.retired_plugin_checkout_paths(home:).each { |root| notes << retired_note(root, home:) }
+        notes << native_note(home:) if shared_antigravity_skills && AntigravityPlugin.present?(home:)
+        AntigravityPlugin.retired_plugin_checkout_paths(home:).each do |root|
+          notes << retired_note(root, home:, shared_antigravity_skills:)
+        end
         notes.empty? ? nil : notes.join("\n")
       end
 
@@ -51,14 +53,14 @@ module Shaka
         COEXISTENCE[:enabled]
       end
 
-      def retired_note(root, home:)
+      def retired_note(root, home:, shared_antigravity_skills:)
         shown = AntigravityPluginDiscovery.shown(root, home:)
         state = AntigravityPluginDiscovery.plugin_state(root, name: File.basename(root), home:)
         return retired_error_note(shown, state['error']) if state['error']
         return retired_unreadable_note(shown) if state['enabled'].nil?
         return retired_disabled_note(shown) unless state['enabled']
 
-        retired_enabled_note(root, shown)
+        retired_enabled_note(root, shown, shared_antigravity_skills:)
       end
 
       def retired_cleanup(shown)
@@ -79,13 +81,14 @@ module Shaka
           "could not be read (#{error}). #{retired_cleanup(shown)}"
       end
 
-      def retired_enabled_note(root, shown)
-        if discovered_shaka(root).any?
+      def retired_enabled_note(root, shown, shared_antigravity_skills:)
+        if shared_antigravity_skills && discovered_shaka(root).any?
           return "Note: retired checkout at #{shown} still contains plugin.json, so Antigravity loads Shaka twice. " \
                  "#{retired_cleanup(shown)}"
         end
 
-        "Note: retired checkout at #{shown} still contains plugin.json. #{retired_cleanup(shown)}"
+        "Note: retired checkout at #{shown} still contains plugin.json, so Antigravity still discovers it as a " \
+          "plugin. #{retired_cleanup(shown)}"
       end
 
       def discovered_shaka(root)
@@ -108,14 +111,14 @@ module Shaka
 
       def active?(target) = checkout_with_records?(target, [File.join(target, '.git', Locations::RECORD)])
 
-      def retired?(target)
-        !active?(target) && checkout_with_records?(target, retired_record_paths(target))
+      def retired?(target, allow_relocated: false)
+        !active?(target) && checkout_with_records?(target, retired_record_paths(target), allow_relocated:)
       end
 
       def legacy?(target) = active?(target) || retired?(target)
 
-      def retired_with_manifest?(target)
-        retired?(target) && AntigravityPluginDiscovery.manifest_present?(target)
+      def retired_with_manifest?(target, allow_relocated: false)
+        retired?(target, allow_relocated:) && AntigravityPluginDiscovery.manifest_present?(target)
       end
 
       def retired_paths(home: Dir.home, exclude_canonical: false)
@@ -123,7 +126,10 @@ module Shaka
         return [] unless File.directory?(root)
 
         names = Dir.children(root).reject { |name| skip_name?(name, exclude_canonical) }.sort
-        names.map { |name| File.join(root, name) }.select { |path| retired_with_manifest?(path) }
+        names.filter_map do |name|
+          path = File.join(root, name)
+          path if retired_with_manifest?(path, allow_relocated: name != AntigravityPlugin::NAME)
+        end
       rescue SystemCallError
         []
       end
@@ -132,11 +138,11 @@ module Shaka
         name.start_with?('.') || (exclude_canonical && name == AntigravityPlugin::NAME)
       end
 
-      def checkout_with_records?(target, record_paths)
+      def checkout_with_records?(target, record_paths, allow_relocated: false)
         return false if record_paths.empty? || File.symlink?(target) || !File.directory?(File.join(target, '.git'))
 
         real_target = File.realpath(target)
-        record_paths.any? { |record_path| checkout_record_for?(record_path, real_target) }
+        record_paths.any? { |record_path| checkout_record_for?(record_path, real_target, allow_relocated:) }
       rescue SystemCallError
         false
       end
@@ -153,16 +159,22 @@ module Shaka
         []
       end
 
-      def checkout_record_for?(record_path, real_target)
+      def checkout_record_for?(record_path, real_target, allow_relocated: false)
         return false unless File.file?(record_path) && !File.symlink?(record_path)
 
         record = JSON.parse(File.read(record_path, encoding: 'UTF-8'))
-        Checkout.new(real_target).valid_record?(record)
+        expected = allow_relocated ? relocated_directory(record) : real_target
+        !expected.nil? && Checkout.new(expected).valid_record?(record)
       rescue JSON::ParserError, SystemCallError, ArgumentError
         false
       end
 
-      private_class_method :skip_name?, :checkout_with_records?, :retired_record_paths, :checkout_record_for?
+      def relocated_directory(record)
+        dir = record['directory'] if record.is_a?(Hash)
+        dir if dir.is_a?(String) && File.absolute_path?(dir)
+      end
+
+      private_class_method :skip_name?, :checkout_with_records?, :checkout_record_for?, :relocated_directory
     end
 
     # Identifies and inspects a native Antigravity plugin installation under ~/.gemini/config/plugins/shaka.
@@ -182,13 +194,14 @@ module Shaka
 
       def plugins_dir(home: Dir.home) = AntigravityPluginDiscovery.plugins_dir(home:)
       def path(home: Dir.home) = File.join(home, RELATIVE)
-      def config_path(home: Dir.home) = AntigravityPluginDiscovery.config_path(home:)
 
       def config_state(home: Dir.home, manifest: nil)
         AntigravityPluginDiscovery.plugin_state(path(home:), name: NAME, home:, manifest:)
       end
 
-      def coexistence_note(home: Dir.home) = AntigravityCoexistence.note(home:)
+      def coexistence_note(home: Dir.home, shared_antigravity_skills: true)
+        AntigravityCoexistence.note(home:, shared_antigravity_skills:)
+      end
 
       def inside_plugins_dir?(candidate, home: Dir.home)
         target = plugins_dir(home:)
@@ -220,8 +233,6 @@ module Shaka
       end
 
       def legacy_checkout?(target) = AntigravityLegacyCheckout.legacy?(target)
-      def active_legacy_checkout?(target) = AntigravityLegacyCheckout.active?(target)
-      def retired_legacy_checkout?(target) = AntigravityLegacyCheckout.retired?(target)
       def retired_legacy_checkout_with_manifest?(target) = AntigravityLegacyCheckout.retired_with_manifest?(target)
 
       def retired_plugin_checkout_paths(home: Dir.home, exclude_canonical: false)

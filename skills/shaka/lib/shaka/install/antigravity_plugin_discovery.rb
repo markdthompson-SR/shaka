@@ -157,7 +157,7 @@ module Shaka
         return state_result(nil, manifest_error:) unless host_manifest
 
         enablement = enablement_for(override, host_manifest)
-        state_result(enablement['enabled'], enablement['disabled_by'])
+        state_result(enablement['enabled'], enablement['disabled_by'], manifest: host_manifest)
       rescue JSON::ParserError, SystemCallError, TypeError, ArgumentError => e
         state_result(nil, nil, "Antigravity plugin config could not be read: #{e.message.lines.first.to_s.strip}")
       end
@@ -191,8 +191,9 @@ module Shaka
         [nil, e.message.lines.first.to_s.strip]
       end
 
-      def state_result(enabled, disabled_by = nil, error = nil, manifest_error: nil)
-        { 'enabled' => enabled, 'disabled_by' => disabled_by, 'error' => error, 'manifest_error' => manifest_error }
+      def state_result(enabled, disabled_by = nil, error = nil, manifest_error: nil, manifest: nil)
+        { 'enabled' => enabled, 'disabled_by' => disabled_by, 'error' => error,
+          'manifest_error' => manifest_error, 'manifest' => manifest }
       end
 
       def read_json(path, label:, optional: false, reject_dangling: false)
@@ -210,15 +211,11 @@ module Shaka
       end
 
       def require_object(value, label)
-        return value if value.is_a?(Hash)
-
-        raise TypeError, "#{label} is not a JSON object"
+        value.is_a?(Hash) ? value : raise(TypeError, "#{label} is not a JSON object")
       end
 
       def require_boolean(value, label)
-        return value if [true, false].include?(value)
-
-        raise TypeError, "#{label} is not a boolean"
+        [true, false].include?(value) ? value : raise(TypeError, "#{label} is not a boolean")
       end
 
       private_class_method :resolve_host_manifest, :state_result, :read_json, :require_object, :require_boolean

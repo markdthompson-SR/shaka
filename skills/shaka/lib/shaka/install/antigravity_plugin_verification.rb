@@ -130,7 +130,9 @@ module Shaka
       module_function
 
       def verify_no_install_records!(root)
-        FORBIDDEN_INSTALL_RECORDS.each do |rel|
+        records = FORBIDDEN_INSTALL_RECORDS + AntigravityLegacyCheckout.retired_record_paths(root)
+                                                                       .map { |p| ".git/#{File.basename(p)}" }
+        records.each do |rel|
           full = File.join(root, rel)
           next unless File.exist?(full) || File.symlink?(full)
 
@@ -163,9 +165,10 @@ module Shaka
       end
 
       def retired_summary(root, home:)
-        manifest = read_manifest(root)
         state = AntigravityPluginDiscovery.plugin_state(root, name: File.basename(root), home:)
-        { 'path' => resolved_or_self(root), 'version' => manifest&.fetch('version', nil),
+        version = state['manifest']&.fetch('version', nil)
+        version = nil unless version.is_a?(String) && version.match?(AntigravityPlugin::VERSION_PATTERN)
+        { 'path' => resolved_or_self(root), 'version' => version,
           'enabled' => state['enabled'], 'disabled_by' => state['disabled_by'], 'config_error' => state['error'],
           'manifest_error' => state['manifest_error'], 'retired_checkout' => true }
       end
