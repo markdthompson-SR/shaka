@@ -31,7 +31,7 @@ module SeamInitializerLayoutHelpers
   end
 
   def run_wrapper(checkout, name, *, chdir:)
-    Open3.capture2e(File.join(checkout, '.agents/shaka/bin', name), *, chdir:)
+    Open3.capture2e(GIT_ENV_CLEARED, File.join(checkout, '.agents/shaka/bin', name), *, chdir:)
   end
 
   def assert_runs_from(checkout, output, status, *arguments, exit_status: 0)
@@ -42,7 +42,7 @@ module SeamInitializerLayoutHelpers
   def commit!(root)
     git!(root, 'add', '-A')
     git!(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-qm', 'fixture')
-    Open3.capture2('git', '-C', root, 'rev-parse', 'HEAD').first.strip
+    Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'rev-parse', 'HEAD').first.strip
   end
 
   def assert_initialized(root)
@@ -56,7 +56,8 @@ module SeamInitializerLayoutHelpers
   end
 
   def seam_check(root, *)
-    output, error, status = Open3.capture3(*SeamInitializerTestHelpers::COMMAND, 'seam', 'check', '--root', root, *)
+    output, error, status = Open3.capture3(GIT_ENV_CLEARED, *SeamInitializerTestHelpers::COMMAND, 'seam', 'check',
+                                           '--root', root, *)
     assert_predicate status, :success?, error
     JSON.parse(output)
   end

@@ -36,10 +36,6 @@ module PrivateSetupFixture
      '--setup-command', 'bin/probe', '--validate-command', 'bin/probe',
      '--test-command', 'bin/probe', '--review-policy', 'none']
   end
-
-  def git(root, *)
-    system('git', '-C', root, *, exception: true)
-  end
 end
 
 class PrivateSetupTest < Minitest::Test
@@ -75,7 +71,7 @@ class PrivateSetupTest < Minitest::Test
 
   def assert_exclusion_and_copy(root, ref, exclude, result)
     assert_equal "# existing\n/.agents/shaka/\n", File.read(exclude)
-    assert_equal '', Open3.capture2('git', '-C', root, 'status', '--porcelain').first
+    assert_equal '', Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'status', '--porcelain').first
     assert_path_exists copy_path(result)
     config = Shaka::Configuration.private_source(root:, ref:).candidate_config
     assert_equal 'ask', config.merge.fetch('preference')
@@ -855,7 +851,7 @@ class PrivateAdoptionTest < Minitest::Test
   end
 
   def adopt_from_team_branch(root)
-    branch = Open3.capture2('git', '-C', root, 'branch', '--show-current').first.strip
+    branch = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'branch', '--show-current').first.strip
     git(root, 'checkout', '-q', '-b', 'team')
     File.write(config_path(root), "team: after pull\n")
     git(root, 'add', '-f', '.agents/shaka/config.yml')

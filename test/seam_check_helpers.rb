@@ -45,7 +45,7 @@ module SeamCheckHelpers
   end
 
   def capture_check(root, *)
-    output, error, status = Open3.capture3(*COMMAND, 'seam', 'check', '--root', root, *)
+    output, error, status = Open3.capture3(GIT_ENV_CLEARED, *COMMAND, 'seam', 'check', '--root', root, *)
     payload = status.success? ? JSON.parse(output) : output
     [payload, error, status]
   end
@@ -57,7 +57,7 @@ module SeamCheckHelpers
   end
 
   def git!(root, *)
-    output, status = Open3.capture2e('git', '-C', root, *)
+    output, status = Open3.capture2e(GIT_ENV_CLEARED, 'git', '-C', root, *)
     raise output unless status.success?
   end
 end

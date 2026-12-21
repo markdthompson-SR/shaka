@@ -80,7 +80,12 @@ TEST_GIT = candidates.find { |path| File.file?(path) && File.executable?(path) }
 raise 'git executable not found' unless TEST_GIT
 
 $LOAD_PATH.unshift File.expand_path('../skills/shaka/lib', __dir__)
+require 'shaka/configuration/private_git_paths'
 require 'shaka/usage/usage_records'
+
+# Fixture Git commands must not inherit repository location or config overrides from the caller
+# (for example, a Git hook's GIT_INDEX_FILE). GIT_CONFIG_GLOBAL stays set above.
+GIT_ENV_CLEARED = Shaka::Configuration::PrivateGitPaths::GIT_ENVIRONMENT
 
 # The identity every usage record carries; tests add the columns they render.
 USAGE_RECORD = { 'host' => 'claude-code', 'sources' => ['s1'], 'responses' => ['c1'],

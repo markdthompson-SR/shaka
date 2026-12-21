@@ -84,7 +84,7 @@ module SeamInitializerTestHelpers
   def assert_forwarded_arguments(root)
     runtime_argument = '; touch should-not-exist'
     command = File.join(root, '.agents/shaka/bin/test')
-    _output, status = Open3.capture2e(command, 'space value', runtime_argument)
+    _output, status = Open3.capture2e(GIT_ENV_CLEARED, command, 'space value', runtime_argument)
     recorded = JSON.parse(File.read(File.join(root, 'arguments.json')))
     assert_predicate status, :success?
     assert_equal ['configured', 'space value', runtime_argument], recorded
@@ -119,7 +119,7 @@ module SeamInitializerTestHelpers
   end
 
   def git!(root, *)
-    output, status = Open3.capture2e('git', '-C', root, *)
+    output, status = Open3.capture2e(GIT_ENV_CLEARED, 'git', '-C', root, *)
     raise output unless status.success?
   end
 

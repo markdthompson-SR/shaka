@@ -135,7 +135,8 @@ module Shaka
       resolved, entry = resolver.resolve(path)
       return if entry == TrustedPathResolver::EXECUTABLE
 
-      raise Error, "#{path} at #{sha} must target a tracked executable file: #{resolved}"
+      fix = ". #{TrustedPathResolver.record_execute_bit([resolved])}" if entry == TrustedPathResolver::NOT_EXECUTABLE
+      raise Error, "#{path} at #{sha} must target a tracked executable file: #{resolved}#{fix}"
     end
 
     # Names every script with the same problem, so one commit fixes them all.

@@ -100,7 +100,7 @@ class PrivateOnboardingTest < Minitest::Test
     assert_predicate status, :success?, error
     File.write(File.join(root, 'README.md'), "feature fixed\n")
     git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-am', 'feature', '--quiet')
-    diff = Open3.capture2('git', '-C', root, 'diff', '--name-only', ref, 'HEAD').first
+    diff = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'diff', '--name-only', ref, 'HEAD').first
     assert_equal "README.md\n", diff
     assert_evidence_commands(root, ref)
   end

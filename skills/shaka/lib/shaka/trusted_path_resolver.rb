@@ -15,13 +15,32 @@ module Shaka
     NOT_EXECUTABLE = %w[100644 blob].freeze
     MAX_SYMLINKS = 40
 
+    SAFE_UNQUOTED_PATH = %r{\A[A-Za-z0-9_./-]+\z}
+    PRINTABLE_ASCII = /\A[\x20-\x7e]+\z/
     GIT = ->(*arguments) { Open3.capture3('git', *arguments) }
 
     # The sentence that tells someone how to commit scripts Git stored without the execute bit.
+    # Printable ASCII without quote characters is read verbatim inside '...' by both POSIX sh and PowerShell.
     def self.record_execute_bit(paths)
-      'Git does not record the execute bit of files added on Windows. From the repository root, run ' \
-        "`git add --chmod=+x #{paths.shelljoin}`, which also stages the current content of those files, then commit."
+      normalized = paths.map { it.start_with?('-') ? "./#{it}" : it }
+      joined, location = format_execute_bit_paths(normalized)
+      'Git does not record the execute bit of files added on Windows. ' \
+        "#{location}, run `git --literal-pathspecs add --chmod=+x -- #{joined}`, " \
+        'which also stages the current content of those files, then commit.'
     end
+
+    def self.format_execute_bit_paths(paths)
+      if paths.all? { shared_single_quoted?(it) }
+        [paths.map { it.match?(SAFE_UNQUOTED_PATH) ? it : "'#{it}'" }.join(' '), 'From the repository root']
+      else
+        [paths.shelljoin, 'From the repository root in a POSIX shell (such as Git Bash on Windows)']
+      end
+    end
+
+    def self.shared_single_quoted?(path)
+      path.valid_encoding? && path.match?(PRINTABLE_ASCII) && !path.match?(/['"`]/)
+    end
+    private_class_method :format_execute_bit_paths, :shared_single_quoted?
 
     # `git` takes Git arguments and returns stdout, stderr, and status. The local review runner passes
     # one that uses its vetted executable and timeout; other callers use Git from PATH.
@@ -99,7 +118,9 @@ module Shaka
       end
 
       target = symlink_target(path)
-      raise Error, "#{path} at #{@sha} must target a file inside the repository" if Pathname.new(target).absolute?
+      if !target.valid_encoding? || target.include?("\0") || Pathname.new(target).absolute?
+        raise Error, "#{path} at #{@sha} must target a file inside the repository"
+      end
 
       @components.unshift(*target.split('/', -1))
     end

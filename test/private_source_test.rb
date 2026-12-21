@@ -10,11 +10,15 @@ module PrivateSourceFixture
 
   def with_git_repository
     Dir.mktmpdir('shaka-private') do |root|
-      system('git', '-C', root, 'init', '--quiet', exception: true)
-      system('git', '-C', root, 'config', 'user.name', 'Test', exception: true)
-      system('git', '-C', root, 'config', 'user.email', 'test@example.com', exception: true)
+      git(root, 'init', '--quiet')
+      git(root, 'config', 'user.name', 'Test')
+      git(root, 'config', 'user.email', 'test@example.com')
       yield root
     end
+  end
+
+  def git(root, *)
+    system(GIT_ENV_CLEARED, 'git', '-C', root, *, exception: true)
   end
 
   def with_private_repository
@@ -27,13 +31,13 @@ module PrivateSourceFixture
 
   def commit_project(root)
     File.write(File.join(root, 'README.md'), "project\n")
-    system('git', '-C', root, 'add', 'README.md', exception: true)
-    system('git', '-C', root, 'commit', '--quiet', '-m', 'project', exception: true)
+    git(root, 'add', 'README.md')
+    git(root, 'commit', '--quiet', '-m', 'project')
     head(root)
   end
 
   def head(root)
-    Open3.capture2('git', '-C', root, 'rev-parse', 'HEAD').first.strip
+    Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'rev-parse', 'HEAD').first.strip
   end
 
   def write_private_seam(root)
@@ -58,8 +62,8 @@ module PrivateSourceFixture
   end
 
   def commit_file(root, path, message)
-    system('git', '-C', root, 'add', path, exception: true)
-    system('git', '-C', root, 'commit', '--quiet', '-m', message, exception: true)
+    git(root, 'add', path)
+    git(root, 'commit', '--quiet', '-m', message)
   end
 
   def with_inaccessible_agents(root)
@@ -106,8 +110,8 @@ class PrivateSourceStateTest < Minitest::Test
       commit_project(root)
       FileUtils.mkdir_p(File.join(root, '.agents/shaka'))
       File.write(File.join(root, '.agents/shaka/config.yml'), YAML.dump(config))
-      system('git', '-C', root, 'add', '.agents/shaka/config.yml', exception: true)
-      system('git', '-C', root, 'commit', '--quiet', '-m', 'team seam', exception: true)
+      git(root, 'add', '.agents/shaka/config.yml')
+      git(root, 'commit', '--quiet', '-m', 'team seam')
       result = report(root, head(root))
       assert_equal 'conflicting', result.status
       assert_equal 'present', result.trusted_source
@@ -187,10 +191,10 @@ class PrivateSourceRefTest < Minitest::Test
   def test_sha256_ref_must_not_be_an_abbreviated_commit_id
     Dir.mktmpdir('shaka-sha256') do |root|
       skip 'Git does not support SHA-256 repositories' unless
-        system('git', '-C', root, 'init', '--quiet', '--object-format=sha256')
+        system(GIT_ENV_CLEARED, 'git', '-C', root, 'init', '--quiet', '--object-format=sha256')
 
-      system('git', '-C', root, 'config', 'user.name', 'Test', exception: true)
-      system('git', '-C', root, 'config', 'user.email', 'test@example.com', exception: true)
+      git(root, 'config', 'user.name', 'Test')
+      git(root, 'config', 'user.email', 'test@example.com')
       ref = commit_project(root)
       assert_equal 64, ref.length
       assert_raises(Shaka::Error) { report(root, ref[0, 40]) }
@@ -204,7 +208,7 @@ class PrivateSourceSafetyTest < Minitest::Test
 
   def test_tracked_private_file_conflicts
     with_private_repository do |root, ref|
-      system('git', '-C', root, 'add', '.agents/shaka/config.yml', exception: true)
+      git(root, 'add', '.agents/shaka/config.yml')
       result = report(root, ref)
       assert_equal 'conflicting', result.status
       assert_includes result.blockers.join(' '), 'tracked'
@@ -213,8 +217,8 @@ class PrivateSourceSafetyTest < Minitest::Test
 
   def test_default_branch_policy_is_reported_separately
     with_private_repository do |root, _ref|
-      system('git', '-C', root, 'add', '.agents/shaka/config.yml', exception: true)
-      system('git', '-C', root, 'commit', '--quiet', '-m', 'team settings', exception: true)
+      git(root, 'add', '.agents/shaka/config.yml')
+      git(root, 'commit', '--quiet', '-m', 'team settings')
       result = report(root, head(root))
       assert_equal 'conflicting', result.status
       assert_equal 'present', result.trusted_source
@@ -273,9 +277,9 @@ class PrivateSourceSafetyTest < Minitest::Test
     with_private_repository do |root, ref|
       File.write(File.join(root, 'review.md'), 'private prompt')
       write_review_prompt_policy(root)
-      system('git', '-C', root, 'add', 'review.md', exception: true)
+      git(root, 'add', 'review.md')
       assert_equal 'partial', report(root, ref).status
-      system('git', '-C', root, 'commit', '--quiet', '-m', 'review prompt', exception: true)
+      git(root, 'commit', '--quiet', '-m', 'review prompt')
       assert_equal 'partial', report(root, ref).status
       assert_equal 'complete', report(root, head(root)).status
     end
@@ -327,14 +331,14 @@ class PrivateSourceWorktreeTest < Minitest::Test
 
   def test_unborn_candidate_head_has_no_committed_paths
     with_private_repository do |root, ref|
-      system('git', '-C', root, 'symbolic-ref', 'HEAD', 'refs/heads/orphan', exception: true)
+      git(root, 'symbolic-ref', 'HEAD', 'refs/heads/orphan')
       assert_equal 'complete', report(root, ref).status
     end
   end
 
   def test_broken_candidate_head_fails_closed
     with_private_repository do |root, ref|
-      branch = Open3.capture2('git', '-C', root, 'symbolic-ref', 'HEAD').first.strip
+      branch = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'symbolic-ref', 'HEAD').first.strip
       File.write(File.join(root, '.git', branch), '0' * ref.length)
       assert_raises(Shaka::Error) { report(root, ref) }
     end
@@ -344,7 +348,7 @@ class PrivateSourceWorktreeTest < Minitest::Test
 
   def assert_linked(root, ref, parent)
     linked = File.join(parent, 'worktree')
-    system('git', '-C', root, 'worktree', 'add', '--quiet', '--detach', linked, ref, exception: true)
+    git(root, 'worktree', 'add', '--quiet', '--detach', linked, ref)
     write_private_seam(linked)
     result = report(linked, ref)
     assert_equal 'complete', result.status
@@ -355,7 +359,7 @@ class PrivateSourceWorktreeTest < Minitest::Test
 
   def assert_clone(root, ref, parent)
     clone = File.join(parent, 'clone')
-    system('git', 'clone', '--quiet', root, clone, exception: true)
+    system(GIT_ENV_CLEARED, 'git', 'clone', '--quiet', root, clone, exception: true)
     assert_equal 'absent', report(clone, ref).status
     write_private_seam(clone)
     result = report(clone, ref)
@@ -370,9 +374,9 @@ class PrivateSourceBoundaryTest < Minitest::Test
   def test_committed_private_config_conflicts_even_after_index_removal
     with_private_repository do |root, ref|
       path = '.agents/shaka/config.yml'
-      system('git', '-C', root, 'add', path, exception: true)
-      system('git', '-C', root, 'commit', '--quiet', '-m', 'private config', exception: true)
-      system('git', '-C', root, 'rm', '--cached', '--quiet', path, exception: true)
+      git(root, 'add', path)
+      git(root, 'commit', '--quiet', '-m', 'private config')
+      git(root, 'rm', '--cached', '--quiet', path)
       assert_equal 'conflicting', report(root, ref).status
     end
   end
@@ -417,14 +421,14 @@ class PrivateSourceBoundaryTest < Minitest::Test
 
   def test_tracked_submodule_at_private_root_conflicts
     with_private_repository do |root, ref|
-      system('git', '-C', root, 'update-index', '--add', '--cacheinfo', '160000', ref, '.agents/shaka', exception: true)
+      git(root, 'update-index', '--add', '--cacheinfo', '160000', ref, '.agents/shaka')
       assert_equal 'conflicting', report(root, ref).status
     end
   end
 
   def test_tracked_submodule_at_agents_ancestor_conflicts
     with_private_repository do |root, ref|
-      system('git', '-C', root, 'update-index', '--add', '--cacheinfo', '160000', ref, '.agents', exception: true)
+      git(root, 'update-index', '--add', '--cacheinfo', '160000', ref, '.agents')
       assert_equal 'conflicting', report(root, ref).status
     end
   end
@@ -435,9 +439,9 @@ class PrivateSourceBoundaryTest < Minitest::Test
       upper = File.join(root, '.agents/Shaka')
       skip 'case-sensitive filesystem' unless File.identical?(lower, upper)
 
-      blob = Open3.capture2('git', '-C', root, 'hash-object', '-w', File.join(lower, 'config.yml')).first.strip
-      system('git', '-C', root, 'update-index', '--add', '--cacheinfo', '100644', blob,
-             '.agents/Shaka/config.yml', exception: true)
+      blob = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'hash-object', '-w',
+                            File.join(lower, 'config.yml')).first.strip
+      git(root, 'update-index', '--add', '--cacheinfo', '100644', blob, '.agents/Shaka/config.yml')
       assert_equal 'conflicting', report(root, ref).status
     end
   end
@@ -447,8 +451,8 @@ class PrivateSourceBoundaryTest < Minitest::Test
       File.write(File.join(root, 'helper.sh'), "#!/bin/sh\n")
       File.symlink('../../../helper.sh', File.join(root, '.agents/shaka/bin/extra'))
       assert_equal 'partial', report(root, ref).status
-      system('git', '-C', root, 'add', 'helper.sh', exception: true)
-      system('git', '-C', root, 'commit', '--quiet', '-m', 'helper', exception: true)
+      git(root, 'add', 'helper.sh')
+      git(root, 'commit', '--quiet', '-m', 'helper')
       assert_equal 'complete', report(root, ref).status
     end
   end
@@ -641,7 +645,7 @@ class PrivateSourceTrustedTreeTest < Minitest::Test
   end
 
   def delete_trusted_tree(root, ref)
-    tree = Open3.capture2('git', '-C', root, 'rev-parse', "#{ref}:.agents").first.strip
+    tree = Open3.capture2(GIT_ENV_CLEARED, 'git', '-C', root, 'rev-parse', "#{ref}:.agents").first.strip
     File.delete(File.join(root, '.git/objects', tree[0, 2], tree[2..]))
   end
 end
@@ -652,7 +656,7 @@ class PrivateSourceResolutionTest < Minitest::Test
 
   def test_conflicting_individual_settings_report_their_blocker
     with_private_repository do |root, ref|
-      system('git', '-C', root, 'add', '.agents/shaka/config.yml', exception: true)
+      git(root, 'add', '.agents/shaka/config.yml')
       error = assert_raises(Shaka::Error) { Shaka::Configuration.resolve_source(root:, ref:) }
       assert_includes error.message, 'tracked private files: .agents/shaka/config.yml'
     end

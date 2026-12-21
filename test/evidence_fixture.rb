@@ -21,7 +21,7 @@ module EvidenceFixture
   end
 
   def git(root, *)
-    output, error, status = Open3.capture3('git', '-C', root, *)
+    output, error, status = Open3.capture3(GIT_ENV_CLEARED, 'git', '-C', root, *)
     assert_predicate status, :success?, error
     output.strip
   end
