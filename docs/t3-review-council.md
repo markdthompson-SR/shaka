@@ -23,7 +23,7 @@ come from that skill and T3 Code.
 For exact gate conditions — including clicking **Merge** on GitHub vs agent merges,
 `review.required`, and `shaka/evidence` exceptions — see
 [review settings](settings.md#reviewrequired) and
-[requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge).
+[requiring a Shaka checkpoint before merge](settings.md#require-a-shaka-checkpoint-before-merge).
 
 When Shaka updates a PR description, it writes only its managed description region
 (`<!-- shaka:begin -->` to `<!-- shaka:end -->`, inserted at the top when a PR does
@@ -43,15 +43,17 @@ with every delegate. Keep secrets out of the checkout.
 
 ## Choose a workflow
 
-### 1. Build and review with `/council`, then hand off to Shaka Finish
+<a id="1-build-and-review-with-council-then-hand-off-to-shaka-finish"></a>
+
+### 1. Build and review with `/council`, then ask for a Shaka polish
 
 Use this when you iterate in T3 Code outside Shaka, run `/council` until real bugs are
 fixed, and open a PR with your `## Council review` table labeled with the reviewed commit
-SHA. Then ask Shaka to finish the PR without
+SHA. Then ask Shaka to polish the PR without
 rewriting your commits or merging:
 
 ```text
-/shaka Finish https://github.com/OWNER/REPO/pull/N with review
+/shaka polish https://github.com/OWNER/REPO/pull/N with review
 ```
 
 In Codex, use `$shaka` instead of `/shaka` in the prompts on this page.
@@ -61,13 +63,13 @@ Optional changes:
 - Omit `with review` to skip Shaka's local adversarial review and publish Shaka's
   description and checkpoint on top of hosted checks (if a
   later agent merge requires review, it will still need a posted Shaka review or a
-  waiver). On a writable same-repository PR, Finish can still push an ordinary fix
-  commit if a hosted check fails or Finish demonstrates a defect, and then re-run on
+  waiver). On a writable same-repository PR, a polish can still push an ordinary fix
+  commit if a hosted check fails or the polish demonstrates a defect, and then re-run on
   the new head.
 - Add `with screenshots` when the PR changes UI that needs visual proof.
 
 Shaka leaves your `## Council review` section intact outside its managed markers. See
-[Finish a teammate's PR](working-with-shaka.md#finish-a-teammates-pr) for what Finish
+[Polish a teammate's PR](working-with-shaka.md#polish-a-teammates-pr) for what a polish
 checks and publishes.
 
 ### 2. Use `/council` on a plan or as a tie-breaker
@@ -95,7 +97,7 @@ get a third provider's perspective without changing repository settings:
 - **Run `/council` before Shaka's adversarial review (except for tie-breakers).** In a
   Shaka-owned task, a meaningful fix committed after Shaka's adversarial review
   triggers fresh validation and pre-push local review on the new head (see
-  [review settings](settings.md#reviewrequired) for exceptions). Finish instead pushes
+  [review settings](settings.md#reviewrequired) for exceptions). A polish instead pushes
   any fix first, then starts again on the new head, reviewing it only if you asked.
 - **Skip `/council` on small, low-risk changes.** Shaka's configured local reviewers
   and post-implementation checkpoint already cover routine fixes. Save three flagship

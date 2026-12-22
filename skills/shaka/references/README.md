@@ -22,7 +22,7 @@ For changes to Shaka itself, use the
 | Revise earlier human steering and restart | [Return points](return-points.md) |
 | Select reviewers and handle findings | [Review](review.md) |
 | Reconsider the finished result before merge | [Checkpoint](post-implementation-validation.md) |
-| Finish a PR written without Shaka | [Finish a PR](finish-pr.md) |
+| Polish a PR written without Shaka | [Polish a PR](finish-pr.md) |
 | Launch a reviewer CLI | [Local review](local-review.md) |
 | Resolve PR comments, including late reports | [Comment settlement](comment-settlement.md) |
 | Write clear, plain prose | [Writing rules](writing.md) |

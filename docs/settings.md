@@ -329,7 +329,7 @@ and does not publish a checkpoint that recommends Merge, when it cannot read a v
 confirm that there is none.
 
 During regular delivery, Shaka sets `awaiting-qa` and names the pending labels.
-A [Finish](working-with-shaka.md#finish-a-teammates-pr) reports pending labels at hand-back and
+A [polish](working-with-shaka.md#polish-a-teammates-pr) reports pending labels at hand-back and
 waits for verified QA before recommending Merge.
 A collaborator removes and reapplies an older approval after a new push. Label names match without regard to
 case. Hold labels and Shaka's status and merge-consent labels cannot be required approvals.
@@ -502,11 +502,13 @@ review before choosing the full review; edit `LOCAL_REVIEW_WAIT_SECONDS` in it t
 change that. Only the PR author's own comment selects the short pass, so another
 person's comment cannot weaken review of someone else's PR.
 
-## Require a Shaka finish before merge
+<a id="require-a-shaka-finish-before-merge"></a>
+
+## Require a Shaka checkpoint before merge
 
 Shaka's merge helper checks evidence only when an agent merges, so a person who
-clicks Merge on GitHub skips it. To require a Shaka finish on every PR, including
-PRs written with other coding agents, add the
+clicks Merge on GitHub skips it. To require Shaka's checkpoint and description on every
+PR, including PRs written with other coding agents, add the
 [evidence workflow](https://github.com/shakacode/shaka/blob/main/skills/shaka/config/shaka-evidence.yml)
 and require the `shaka/evidence` status it sets on each PR's newest commit.
 
@@ -561,7 +563,7 @@ changes and when a collaborator comments. Edit the PR body to recheck by hand.
 Someone whose checkpoint counts asks their agent on the PR:
 
 ```text
-/shaka Finish https://github.com/OWNER/REPO/pull/NUMBER
+/shaka polish https://github.com/OWNER/REPO/pull/NUMBER
 ```
 
 A contributor from a fork asks a listed teammate. For a PR that Shaka is still

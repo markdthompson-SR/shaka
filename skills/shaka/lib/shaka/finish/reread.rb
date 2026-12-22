@@ -18,7 +18,7 @@ module Shaka
       def draft_reason(before, now, drafted)
         return unless now['draft'] && !before['draft'] && !drafted
 
-        action('stop', 'The PR became a draft, and no checkpoint of this finish made it one.')
+        action('stop', 'The PR became a draft, and no checkpoint of this polish made it one.')
       end
 
       def moved_reason(before, now)

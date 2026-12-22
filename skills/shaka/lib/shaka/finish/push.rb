@@ -44,7 +44,7 @@ module Shaka
         result = landed(branch, local)
         return result unless result['pushed'] == false
 
-        raise Error, "#{fixes['branch']} or its accepted head moved after the finish checked them; nothing pushed."
+        raise Error, "#{fixes['branch']} or its accepted head moved after the polish checked them; nothing pushed."
       end
 
       # A push that fails or times out may still have landed, even when origin still shows the plan head, so an

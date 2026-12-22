@@ -103,7 +103,7 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | `is:open label:awaiting-merge-approval` | Review the PR, then merge on GitHub or tell the agent, "You can merge." |
 | `is:open label:awaiting-qa` | Review the current head, apply the [required approval labels](settings.md#mergerequired_labels) named in the handoff, and resume the task. |
 | `is:open label:awaiting-resume` | Open the original chat as [Resume unfinished work](#resume-unfinished-work) describes, and paste **Next action** from **WIP Details** there. |
-| `is:open label:ready-for-shaka` | A teammate asked for a finish. [Finish the PR](#finish-a-teammates-pr). |
+| `is:open label:ready-for-shaka` | A teammate asked for a polish. [Polish the PR](#polish-a-teammates-pr). |
 
 A label does not wake the agent. See [merge and queue details](reference/pr-record.md#merge-messages).
 
@@ -209,19 +209,23 @@ implementation; the finished work still follows your merge choice.
 
 The agent reports findings and verification gaps without changing or merging the PR.
 
-### Finish a teammate's PR
+<a id="finish-a-teammates-pr"></a>
+
+### Polish a teammate's PR
 
 When a teammate opens a PR with another coding agent, you can still give it the description and
-checkpoint your own Shaka PRs get. A finish adds both to the original PR. Taking the PR over would
-instead rerun the whole workflow and treat the PR as Shaka's own work.
+checkpoint your own Shaka PRs get. A polish adds both to the original PR and can commit fixes to its
+branch. It never merges, even when your merge preference is `auto`: you or your teammate decide.
+Taking the PR over would instead rerun the whole workflow and treat the PR as Shaka's own work.
 
 ```text
-/shaka Finish https://github.com/OWNER/REPO/pull/N
+/shaka polish https://github.com/OWNER/REPO/pull/N
 ```
 
 To add review or screenshots, append "with review" or "with screenshots" to the prompt.
+Existing `/shaka finish` prompts still work and do the same thing.
 
-| | Finish | Takeover |
+| | Polish | Takeover |
 | --- | --- | --- |
 | Description region | Written | Written |
 | Checkpoint | Published for the head | Published for the head |
@@ -229,7 +233,7 @@ To add review or screenshots, append "with review" or "with screenshots" to the 
 | Adversarial review | Only when asked, such as "with review" | Yes |
 | UI evidence (screenshots, visual diff) | Only when asked, such as "with screenshots" | When the change needs it |
 | Code fixes | Added as commits on the PR's branch, or described when Shaka cannot push there | Committed |
-| Merge | Never | Per merge preference |
+| Who decides the merge | A person, always | You under Ask; the agent can merge under `auto` |
 
 The agent keeps the author's commits, text, and discussion. It writes its own region of the
 description and posts a checkpoint comment. It works out the task from the PR, its linked issues,
@@ -237,30 +241,32 @@ and its commits, and says what it could not find, such as the original prompt. W
 a fix, the agent adds an ordinary commit on top of the PR's own branch and lists it in the
 description. It never rewrites the author's commits. When it cannot push there, as for a PR from a
 fork, whose code it never runs, it describes the fix for the author instead. Then it hands the PR
-back for you to merge.
+back for a person to decide whether to merge.
 
 When the checkpoint finds a problem that should hold the merge, the agent adds a warning above the
 description and turns the PR into a draft, as on any Shaka PR. When it needs your decision first, it
 asks under **Decisions to make** and adds the `awaiting-answer` label.
 
 The PR must be open and ready for review. A ready checkpoint would mark a draft ready, so the agent
-asks the author to mark it ready first. The one exception is a draft that an earlier finish's
-blocked checkpoint made, which a new finish can update. A finish works only on github.com. For a PR
+asks the author to mark it ready first. The one exception is a draft that an earlier polish's
+blocked checkpoint made, which a new polish can update. A polish works only on github.com. For a PR
 that changes your Shaka settings, use the full workflow.
 
-Teammates can ask for a finish by adding the `ready-for-shaka` label. Someone still runs the prompt,
-and a finish works without the label. The agent removes the label when it hands the PR back.
+Teammates can ask for a polish by adding the `ready-for-shaka` label. Someone still runs the prompt,
+and a polish works without the label. The agent removes the label when it hands the PR back.
 
-### Finish your own PR from another workflow
+<a id="finish-your-own-pr-from-another-workflow"></a>
+
+### Polish your own PR from another workflow
 
 When another workflow, such as T3 Code or `tstack`, wrote the PR in the current chat, you can run
-`/shaka Finish PR_URL` in that same chat. Shaka reuses the request from that chat, requested model
+`/shaka polish PR_URL` in that same chat. Shaka reuses the request from that chat, requested model
 and effort, recoverable task start time, and checks observed on the published revision's tree, while
 leaving other workflows' sections (such as `## Council review`) intact outside Shaka's managed
-markers. Shaka collects only Finish usage (carrying valid implementation usage already on a
+markers. Shaka collects only polish usage (carrying valid implementation usage already on a
 same-repository PR and marking implementation usage unavailable otherwise). If your tool cannot
-report Finish usage on its own, Shaka still finishes the PR and the description names the gap. See
-[requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge) for what
+report polish usage on its own, Shaka still polishes the PR and the description names the gap. See
+[requiring a Shaka checkpoint before merge](settings.md#require-a-shaka-checkpoint-before-merge) for what
 the `shaka/evidence` check verifies.
 
 ### Review documentation together
@@ -464,8 +470,8 @@ In T3 Code, the separate `/council` companion skill runs parallel delegates acro
 three providers for early design and diff feedback, while Shaka runs commit-bound
 local adversarial reviews and the post-implementation checkpoint. Run `/council`
 before Shaka's adversarial review (except when breaking a tie between Shaka reviewers)
-so you do not invalidate a reviewed commit, or finish a council-reviewed PR with
-`/shaka Finish`. See [Use T3 Code's review council with Shaka](t3-review-council.md)
+so you do not invalidate a reviewed commit, or polish a council-reviewed PR with
+`/shaka polish`. See [Use T3 Code's review council with Shaka](t3-review-council.md)
 for prompts, privacy boundaries, and tradeoffs.
 
 ## Review a session for improvements

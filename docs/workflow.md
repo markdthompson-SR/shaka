@@ -65,7 +65,7 @@ They do not restrict maintainers.
 | Reviewed commit and required GitHub merge conditions | Ruby merge helper and GitHub protection |
 | Posted review evidence covering the merged commit, or a stated waiver | Ruby merge helper, when the agent merges and review is required |
 | PR size within [`merge.limits`](settings.md#mergelimits), or a person's confirmation of that commit | Ruby merge helper, when the agent merges |
-| A Shaka checkpoint for the PR's newest commit plus Shaka's description section, a stated skip, or an exempt author, before any merge | The optional [`shaka/evidence` status](settings.md#require-a-shaka-finish-before-merge), when your ruleset requires it |
+| A Shaka checkpoint for the PR's newest commit plus Shaka's description section, a stated skip, or an exempt author, before any merge | The optional [`shaka/evidence` status](settings.md#require-a-shaka-checkpoint-before-merge), when your ruleset requires it |
 | Sentence, paragraph, and total length of PR descriptions and walkthroughs | Ruby publication helpers, using [`prose_limits`](settings.md#prose_limits) |
 | Adequate tests, useful screenshots, and how thorough the review was | Agent judgment and review |
 | Keeping private information out of publications | Agent inspection; no automated privacy scan |
@@ -76,7 +76,7 @@ A merge you make yourself on GitHub skips this check, and so does
 `review.required: none`; a required `shaka/evidence` status still blocks that
 merge until a passing checkpoint from a counted author covers the commit and the
 description holds Shaka's section, a writer's same-repository PR states a skip,
-or its author is exempt. [Require a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge)
+or its author is exempt. [Require a Shaka checkpoint before merge](settings.md#require-a-shaka-checkpoint-before-merge)
 says whose checkpoints count. See [`review.required`](settings.md#reviewrequired)
 for what counts as review evidence.
 

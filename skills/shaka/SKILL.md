@@ -22,8 +22,8 @@ With no arguments, or with `doctor` alone, follow the [guided start](references/
 and stop after its welcome or diagnostic. For a requested `retrospective` of coding sessions, PR timings, review findings, or unproven claims across
 merged PRs, follow the [retrospective procedure](references/retrospective.md) and stop at its findings.
 To find stalled agent PRs, follow the [stall check](references/stall-check.md) and stop after its report.
-To finish an open PR written without Shaka, such as `Finish PR_URL`, follow the
-[finish procedure](references/finish-pr.md) and stop after its hand-back.
+To polish an open PR written without Shaka, such as `polish PR_URL` or its alias `finish PR_URL`, follow the
+[polish procedure](references/finish-pr.md) and stop after its hand-back.
 For a request to review documentation together, one topic at a time, follow the
 [guided documentation review](references/guided-documentation-review.md) and stop after each
 topic.

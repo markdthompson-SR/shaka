@@ -85,10 +85,10 @@ module Shaka
 
     def refusal
       body = normalized_body
-      return "is #{@pull['state'].to_s.downcase}; a finish needs an open PR." unless @pull['state'] == 'OPEN'
+      return "is #{@pull['state'].to_s.downcase}; a polish needs an open PR." unless @pull['state'] == 'OPEN'
       return 'has WIP Details, so a Shaka task owns it; resume that task or take it over.' if
         Handoff::WipNote.extract(body)
-      return "changes Shaka's settings, which a finish cannot describe; use the full workflow." if @settings_change
+      return "changes Shaka's settings, which a polish cannot describe; use the full workflow." if @settings_change
       return "quotes Shaka's markers in the author's text; ask the author to remove them first." if
         foreign_markers?(body)
 
@@ -124,9 +124,9 @@ module Shaka
     end
 
     def skipped
-      { 'local_validation' => 'A finish reads hosted check results instead.',
-        'review' => ('Not requested; ask for a finish "with review" to add it.' unless @review),
-        'screenshots' => ('Not requested; ask for a finish "with screenshots" to add it.' unless @screenshots) }
+      { 'local_validation' => 'A polish reads hosted check results instead.',
+        'review' => ('Not requested; ask for a polish "with review" to add it.' unless @review),
+        'screenshots' => ('Not requested; ask for a polish "with screenshots" to add it.' unless @screenshots) }
         .compact
     end
 
@@ -144,12 +144,12 @@ module Shaka
     def fixes_refusal(owner, name)
       branch = @pull['headRefName'].to_s
       return 'The head repository is gone.' unless owner && name
-      return 'The PR comes from a fork, whose code a finish does not run.' if @pull['isCrossRepository'] != false
+      return 'The PR comes from a fork, whose code a polish does not run.' if @pull['isCrossRepository'] != false
       return 'The branch name has characters Shaka will not pass to Git.' unless plain?(branch)
 
       return 'The default branch is unknown, so the PR branch might be it.' if @default_branch.to_s.empty?
 
-      "The PR's branch is the default branch, which a finish never pushes to." if branch == @default_branch
+      "The PR's branch is the default branch, which a polish never pushes to." if branch == @default_branch
     end
 
     def plain?(branch) = branch.match?(BRANCH) && !branch.include?('..') && !branch.end_with?('.lock', '/')

@@ -33,9 +33,9 @@ class FinishCheckInputsTest < Minitest::Test
     result = Shaka::FinishCheck.decide(pull, attested: { 'head' => HEAD, 'state' => 'not_completed' })
 
     assert_operator result['description'].length, :<=, 140
-    assert result['description'].end_with?("… Run /shaka Finish #{url}"), result['description']
+    assert result['description'].end_with?("… Run /shaka polish #{url}"), result['description']
     assert_equal 'Checkpoint not completed and no Shaka description for aaaaaaa. Skip line ignored for ' \
-                 "this PR. Run /shaka Finish #{url}", result['detail']
+                 "this PR. Run /shaka polish #{url}", result['detail']
     assert result['description'].start_with?('Checkpoint not completed and no Shaka description')
   end
 
@@ -51,8 +51,8 @@ class FinishCheckInputsTest < Minitest::Test
     pull = Shaka::FinishCheck::Pull.new(url:, author: 'dev', head: HEAD, same_repository: true, open: true, body: '')
     result = Shaka::FinishCheck.decide(pull, attested: nil)
 
-    assert result['description'].end_with?(' Run /shaka Finish on this PR.'), result['description']
-    assert result['detail'].end_with?("Run /shaka Finish #{url}")
+    assert result['description'].end_with?(' Run /shaka polish on this PR.'), result['description']
+    assert result['detail'].end_with?("Run /shaka polish #{url}")
   end
 
   def test_a_failed_pr_read_marks_the_event_head_with_an_error

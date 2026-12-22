@@ -69,6 +69,17 @@ topics:
     url: https://github.com/shakacode/shaka/blob/main/docs/pr-verification.md
     aliases: [tour, verification]
 
+  - id: polish
+    group: review
+    title: Polish a PR from another coding agent
+    summary: Add Shaka's description, checkpoint, and any needed fixes to an open PR. You decide whether to merge.
+    prompts:
+      - "/shaka polish https://github.com/OWNER/REPO/pull/123"
+      - "/shaka polish https://github.com/OWNER/REPO/pull/123 with review"
+      - "/shaka polish https://github.com/OWNER/REPO/pull/123 with screenshots"
+    url: https://github.com/shakacode/shaka/blob/main/docs/working-with-shaka.md#polish-a-teammates-pr
+    aliases: [finish]
+
   - id: docs-review
     group: review
     title: Review documentation together

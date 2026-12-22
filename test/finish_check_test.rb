@@ -20,7 +20,7 @@ class FinishCheckTest < Minitest::Test
     result, = check(comments: [checkpoint(head: 'c' * 40)])
 
     assert_equal 'failure', result['state']
-    assert_equal "Stale checkpoint from ccccccc for aaaaaaa. Run /shaka Finish #{URL}", result['description']
+    assert_equal "Stale checkpoint from ccccccc for aaaaaaa. Run /shaka polish #{URL}", result['description']
   end
 
   def test_a_blocked_or_unfinished_latest_checkpoint_fails
@@ -56,7 +56,7 @@ class FinishCheckTest < Minitest::Test
     assert_equal 'failure', result['state']
     assert_equal ['No Shaka description'], result['missing']
     both, = check(comments: [], body: '')
-    assert_equal "No checkpoint and no Shaka description for aaaaaaa. Run /shaka Finish #{URL}", both['description']
+    assert_equal "No checkpoint and no Shaka description for aaaaaaa. Run /shaka polish #{URL}", both['description']
   end
 
   def test_the_override_line_passes_a_same_repository_pr_and_repeats_its_reason

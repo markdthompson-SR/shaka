@@ -49,9 +49,9 @@ module Shaka
         closed.nil? || opened > closed
       end
 
-      # A PR a Shaka task still owns, shown by WIP Details, resumes that task; a finish would refuse it.
+      # A PR a Shaka task still owns, shown by WIP Details, resumes that task; a polish would refuse it.
       def finish_prompt(url, body = '')
-        Handoff::WipNote.extract(body) ? "/shaka #{url}" : "/shaka Finish #{url}"
+        Handoff::WipNote.extract(body) ? "/shaka #{url}" : "/shaka polish #{url}"
       end
 
       # The status for one PR head. `attested` is the newest counted checkpoint's head and state, or nil.
@@ -112,7 +112,7 @@ module Shaka
       # prompt without the URL when the items need the room; `detail` keeps the whole text for the run summary.
       def failure(items, note, pull)
         full = " Run #{finish_prompt(pull.url, pull.body)}"
-        short = Handoff::WipNote.extract(pull.body) ? ' Resume its Shaka task.' : ' Run /shaka Finish on this PR.'
+        short = Handoff::WipNote.extract(pull.body) ? ' Resume its Shaka task.' : ' Run /shaka polish on this PR.'
         prompt = items.length + full.length <= DESCRIPTION_LIMIT ? full : short
         message = "#{items}#{note}"
         room = DESCRIPTION_LIMIT - prompt.length

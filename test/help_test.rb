@@ -86,6 +86,24 @@ class HelpTest < Minitest::Test
     end
   end
 
+  def test_polish_and_its_finish_alias_open_the_same_help_topic
+    polish, finish = %w[polish finish].map do |name|
+      output, error, status = Open3.capture3(*COMMAND, 'help', name, '--json')
+      assert_predicate status, :success?, error
+      JSON.parse(output)
+    end
+
+    assert_equal %w[polish polish-a-teammates-pr], polish.values_at('id', 'anchor')
+    assert_equal polish, finish
+  end
+
+  def test_the_polish_helper_keeps_its_finish_command_name
+    output, error, status = Open3.capture3(*COMMAND, 'finish', '--help')
+
+    assert_predicate status, :success?, error
+    assert_includes output, 'Usage: shaka finish OWNER/REPO NUMBER|PR_URL'
+  end
+
   def test_help_flag_prints_usage_and_respects_double_dash_delimiter
     output, error, status = Open3.capture3(*COMMAND, 'help', 'merging', '--help')
     assert_predicate status, :success?, error

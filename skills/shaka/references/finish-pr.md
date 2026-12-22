@@ -1,13 +1,14 @@
-# Finish a PR written without Shaka
+# Polish a PR written without Shaka
 
-Use this when the user asks to finish an open PR, such as `Finish
-https://github.com/OWNER/REPO/pull/N`. A finish publishes Shaka's description region and a
-checkpoint for the PR's final head on the original PR, then hands the PR back. A finish opens no
-PR, never rewrites the author's commits, and never merges; at most it adds fix commits on the PR's
-own branch. This procedure replaces the workflow; read `shaka workflow` only for the parts named
-below.
+Use this when the user asks to polish an open PR, such as `polish
+https://github.com/OWNER/REPO/pull/N`, or uses the earlier name, `finish`. A polish publishes Shaka's
+description region and a checkpoint for the PR's final head on the original PR, then hands the PR
+back. A polish opens no PR, never rewrites the author's commits, and never merges, even under Auto;
+at most it adds fix commits on the PR's own branch. Call it a polish when you write to people; the
+helper command is still `finish`. This procedure replaces the workflow; read `shaka workflow` only
+for the parts named below.
 
-## Plan the finish
+## Plan the polish
 
 1. Work in a checkout of the PR's github.com repository at the PR head, fetched from
    `pull/NUMBER/head`, with the PR's base branch fetched too, and run every command below from it.
@@ -16,11 +17,11 @@ below.
    TRUSTED_SHA`. Pass this ref to every `finish` invocation so QA verification uses the same policy.
 2. Run the saved helper's `finish OWNER/REPO NUMBER --root DIR --ref TRUSTED_SHA`. Add `--review` only when the prompt
    asks for review, such as "with review", and `--screenshots` only when it asks for UI evidence,
-   such as "with screenshots". A `ready-for-shaka` label requests a finish; it adds no step and
+   such as "with screenshots". A `ready-for-shaka` label requests a polish; it adds no step and
    grants no authority.
 3. Report a refusal and stop. For a PR with WIP Details, offer to resume or take over the owning
    task as [delivery](delivery.md#recover-an-unfinished-pr) describes. A draft under Shaka's merge
-   warning from an earlier finish may be finished again with `--reread`; if its new checkpoint is
+   warning from an earlier polish may be polished again with `--reread`; if its new checkpoint is
    ready, stop before publishing it and ask the author to mark the PR ready.
 4. Before any step sends PR content to a provider (the checkpoint, the opening checks of the
    description and of a due walkthrough, and review when due), resolve [review
@@ -33,7 +34,7 @@ below.
 
 Before each publication (a review comment, captures, the description, or the checkpoint), rerun
 `finish --reread --since PLAN --root DIR --ref TRUSTED_SHA`, using the saved plan for that evidence. Add
-`--drafted` when this finish published a blocked checkpoint after saving `PLAN`. Act on its
+`--drafted` when this polish published a blocked checkpoint after saving `PLAN`. Act on its
 `reread.action`:
 
 - `continue`: publish.
@@ -59,7 +60,7 @@ has an external issue that neither its prompt nor GitHub identifies. If labels a
 the prompt and plan leave QA unresolved, ask the maintainer and withhold a Merge recommendation.
 When QA applies and `qaRequired` is false, run `record-qa OWNER/REPO NUMBER --head SHA` with the saved
 helper from a trusted directory outside the candidate checkout. Reread the plan to verify the record.
-A recorded requirement carries forward. Keep the Finish steps and merge authority when QA applies.
+A recorded requirement carries forward. Keep the polish steps and merge authority when QA applies.
 Publish what you recovered as `intent.task_understanding` with `confirmed: false` and name each
 item in `unavailable` as unavailable, in `verification.not_verified` or a details item. When a
 same-repository PR carries valid implementation usage, list only the author's model and effort as
@@ -73,12 +74,12 @@ recovered from this chat from the unavailable list.
 
 ## Fix or report
 
-Fix only a failing hosted check or a defect the finish demonstrated, within the PR's scope, before
+Fix only a failing hosted check or a defect the polish demonstrated, within the PR's scope, before
 publishing anything for that head. When the plan's `fixes.push` is false, describe each fix in a
 details item of the description for the author to apply, with `fixes.reason`.
 
 When `fixes.push` is true, check out `fixes.branch` under its own name at the plan's `head` and add
-ordinary commits. A finish runs no local validation; hosted checks on the new head test the fix.
+ordinary commits. A polish runs no local validation; hosted checks on the new head test the fix.
 Read every commit you will push for credentials, as Verify says. Then run `finish OWNER/REPO NUMBER
 --push TIP --since PLAN --root DIR --ref TRUSTED_SHA`, with `TIP` set to the last commit you read. It refuses a draft,
 anything that would make a reread restart, and a branch that moved past `TIP`, and it never
@@ -101,7 +102,7 @@ List pushed commits in a details item. Captures from the old head stay labeled w
   with `review publish` and set description `review` to that comment's URL. Leave
   `--review-result` off `description`, which refuses it without a local validation result.
 - **screenshots:** take only the capture and publication steps of [UI
-  verification](ui-verification.md); the finish's own gates still apply. For a PR from a fork, run
+  verification](ui-verification.md); the polish's own gates still apply. For a PR from a fork, run
   none of its code locally: capture its hosted preview deployment, or say in the description that
   captures were unavailable and why.
 
@@ -112,7 +113,7 @@ Then name each check still pending in `verification.not_verified`.
 
 Build the content with the keys the Explain phase of `shaka workflow` lists:
 
-- Supply `checkpoint.head` as the full head on every write, and omit `wip`, since the finish does
+- Supply `checkpoint.head` as the full head on every write, and omit `wip`, since the polish does
   not own the PR.
 - Summarize `hosted_checks` in one to three `verification.checks`, such as each failure by name and
   link and the count of passes. With a `total` of zero, one of the checks says `shaka finish`
@@ -128,18 +129,18 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
     matching commit alone does not establish that for a dirty checkout). Include current checks in
     the same one to three `verification.checks` (sanitized, noting when the PR adds no lasting
     test), and qualify earlier, dirty, or pushed-over results in `verification.not_verified`.
-- Report only Finish usage by following [usage reporting](usage-reporting.md) with
+- Report only polish usage by following [usage reporting](usage-reporting.md) with
   `--commit FULL_HEAD_SHA --contribution integration --format json`. In a shared chat, select each
-  Finish turn with `--turn ID`, not `--since-time`, which can count late responses from earlier
-  turns. In a chat used only for this Finish, pass `--all-turns`, or follow [usage
+  polish turn with `--turn ID`, not `--since-time`, which can count late responses from earlier
+  turns. In a chat used only for this polish, pass `--all-turns`, or follow [usage
   selection](usage-reporting.md#select-the-work-being-reported) when the host requires another
   selector.
-- When you cannot select the Finish turns alone, because the ID is unknown, `usage` refuses it, or
+- When you cannot select the polish turns alone, because the ID is unknown, `usage` refuses it, or
   one turn also wrote the PR, create an empty file outside the checkout and run `usage --commit
   FULL_HEAD_SHA --contribution integration --format json --file EMPTY_FILE` with no other source or
   turn selector. Add `--host NAME` when `usage` supports your tool. Publish the `UNKNOWN` record it
-  prints, name the gap in `verification.not_verified`, and continue the Finish.
-- Put only this Finish's records in `usage.records`; `description` carries valid earlier ones on a
+  prints, name the gap in `verification.not_verified`, and continue the polish.
+- Put only this polish's records in `usage.records`; `description` carries valid earlier ones on a
   same-repository PR. On a fork PR, or when no valid implementation record is carried, mark
   implementation usage unavailable in `verification.not_verified`.
 - Leave sections another workflow wrote, such as a `## Council review` table, outside Shaka's
@@ -147,7 +148,7 @@ Build the content with the keys the Explain phase of `shaka workflow` lists:
 
 Publish `description` with `--root DIR --ref TRUSTED_SHA` and no result flags, so it adds no local
 validation evidence. When it returns `pr_evidence_guide`, gather what the guide asks for that a
-finish produces, name the rest as unverified, and publish again.
+polish produces, name the rest as unverified, and publish again.
 
 ## Publish the checkpoint
 
@@ -157,14 +158,14 @@ approver with write access to apply the pending labels after the current push. W
 
 - If a ready checkpoint already covers this head, publish a blocked checkpoint to withdraw the
   recommendation. Tell the maintainer that this makes the PR a draft. After QA is verified, the
-  maintainer marks it ready and clears the same-head warning before Finish can recommend Merge.
-- Otherwise, leave the PR's draft state as it is and repeat Finish after QA is verified.
+  maintainer marks it ready and clears the same-head warning before a polish can recommend Merge.
+- Otherwise, leave the PR's draft state as it is and repeat the polish after QA is verified.
 
 Run the [checkpoint](post-implementation-validation.md) with the description content and `--base`
 set to the plan's `merge_base`. When settings set
 `project_guidance.merge_readiness`, read it with `guidance merge_readiness --root DIR --ref
 TRUSTED_SHA`. List each requirement and its status in `checkpoint.evidence`, naming those the
-finish did not check as unverified; an unmet requirement blocks a Merge recommendation. When review
+polish did not check as unverified; an unmet requirement blocks a Merge recommendation. When review
 ran, list each of its open findings in `checkpoint.evidence` too, and weigh them before choosing the
 disposition.
 
