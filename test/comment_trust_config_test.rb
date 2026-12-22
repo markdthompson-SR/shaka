@@ -204,9 +204,10 @@ class CommentTrustConfigDuplicateKeyTest < Minitest::Test
     end
   end
 
+  # 500 levels is over Shaka's limit of 100 and under the parser's limit of about 1,000 in libyaml 0.2.7.
   def test_deep_nesting_is_refused_without_a_stack_overflow
     with_machine(nil) do |path|
-      github = client(blob("trusted_users: #{'[' * 3000}#{']' * 3000}\n"))
+      github = client(blob("trusted_users: #{'[' * 500}#{']' * 500}\n"))
       error = assert_raises(Shaka::Error) do
         Shaka::PublicComments::TrustConfig.new(github, machine_path: path).load(base_oid: HEAD)
       end

@@ -73,14 +73,24 @@ class RepositoryConfigMergeKeyTest < Minitest::Test
   end
 
   # Deep nesting would overflow Ruby's stack in Psych (issue #1354); the refusal names the file instead.
+  # 500 levels is over Shaka's limit of 100 and under the parser's limit of about 1,000 in libyaml 0.2.7.
   def test_rejects_deep_nesting_with_a_shaka_error
+    assert_includes deep_nesting_error(500).message, '.agents/shaka/config.yml nests deeper than'
+  end
+
+  # The depth reported in issue #1354. The libyaml version decides whether the parser or Shaka refuses it.
+  def test_rejects_nesting_deep_enough_to_overflow_the_stack
+    assert_includes deep_nesting_error(3000).message, '.agents/shaka/config.yml'
+  end
+
+  private
+
+  def deep_nesting_error(depth)
     with_repository do |root|
       path = File.join(root, '.agents/shaka/config.yml')
-      File.write(path, "#{File.read(path)}deep: #{'[' * 3000}#{']' * 3000}\n")
+      File.write(path, "#{File.read(path)}deep: #{'[' * depth}#{']' * depth}\n")
 
-      error = assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }
-
-      assert_includes error.message, '.agents/shaka/config.yml nests deeper than'
+      assert_raises(Shaka::Error) { Shaka::RepositoryConfig.load(root:) }
     end
   end
 end
