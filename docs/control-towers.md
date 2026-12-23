@@ -130,6 +130,18 @@ Prepare a Shaka prompt for that task with Ask
 See [merge policies](working-with-shaka.md#choose-a-merge-policy) for Ask and `auto`.
 Setting up towers or starting a batch does not authorize a deployment.
 
+## Take over a stopped PR
+
+Tell the RCT that the previous chat has stopped:
+
+```text
+The chat working on PR #123 has stopped. Take over the PR
+```
+
+The RCT offers a fresh chat, or gives you a prompt to start one. That chat becomes the
+PR's owner, and the RCT follows its progress. Keep the previous chat stopped so two
+chats don't change the same branch.
+
 ## Follow the work
 
 ```text

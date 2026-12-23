@@ -167,6 +167,26 @@ then give Shaka the PR:
 The agent checks the current state and explains what remains. It records the
 handover on the PR and rechecks merge authority before continuing.
 
+In T3 Code, Shaka can read Tstack’s optional
+[`takeover` skill](https://github.com/t3dotgg/tstack/tree/main/skills/takeover)
+as guidance for recovering the goal and crediting contributors. Shaka handles
+delivery on the existing PR. Give it the previous thread if you want it to
+recover corrections.
+
+```text
+/shaka The previous author has handed off. Take over in place and leave merging to me
+https://github.com/OWNER/REPO/pull/N
+```
+
+In T3 Code, if you know only the branch, ask Shaka to find the PR.
+
+```text
+/shaka The previous owner has stopped. Find the PR for branch fix/export and take it over in place
+```
+
+If this chat opened the PR through another workflow and you want Shaka to
+check it and hand it back, [use Finish](#finish-your-own-pr-from-another-workflow).
+
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it
 continues, and it never pushes over commits it hasn't seen.
@@ -174,6 +194,25 @@ continues, and it never pushes over commits it hasn't seen.
 Before a PR exists, return to the original chat and checkout. An issue's start
 comment may identify the machine holding the work. See
 [interrupted work](expected-experience.md#resume-or-change-your-checkout) for recovery limits.
+
+### Catch up on an old T3 Code chat
+
+Return to a T3 Code chat you left a while ago and ask where things stand:
+
+```text
+/shaka Report only. Where do things stand on https://github.com/OWNER/REPO/pull/N
+```
+
+Suppose the chat's last message asks you to merge, but a teammate merged the PR
+yesterday. The agent tells you it merged, points out a commit you never pushed,
+and suggests one next step. You get the report in chat, and nothing changes.
+Tell the agent to continue, or name what to close or clean up.
+
+If you have Tstack's optional
+[`catch-up` skill](https://github.com/t3dotgg/tstack/tree/main/skills/catch-up),
+the words "catch up" or "catch me up" can start it, even after `/shaka`. That
+skill may close your PRs, rewrite their branches and settle the chat without
+asking again.
 
 ## Choose the outcome you need
 
@@ -268,6 +307,21 @@ same-repository PR and marking implementation usage unavailable otherwise). If y
 report polish usage on its own, Shaka still polishes the PR and the description names the gap. See
 [requiring a Shaka checkpoint before merge](settings.md#require-a-shaka-checkpoint-before-merge) for what
 the `shaka/evidence` check verifies.
+
+### Reassess a stale PR in T3 Code
+
+In the T3 chat that owns your Shaka PR, you can ask for Tstack’s optional
+[`modernize`](https://github.com/t3dotgg/tstack/tree/main/skills/modernize) assessment.
+
+```text
+/shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
+```
+
+A clean rebase can bring back code your team deliberately removed. If the base
+already solves the problem, the agent shows you where and leaves the PR open.
+If the goal still matters but the design needs to change, you get a proposed
+rewrite. The assessment leaves the branch untouched. If you later ask Shaka to
+rebase it, the agent compares the old and new patches before rechecking the PR.
 
 ### Review documentation together
 
@@ -464,6 +518,19 @@ The harness has to run without a person wherever those scripts run, including CI
 runs them. One that waits for a sign-in code, for example, can't be part of validation;
 keep reporting those runs in **Companion skill results**.
 
+### Draft a PR with Tstack in T3 Code
+
+If your provider has Tstack's [`file-pr` skill](https://github.com/t3dotgg/tstack/tree/main/skills/file-pr),
+try this in T3 Code.
+
+```text
+Use Shaka to fix the missing header in CSV exports. Use file-pr to draft the PR
+```
+
+Your agent can title the PR “Keep column names in CSV exports” and open
+the summary with “CSV exports no longer omit column names.” Shaka publishes
+the PR with verification results and preserves notes outside its section.
+
 ### Pair T3 Code's review council with Shaka
 
 In T3 Code, the separate `/council` companion skill runs parallel delegates across
@@ -473,6 +540,21 @@ before Shaka's adversarial review (except when breaking a tie between Shaka revi
 so you do not invalidate a reviewed commit, or polish a council-reviewed PR with
 `/shaka polish`. See [Use T3 Code's review council with Shaka](t3-review-council.md)
 for prompts, privacy boundaries, and tradeoffs.
+
+### Follow up on Tstack sol-loop findings in T3 Code
+
+A later [`sol-loop` review](https://github.com/t3dotgg/tstack/tree/main/skills/sol-loop)
+may cover only the latest edits. Give Shaka the earlier findings too.
+
+```text
+Use Shaka to finish https://github.com/OWNER/REPO/pull/N with review
+Sol-loop flagged S1 (missing CSV header) and S2 (empty exports fail) on abc1234.
+Round two approved the header fix on def5678. We still disagree about S2.
+Check both on the current commit
+```
+
+Your agent checks what the PR now does and explains any open disagreement.
+You can share the findings without installing the skill or starting another round.
 
 ## Review a session for improvements
 

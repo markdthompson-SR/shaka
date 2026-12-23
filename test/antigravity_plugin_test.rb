@@ -176,6 +176,16 @@ module AntigravityPluginTestAssertions
     File.write(record, JSON.generate(JSON.parse(File.read(record)).merge('directory' => File.realpath(legacy))))
     legacy
   end
+
+  def assert_retired_checkout_clears_after_removal(legacy, source)
+    post = Shaka::Install::Status.new(source:, home: @home).call
+    assert_equal %w[B12 attention], post.values_at('state', 'severity')
+    assert post.dig('inventory', 'antigravity_plugin', 'retired_checkout')
+    assert_includes Shaka::Install::StatusText.render(post), 'retired checkout with plugin.json'
+    FileUtils.rm_rf(legacy)
+    clean = Shaka::Install::Status.new(source:, home: @home).call
+    assert_equal ['ok', nil], [clean['severity'], clean.dig('inventory', 'antigravity_plugin')]
+  end
 end
 
 class AntigravityPluginManifestTest < Minitest::Test
@@ -357,14 +367,19 @@ class AntigravityPluginSafetyTest < Minitest::Test
   end
 
   def assert_null_config_degrades_both(plugin, home)
-    ['{"plugins":null}', '{"plugins":{"shaka":null}}'].each do |json|
+    ['null', '{"plugins":null}', '{"plugins":{"shaka":null}}'].each do |json|
       File.write(File.join(home, '.gemini/config/config.json'), json)
-      report = Shaka::Install::Status.new(source: plugin, home:).call
-      assert_equal %w[B12 attention], report.values_at('state', 'severity')
-      assert_includes Shaka::Install::StatusText.render(report), 'enablement unknown'
-      assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
-      assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'could not be read'
+      assert_invalid_config_degrades(plugin, home)
     end
+  end
+
+  def assert_invalid_config_degrades(plugin, home)
+    report = Shaka::Install::Status.new(source: plugin, home:).call
+    assert_equal %w[B12 attention], report.values_at('state', 'severity')
+    assert_includes Shaka::Install::StatusText.render(report), 'enablement unknown'
+    assert_raises(ArgumentError) { verify_plugin(plugin, home) }
+    assert_equal 'degraded', Shaka::Doctor::CompanionSkills.new(home:).call[:status]
+    assert_includes Shaka::Install::AntigravityPlugin.coexistence_note(home:), 'could not be read'
   end
 
   def assert_unreadable_config_degrades(plugin, home)
@@ -479,9 +494,7 @@ class AntigravityPluginCoexistenceTest < Minitest::Test
     assert_includes report['next_command'], '--take-over'
     out, status = Open3.capture2e(plugin_env(@home), 'sh', '-c', report['next_command'])
     assert_predicate status, :success?, out
-    post = status_report(File.join(@home, '.local/share/shaka/source'))
-    assert_equal 'ok', post['severity']
-    assert_nil post.dig('inventory', 'antigravity_plugin')
+    assert_retired_checkout_clears_after_removal(legacy, File.join(@home, '.local/share/shaka/source'))
   end
 
   def companion_status = Shaka::Doctor::CompanionSkills.new(home: @home).call[:status]

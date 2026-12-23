@@ -41,4 +41,15 @@ class ChangedTestsRepositoryTest < Minitest::Test
     # Library files name the page only in links, so the selection stays a small share of the suite.
     assert_operator selected.size, :<, Dir.glob('test/**/*_test.rb', base: ROOT).size / 4
   end
+
+  def test_this_repository_traces_the_docs_checker_but_not_the_installer
+    selector = ChangedTests.new(ROOT)
+    selected = selector.tests_for([%w[M bin/check-docs-navigation]])
+
+    assert_includes selected, 'test/docs_links_test.rb'
+    assert_includes selected, 'test/validate_workflow_test.rb'
+    refute_includes selected, 'test/install_workflow_test.rb'
+    # The packaged helper starts the installer, so tests can run it without naming it.
+    assert_nil selector.tests_for([%w[M bin/install]])
+  end
 end

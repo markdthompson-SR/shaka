@@ -335,7 +335,7 @@ class DocsSidebarInventoryTest < Minitest::Test
     dirty = check({ 'docsSidebar' => ['expected-experience'] }, '# Guide', files) do |root|
       delete_tracked_manifest(root)
       File.unlink(File.join(root, 'docs/sidebars.json'))
-      clean = Open3.capture3('ruby', File.expand_path('../bin/check-docs-navigation', __dir__), File.join(root, 'docs'))
+      clean = run_docs_check(File.join(root, 'docs'))
       File.write(File.join(root, 'docs/sidebars.json'), '{"docsSidebar":["expected-experience"]}')
     end
     [dirty, clean].each { |result| assert_missing_manifest(result) }

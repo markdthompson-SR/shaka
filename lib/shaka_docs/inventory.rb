@@ -7,6 +7,16 @@ module ShakaDocs
   module Inventory
     module_function
 
+    # Caches read-only git ls-files output for one check run (assumes no git index mutation while
+    # active) so repeated inventory queries avoid redundant spawns, restoring prior state in ensure.
+    def with_cache
+      previous = Thread.current[:shaka_docs_inventory_cache]
+      Thread.current[:shaka_docs_inventory_cache] = {}
+      yield
+    ensure
+      Thread.current[:shaka_docs_inventory_cache] = previous
+    end
+
     def paths(repository)
       listed = if git?(repository)
                  require_full_checkout(repository)
@@ -78,9 +88,14 @@ module ShakaDocs
     def git?(repository) = File.exist?(File.join(repository, '.git'))
 
     def git_output(repository, *options)
+      cache = Thread.current[:shaka_docs_inventory_cache]
+      key = [repository, options]
+      return cache[key] if cache&.key?(key)
+
       output, error, status = Open3.capture3('git', '-C', repository, 'ls-files', *options, '-z')
       raise ArgumentError, "Cannot inventory documentation: #{error}" unless status.success?
 
+      cache[key] = output if cache
       output
     end
   end

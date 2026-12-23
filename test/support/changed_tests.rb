@@ -19,11 +19,15 @@ class ChangedTests
   SOURCE_READERS = %w[test/configuration_boundary_test.rb test/install_refusal_wording_test.rb
                       test/rendering_preview_guard_test.rb test/rendering_preview_head_test.rb
                       test/rendering_preview_test.rb test/evidence_relevant_code_test.rb].freeze
+  # Only validation scripts start this checker, and tests that run them name it, so edits to it are
+  # traced like Ruby files. The packaged helper starts bin/install, so edits there run the whole suite.
+  DOCS_CHECK = 'bin/check-docs-navigation'
   # Text in a test or its support files that shows it starts an entry point in a child process.
   ENTRY_POINTS = {
     'skills/shaka/scripts/shaka.rb' => %r{shaka_command|SHAKA_COMMAND|scripts/shaka|scripts', 'shaka'},
     'bin/install' => %r{bin/install|'bin', 'install'},
     'bin/canary' => %r{bin/canary},
+    DOCS_CHECK => /check-docs-navigation/,
     'bin/report-instruction-growth' => /report-instruction-growth/
   }.freeze
   DATA = /\.(?:md|ya?ml|json)\z/
@@ -76,7 +80,7 @@ class ChangedTests
   end
 
   def tests_for_path(status, path, base)
-    return data_readers(path) if !path.end_with?('.rb') || path.start_with?(FIGURES)
+    return data_readers(path) if !(path.end_with?('.rb') || path == DOCS_CHECK) || path.start_with?(FIGURES)
     return code_readers(path) unless status == 'D'
 
     base && deleted_readers(path, base)

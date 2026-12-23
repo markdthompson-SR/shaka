@@ -16,23 +16,44 @@ module Shaka
       end
 
       def also_found(report)
-        others = report['findings'].reject { |item| item['id'] == report['state'] }
+        others = report['findings'].reject do |item|
+          item['id'] == report['state'] && item['location'] == report['location']
+        end
         return [] if others.empty?
 
-        ['', 'Also found:', *others.map { |item| "  #{item['id']} #{item['location']}: #{item['detail']}" }]
+        retired = retired_paths(report['inventory'])
+        ['', 'Also found:', *others.map { |item| also_found_line(item, retired) }]
+      end
+
+      def also_found_line(item, retired)
+        line = "  #{item['id']} #{item['location']}: #{item['detail']}"
+        return line unless retired.include?(item['location']) && item['decision']
+
+        "#{line}. #{item['decision']}"
+      end
+
+      def retired_paths(inventory)
+        entries = [inventory['antigravity_plugin'], *inventory['retired_antigravity_checkouts']].compact
+        entries.select { |entry| entry['retired_checkout'] }.map { |entry| entry['path'] }
       end
 
       def inventory(data)
-        lines = data['checkouts'].map { |entry| checkout(entry) }
-        lines += data['links'].map { |link| "  link #{link['path']} -> #{link['target']}" }
-        lines << antigravity_plugin(data['antigravity_plugin']) if data['antigravity_plugin']
-        lines += data['trials'].map { |path| "  trial #{path}" }
+        lines = data['checkouts'].map { |entry| checkout(entry) } +
+                data['links'].map { |link| "  link #{link['path']} -> #{link['target']}" } +
+                plugin_inventory(data) +
+                data['trials'].map { |path| "  trial #{path}" }
         lines.empty? ? ['  nothing found'] : lines
+      end
+
+      def plugin_inventory(data)
+        entries = [data['antigravity_plugin'], *data['retired_antigravity_checkouts']].compact
+        entries.map { |entry| antigravity_plugin(entry) }
       end
 
       def antigravity_plugin(entry)
         state = { true => 'enabled', false => 'disabled' }.fetch(entry['enabled'], 'enablement unknown')
-        "  antigravity plugin #{entry['path']} (#{entry['version'] || 'version unknown'}, #{state})"
+        label = entry['retired_checkout'] ? 'retired checkout with plugin.json' : 'antigravity plugin'
+        "  #{label} #{entry['path']} (#{entry['version'] || 'version unknown'}, #{state})"
       end
 
       def checkout(entry)

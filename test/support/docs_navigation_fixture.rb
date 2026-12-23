@@ -1,12 +1,20 @@
 # frozen_string_literal: true
 
 require_relative '../test_helper'
+require_relative 'git_template_fixture'
+require_relative '../../lib/shaka_docs/navigation_check'
 require 'json'
+require 'stringio'
 require 'tmpdir'
 require 'fileutils'
 require 'open3'
 
 module DocsNavigationFixture
+  # Matches Process::Status#success? for in-process runs of ShakaDocs::NavigationCheck.
+  Result = Data.define(:exitstatus) do
+    def success? = exitstatus.zero?
+  end
+
   # Repository-local variables reported by git rev-parse --local-env-vars; keep global config.
   GIT_ROUTING = %w[GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_CONFIG GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT
                    GIT_OBJECT_DIRECTORY GIT_DIR GIT_WORK_TREE GIT_IMPLICIT_WORK_TREE GIT_GRAFT_FILE
@@ -18,11 +26,17 @@ module DocsNavigationFixture
     Dir.mktmpdir do |repository|
       prepare_fixture(repository, sidebar, page, files)
       yield repository if block_given?
-      Open3.capture3('ruby', File.expand_path('../../bin/check-docs-navigation', __dir__),
-                     File.join(repository, 'docs'))
+      run_docs_check(File.join(repository, 'docs'))
     end
   ensure
     saved.each { |name, value| ENV[name] = value }
+  end
+
+  def run_docs_check(docs)
+    out = StringIO.new
+    err = StringIO.new
+    status = ShakaDocs::NavigationCheck.run(docs, out:, err:)
+    [out.string, err.string, Result.new(exitstatus: status)]
   end
 
   def create_symlink(target, path)
@@ -37,9 +51,15 @@ module DocsNavigationFixture
       FileUtils.mkdir_p(File.dirname(File.join(repository, path)))
       File.write(File.join(repository, path), text)
     end
-    system('git', 'init', '-q', repository, exception: true)
+    init_fixture_git(repository)
+  end
+
+  def init_fixture_git(repository)
+    template = GitTemplateFixture.fetch(:empty_git_repo) { |dir| GitTemplateFixture.run_git(nil, 'init', '-q', dir) }
+    FileUtils.cp_r(File.join(template, '.git'), File.join(repository, '.git'))
     raise 'Fixture Git directory was not created' unless File.directory?(File.join(repository, '.git'))
   end
+
   SETTINGS = <<~MARKDOWN
     # Settings
     ## Add a second reviewer

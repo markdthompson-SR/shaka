@@ -130,7 +130,9 @@ module Shaka
       module_function
 
       def verify_no_install_records!(root)
-        FORBIDDEN_INSTALL_RECORDS.each do |rel|
+        records = FORBIDDEN_INSTALL_RECORDS + AntigravityLegacyCheckout.retired_record_paths(root)
+                                                                       .map { |p| ".git/#{File.basename(p)}" }
+        records.each do |rel|
           full = File.join(root, rel)
           next unless File.exist?(full) || File.symlink?(full)
 
@@ -140,15 +142,35 @@ module Shaka
       end
 
       def summary(home: Dir.home)
-        return unless AntigravityPlugin.present?(home:)
-
         root = AntigravityPlugin.path(home:)
+        return native_summary(root, home:) if AntigravityPlugin.present?(home:)
+        return retired_summary(root, home:) if AntigravityPlugin.retired_legacy_checkout_with_manifest?(root)
+
+        nil
+      end
+
+      def retired_plugin_checkouts(home: Dir.home)
+        AntigravityPlugin.retired_plugin_checkout_paths(home:, exclude_canonical: true).map do |root|
+          retired_summary(root, home:)
+        end
+      end
+
+      def native_summary(root, home:)
         manifest = read_manifest(root)
         state = AntigravityPlugin.config_state(home:)
         status = check(root, home:)
         { 'path' => resolved_or_self(root), 'version' => manifest&.fetch('version', nil),
           'enabled' => state['enabled'], 'disabled_by' => state['disabled_by'], 'config_error' => state['error'],
           'error' => status[:error], 'unsafe' => status[:unsafe], 'unsafe_step' => status[:unsafe_step] }
+      end
+
+      def retired_summary(root, home:)
+        state = AntigravityPluginDiscovery.plugin_state(root, name: File.basename(root), home:)
+        version = state['manifest']&.fetch('version', nil)
+        version = nil unless version.is_a?(String) && version.match?(AntigravityPlugin::VERSION_PATTERN)
+        { 'path' => resolved_or_self(root), 'version' => version,
+          'enabled' => state['enabled'], 'disabled_by' => state['disabled_by'], 'config_error' => state['error'],
+          'manifest_error' => state['manifest_error'], 'retired_checkout' => true }
       end
 
       def check(root, home: Dir.home)

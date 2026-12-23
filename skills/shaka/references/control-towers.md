@@ -208,8 +208,12 @@ in that thread again.
 
 The RCT can be the delivery owner for one bounded task. If a separate task
 already owns the work, continue there; the RCT follows its result instead of
-also editing or merging its PR. Transfer ownership explicitly before taking over.
-An idle icon, an old comment, or a title is not proof that work is abandoned.
+also editing or merging its PR. When asked to take over an open PR, stay the
+coordinator. Once the maintainer says the previous owner has stopped, have a fresh
+chat run Shaka's `take over PR_URL`: start it through this host's delivery steps
+below or, where there are none, give the maintainer that prompt. Then follow the
+result. An idle icon, an old comment, or a title is not proof that work is
+abandoned.
 
 Keep requirements in their original issue or tracker and delivery evidence on
 GitHub. A private portfolio page may link to them; do not copy private priorities,

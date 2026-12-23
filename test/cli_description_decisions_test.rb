@@ -3,6 +3,7 @@
 require_relative 'test_helper'
 require_relative 'repository_fixture'
 require_relative 'cli_opening_check_fakes'
+require_relative 'support/in_process_cli'
 require 'json'
 require 'shaka/publication/merge_warning_region'
 
@@ -13,8 +14,8 @@ module CliDescriptionDecisionsRun
     content = File.join(dir, 'content.json')
     File.write(content, JSON.generate(description_content))
     options = ['--root', root, '--content-file', content, '--ref', ref]
-    Open3.capture3({ 'PATH' => FakeCommand.path(dir), 'HOME' => dir }.merge(env),
-                   *self.class::COMMAND, 'description', 'owner/repo', '1', *options)
+    InProcessCli.run('description', 'owner/repo', '1', *options,
+                     env: { 'PATH' => FakeCommand.path(dir), 'HOME' => dir }.merge(env))
   end
 
   def assert_decisions_cleared(dir, root, env)

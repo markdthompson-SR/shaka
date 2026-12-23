@@ -72,6 +72,21 @@ Shaka leaves your `## Council review` section intact outside its managed markers
 [Polish a teammate's PR](working-with-shaka.md#polish-a-teammates-pr) for what a polish
 checks and publishes.
 
+#### Pass along findings that the scores leave out
+
+The score table alone can't tell Shaka which bugs the reviewers found.
+Include the findings and reviewed commit in your Finish request or your
+initial task for Shaka in T3. For example, you could add the following.
+
+```text
+The council reviewed abc1234. We fixed duplicate emails on double-click.
+Reviewers disagreed about whether retries can still send two emails.
+Check both on the current commit
+```
+
+Shaka summarizes the evidence and any open questions in the PR description.
+You can use the feedback without running another council round.
+
 ### 2. Use `/council` on a plan or as a tie-breaker
 
 To stress-test a risky design before writing code, start with Shaka's planning-only

@@ -72,6 +72,9 @@ prompts, credentials, and private links, as the Explain phase requires), set `co
 when the user confirmed it here (otherwise `confirmed: false`), and omit items you directly
 recovered from this chat from the unavailable list.
 
+If the PR or chat includes a Tstack `council` review or a `sol-loop` request
+or result, [check the findings](t3-review-findings.md) before deciding what to fix or report.
+
 ## Fix or report
 
 Fix only a failing hosted check or a defect the polish demonstrated, within the PR's scope, before

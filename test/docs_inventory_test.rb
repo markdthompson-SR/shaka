@@ -450,7 +450,7 @@ class DocsSparseCheckoutTest < Minitest::Test
   end
 
   def run_checker(root)
-    Open3.capture3('ruby', File.expand_path('../bin/check-docs-navigation', __dir__), File.join(root, 'docs'))
+    run_docs_check(File.join(root, 'docs'))
   end
 
   def assert_full_rejection(result)

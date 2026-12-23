@@ -139,6 +139,19 @@ sessions, `agy` runs with a separate `GEMINI_HOME` directory that does not load
 1.5.20 rejects `~` in `skills.json` (use an absolute path if you add a directory
 there).
 
+If your provider has Tstack's [`babysit-pr` skill](https://github.com/t3dotgg/tstack/tree/main/skills/babysit-pr),
+try this in the thread that owns your PR.
+
+```text
+Use Shaka with babysit-pr to watch this PR. Report failures and open review findings without changing the PR
+```
+
+Shaka tells your agent to check failures and review findings against the
+latest commit. For example, if a test failed before your last push, the
+agent should check the new run before recommending a retry. If T3 requires
+a watch, Shaka directs the agent to reuse it across pushes. You still
+decide whether to authorize fixes or replies.
+
 Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
 open **WIP Details** and read **Next action** to see who should act next.
 Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
@@ -148,6 +161,20 @@ Shaka uses manual follow-up in T3 Code. Check GitHub for new feedback.
 When the PR is labeled `awaiting-resume`, paste the prompt from **Next action**
 into the original thread. For later feedback, use the resume prompt in the
 agent’s handoff message.
+
+### Write review replies with Tstack
+
+If your T3 Code provider has Tstack’s optional
+[`leaving-pr-comments` skill](https://github.com/t3dotgg/tstack/tree/main/skills/leaving-pr-comments),
+try this in the thread that owns your PR.
+
+```text
+Use Shaka and leaving-pr-comments to answer the review feedback on this PR. Cite the checks you ran and leave the threads open for me
+```
+
+Your agent uses Tstack’s writing advice and signs each reply once with
+Shaka’s identity line. It checks that GitHub posted the reply before treating
+the comment as answered.
 
 ## Keep Claude Code from stopping with PR work owed
 
