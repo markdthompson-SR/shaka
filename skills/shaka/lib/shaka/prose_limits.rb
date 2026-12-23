@@ -5,13 +5,14 @@
 
 require_relative 'defaults'
 require_relative 'error'
+require_relative 'repository_config/prose_limits_schema'
 require_relative 'supplied_prose'
 require_relative 'visible_prose'
 
 module Shaka
   # Keeps visible prose short enough that the reader reviews the code instead of reading about it.
   class ProseLimits
-    DEFAULTS = Defaults.fetch('prose_limits')
+    DEFAULTS = RepositoryConfig::ProseLimitsSchema::DEFAULTS
     # Room for a short summary however small the change is.
     BASE_WORDS = 150
     QUOTED_WORDS = 8
@@ -20,16 +21,7 @@ module Shaka
              'and link to the code instead of retelling it. Each labeled field renders on its own line, ' \
              'so after trimming, check that every field still makes sense without its neighbors.'
 
-    def self.validate!(limits)
-      raise Error, 'prose_limits must be a mapping' unless limits.is_a?(Hash) && limits.keys.all?(String)
-
-      unknown = limits.keys - DEFAULTS.keys
-      raise Error, "unknown prose_limits key: #{unknown.first}" unless unknown.empty?
-
-      limits.each do |key, value|
-        raise Error, "prose_limits.#{key} must be a positive integer" unless value.is_a?(Integer) && value.positive?
-      end
-    end
+    def self.validate!(limits) = RepositoryConfig::ProseLimitsSchema.validate!(limits)
 
     # Uses established private settings or trusted team settings, never a tracked candidate fallback.
     def self.from_ref(root:, ref:)

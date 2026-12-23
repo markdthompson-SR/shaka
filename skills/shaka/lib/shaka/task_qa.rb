@@ -4,12 +4,13 @@ require_relative 'attention'
 require_relative 'configuration'
 require_relative 'defaults'
 require_relative 'error'
+require_relative 'labels'
 require_relative 'merge_hold'
 
 module Shaka
   # Stores the task's decision in the base repository, where applying PR labels grants no write access.
   class TaskQa
-    ISSUE_LABEL = 'qa-required'
+    ISSUE_LABEL = Labels::QA_REQUIRED
     DEFAULT_APPROVALS = Defaults.fetch('runtime', 'qa_approval_labels')
     COMMIT = /\A[0-9a-f]{40}\z/
 

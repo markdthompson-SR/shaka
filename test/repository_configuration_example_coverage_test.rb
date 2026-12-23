@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require 'shaka/prose_limits'
 require 'shaka/repository_config'
 
 # The repository contract names every setting, so readers can browse them all in one file.

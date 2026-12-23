@@ -2,7 +2,9 @@
 
 require_relative 'test_helper'
 require 'shaka/defaults'
+require 'shaka/prose_limits'
 require 'shaka/repository_config'
+require 'shaka/task_qa'
 require 'shaka/ci_review_wait'
 require 'shaka/claim'
 require 'shaka/pr_watch'

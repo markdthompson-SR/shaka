@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'test_helper'
+require_relative 'support/script_command'
 require 'fileutils'
 require 'json'
 require 'shellwords'

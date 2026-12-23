@@ -2,7 +2,6 @@
 
 require_relative '../branch_name'
 require_relative '../error'
-require_relative '../prose_limits'
 require_relative '../repo_prefix'
 require_relative '../review_prompt'
 require_relative '../review_coverage'
@@ -12,6 +11,7 @@ require_relative 'merge_schema'
 require_relative 'opening_schema'
 require_relative 'pr_description_schema'
 require_relative 'project_guidance_schema'
+require_relative 'prose_limits_schema'
 require_relative 'high_risk_areas_schema'
 require_relative 'wip_schema'
 require_relative 'excluded_paths'
@@ -54,7 +54,7 @@ module Shaka
         ProjectGuidanceSchema.new(project_guidance).validate if @data.key?(ProjectGuidanceSchema::KEY)
         validate_review
         validate_merge
-        ProseLimits.validate!(@data['prose_limits']) if @data.key?('prose_limits')
+        ProseLimitsSchema.validate!(@data['prose_limits']) if @data.key?('prose_limits')
       end
 
       def opening_check

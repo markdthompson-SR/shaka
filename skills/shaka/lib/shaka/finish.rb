@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'error'
+require_relative 'labels'
 require_relative 'handoff/wip_note'
 require_relative 'publication/managed_region'
 require_relative 'publication/merge_warning_region'
@@ -15,7 +16,7 @@ module Shaka
     # hosted checks a finish reports and rereads leave it out: it is neither a failure to fix nor a change.
     EVIDENCE_CONTEXT = 'shaka/evidence'
 
-    LABEL = 'ready-for-shaka'
+    LABEL = Labels::FINISH
     # A finish starts from another harness, so these stay unavailable instead of guessed.
     UNAVAILABLE = ['original request', 'task timing', "author's model, effort, and usage"].freeze
     # The author names the branch, and it reaches Git's config keys and command lines, so only a plain name passes.

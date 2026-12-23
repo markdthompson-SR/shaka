@@ -6,11 +6,11 @@ require_relative 'error'
 require_relative 'ci_review_wait'
 require_relative 'merge_hold'
 require_relative 'merge_limits'
-require_relative 'prose_limits'
 require_relative 'configuration/paths'
 require_relative 'configuration/layout'
 require_relative 'configuration/personal_settings'
 require_relative 'repository_config/duplicate_keys'
+require_relative 'repository_config/prose_limits_schema'
 require_relative 'repository_config/schema'
 require_relative 'repository_config/walkthrough_schema'
 require_relative 'repository_config/prompt_files'
@@ -135,7 +135,7 @@ module Shaka
     def assign_presentation
       @pr_description = DEFAULT_PR_DESCRIPTION.merge(@data.fetch('pr_description', {})
                                                        .except('opening_check'))
-      @prose_limits = ProseLimits.new(@data.fetch('prose_limits', {})).to_h
+      @prose_limits = ProseLimitsSchema.resolve(@data.fetch('prose_limits', {}))
       @project_guidance = ProjectGuidanceSchema.resolve(@data)
     end
 
