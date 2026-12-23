@@ -162,6 +162,20 @@ When the PR is labeled `awaiting-resume`, paste the prompt from **Next action**
 into the original thread. For later feedback, use the resume prompt in the
 agent’s handoff message.
 
+### Write review replies with Tstack
+
+If your T3 Code provider has Tstack’s optional
+[`leaving-pr-comments` skill](https://github.com/t3dotgg/tstack/tree/main/skills/leaving-pr-comments),
+try this in the thread that owns your PR.
+
+```text
+Use Shaka and leaving-pr-comments to answer the review feedback on this PR. Cite the checks you ran and leave the threads open for me
+```
+
+Your agent uses Tstack’s writing advice and signs each reply once with
+Shaka’s identity line. It checks that GitHub posted the reply before treating
+the comment as answered.
+
 ## Keep Claude Code from stopping with PR work owed
 
 An agent sometimes ends its turn before it finishes a PR. The description then

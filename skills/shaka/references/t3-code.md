@@ -38,6 +38,19 @@ If a PR was created with `pull_request_create` or another writer,
 reconcile it with the local checkout and run `shaka branch accept --root DIR --head SHA`
 before continuing under Shaka.
 
+## Write PR comments with Tstack
+
+When Tstack’s `leaving-pr-comments` is active, use it only for comment prose.
+Shaka owns commits, PR descriptions and [feedback](continued-feedback.md#4-answer-each-new-request-once).
+Give `reply` the conclusion and evidence without Tstack’s note. Shaka signs
+the reply. Distinguish facts from judgment. Remove private details, including
+in quotes and attachments, before Markdown preview.
+
+Confirm `reply` succeeded with the posted reply’s `html_url`. If missing or
+uncertain, verify the URL, account, target, key and current answer through
+`comments --head SHA`. Retry with the same key and target only for a confirmed
+missing or stale answer. If inconclusive, report the uncertainty and leave the thread open.
+
 ## Watch the PR
 
 Use the workflow's full handoff command and attention rules, including QA and
