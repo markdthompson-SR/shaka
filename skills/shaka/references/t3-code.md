@@ -45,3 +45,6 @@ the configured CI review threshold. Omit `--woken-by` and use
 [manual follow-up](continued-feedback.md#when-automatic-follow-up-is-unavailable)
 in WIP Details and the reply. Skip `shaka pr watch` and optional
 `watch_pull_request` registration until cross-provider wake behavior is verified.
+
+When Tstack’s `babysit-pr` is active, apply [its scope, triage and host-required watch steps](t3-babysit-pr.md)
+before acting on branch or handoff results, including on every wake.

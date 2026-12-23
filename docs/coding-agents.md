@@ -139,6 +139,19 @@ sessions, `agy` runs with a separate `GEMINI_HOME` directory that does not load
 1.5.20 rejects `~` in `skills.json` (use an absolute path if you add a directory
 there).
 
+If your provider has Tstack's [`babysit-pr` skill](https://github.com/t3dotgg/tstack/tree/main/skills/babysit-pr),
+try this in the thread that owns your PR.
+
+```text
+Use Shaka with babysit-pr to watch this PR. Report failures and open review findings without changing the PR
+```
+
+Shaka tells your agent to check failures and review findings against the
+latest commit. For example, if a test failed before your last push, the
+agent should check the new run before recommending a retry. If T3 requires
+a watch, Shaka directs the agent to reuse it across pushes. You still
+decide whether to authorize fixes or replies.
+
 Find a PR in T3 Code by its linked thread when linking is available. On GitHub,
 open **WIP Details** and read **Next action** to see who should act next.
 Use the chat name to find the thread. **Chat link** stays `UNKNOWN` because
