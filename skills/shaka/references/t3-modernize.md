@@ -24,8 +24,8 @@ Stop before claiming work, changing the branch or writing to the PR, including W
   separately authorized update.
 
 For that separate update, resume Shaka’s full workflow, including its
-question and ownership rules. Standalone
-[Finish](finish-pr.md) never rewrites commits. Before updating and immediately
+question and ownership rules. A
+[polish](finish-pr.md) never rewrites commits. Before updating and immediately
 before the guarded push, compare the live PR head, target and base tip
 with the recorded revisions. Pause on unreadable refs.
 

@@ -75,7 +75,7 @@ checks and publishes.
 #### Pass along findings that the scores leave out
 
 The score table alone can't tell Shaka which bugs the reviewers found.
-Include the findings and reviewed commit in your Finish request or your
+Include the findings and reviewed commit in your `/shaka polish` request or your
 initial task for Shaka in T3. For example, you could add the following.
 
 ```text

@@ -72,7 +72,7 @@ module Shaka
 
       def self.reread_flags(flags, options)
         flags.on('--since PLAN', 'The saved plan to compare with or build on') { |value| options[:since] = value }
-        flags.on('--drafted', 'With --since: this finish published a blocked checkpoint since that plan') do
+        flags.on('--drafted', 'With --since: this polish published a blocked checkpoint since that plan') do
           options[:drafted] = true
         end
         flags.on('--push TIP', 'Push the inspected fix commits ending at TIP onto the PR branch') do |value|
@@ -113,7 +113,7 @@ module Shaka
         before = JSON.parse(File.read(path, encoding: 'UTF-8'))
         return before if before.is_a?(Hash) && before['url'] == plan['url']
 
-        raise Error, "#{path} is not a finish plan of #{plan['url']}."
+        raise Error, "#{path} is not a polish plan for #{plan['url']}."
       end
 
       def self.plan_with(options, runner)

@@ -18,7 +18,7 @@ Defer assessment until you verify the checkout matches the task's repository
 and target head. Leave claims unverified on a mismatch. Check every finding,
 even those marked fixed or omitted, against the verified commit's source
 (`git show SHA:path`) and evidence for that revision.
-In Finish, use hosted checks. Never run fork code
+When polishing a PR, use hosted checks. Never run fork code
 locally. Mark claims you cannot check as unverified. After a fix or push,
 recheck affected findings on the new head.
 

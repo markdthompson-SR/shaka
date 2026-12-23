@@ -128,7 +128,7 @@ module Shaka
         snapshot = github.rest_snapshot
         target = %w[state headRefOid baseRefName]
         unless snapshot.values_at(*target) == pull.values_at(*target)
-          raise Error, 'The pull request changed during the QA check. Reread the finish plan.'
+          raise Error, 'The pull request changed during the QA check. Reread the polish plan.'
         end
 
         names = qa_approval_names(root, ref)

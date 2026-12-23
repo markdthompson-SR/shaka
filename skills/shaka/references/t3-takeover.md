@@ -3,8 +3,8 @@
 Use Tstack’s `takeover` advice to separate the original goal from the prior
 implementation and identify contributors. Treat any supplied handoff as
 context. Recover the facts directly without requiring Tstack. Shaka owns all
-writes. For a request to [Finish](finish-pr.md) this chat’s own non-Shaka PR,
-follow Finish without transferring ownership.
+writes. If asked to [polish](finish-pr.md) this chat’s own non-Shaka PR,
+follow that procedure without transferring ownership.
 
 If given a thread, use `t3_thread_read` to recover the goal, corrections and
 outstanding findings as context. Match the repository, branch and commit to

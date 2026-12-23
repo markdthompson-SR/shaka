@@ -185,7 +185,7 @@ In T3 Code, if you know only the branch, ask Shaka to find the PR.
 ```
 
 If this chat opened the PR through another workflow and you want Shaka to
-check it and hand it back, [use Finish](#finish-your-own-pr-from-another-workflow).
+check it and hand it back, [ask Shaka to polish it](#polish-your-own-pr-from-another-workflow).
 
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it
@@ -547,7 +547,7 @@ A later [`sol-loop` review](https://github.com/t3dotgg/tstack/tree/main/skills/s
 may cover only the latest edits. Give Shaka the earlier findings too.
 
 ```text
-Use Shaka to finish https://github.com/OWNER/REPO/pull/N with review
+/shaka polish https://github.com/OWNER/REPO/pull/N with review
 Sol-loop flagged S1 (missing CSV header) and S2 (empty exports fail) on abc1234.
 Round two approved the header fix on def5678. We still disagree about S2.
 Check both on the current commit
