@@ -2,6 +2,8 @@
 
 require_relative 'test_helper'
 require_relative 'repository_fixture'
+require_relative 'support/git_template_fixture'
+require_relative 'support/in_process_cli'
 require 'json'
 
 # Runs the shaka command against immutable policy with a fake gh on PATH.
@@ -77,8 +79,7 @@ module CliMergeFixture
                       'review' => review_policy('required' => 'none').except('ci_review_jobs'),
                       'checkpoint' => { 'enabled' => false } }.merge(settings.transform_keys(&:to_s))) do |root|
       commit_repository(root)
-      ref, = Open3.capture3('git', '-C', root, 'rev-parse', 'HEAD')
-      ref = ref.strip
+      ref = GitTemplateFixture.head_sha(root)
       install_fake_github(root)
       File.write(File.join(root, 'message.json'), JSON.generate('title' => 'Fix', 'body' => 'Reason.'))
       yield root, ref, File.join(root, 'mutation.json')
@@ -86,10 +87,7 @@ module CliMergeFixture
   end
 
   def commit_repository(root)
-    [%w[init --quiet], %w[add .],
-     %w[-c user.name=Test -c user.email=test@example.com commit --quiet -m trusted]].each do |args|
-      system('git', '-C', root, *args, exception: true)
-    end
+    GitTemplateFixture.initial_commit(root, message: 'trusted')
   end
 
   def install_fake_github(root)
@@ -110,6 +108,6 @@ module CliMergeFixture
   end
 
   def run_command(*, root:, env: {})
-    Open3.capture3({ 'PATH' => "#{root}/fake-bin:#{ENV.fetch('PATH')}" }.merge(env), *COMMAND, *)
+    InProcessCli.run(*, env: { 'PATH' => "#{root}/fake-bin:#{ENV.fetch('PATH')}" }.merge(env))
   end
 end
