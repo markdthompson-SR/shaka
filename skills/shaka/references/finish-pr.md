@@ -1,3 +1,5 @@
+<a id="finish-a-pr-written-without-shaka"></a>
+
 # Polish a PR written without Shaka
 
 Use this when the user asks to polish an open PR, such as `polish
@@ -7,6 +9,8 @@ back. A polish opens no PR, never rewrites the author's commits, and never merge
 at most it adds fix commits on the PR's own branch. Call it a polish when you write to people; the
 helper command is still `finish`. This procedure replaces the workflow; read `shaka workflow` only
 for the parts named below.
+
+<a id="plan-the-finish"></a>
 
 ## Plan the polish
 
