@@ -167,6 +167,26 @@ then give Shaka the PR:
 The agent checks the current state and explains what remains. It records the
 handover on the PR and rechecks merge authority before continuing.
 
+In T3 Code, Shaka can read Tstack’s optional
+[`takeover` skill](https://github.com/t3dotgg/tstack/tree/main/skills/takeover)
+as guidance for recovering the goal and crediting contributors. Shaka handles
+delivery on the existing PR. Give it the previous thread if you want it to
+recover corrections.
+
+```text
+/shaka The previous author has handed off. Take over in place and leave merging to me
+https://github.com/OWNER/REPO/pull/N
+```
+
+In T3 Code, if you know only the branch, ask Shaka to find the PR.
+
+```text
+/shaka The previous owner has stopped. Find the PR for branch fix/export and take it over in place
+```
+
+If this chat opened the PR through another workflow and you want Shaka to
+check it and hand it back, [use Finish](#finish-your-own-pr-from-another-workflow).
+
 You can push to the agent's branch yourself. At its next turn or push, the agent notices,
 stops editing and publishing, and tells you. It combines your commits with its own before it
 continues, and it never pushes over commits it hasn't seen.

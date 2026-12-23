@@ -23,6 +23,11 @@ For issue starts and PRs, use `T3 Code` for the host in WIP Owner.
 Set Chat link (`wip.thread`) to `UNKNOWN`. The `t3-thread://` link
 from `t3_thread_read` opens an in-app thread. A public OS locator has yet to be verified.
 
+## Take over work
+
+For a thread, branch or PR takeover, [verify the handoff](t3-takeover.md)
+before changing the checkout. Skip direct invocation of Tstack’s `takeover`.
+
 ## Worktrees
 
 If the thread already has the task worktree, continue there. Otherwise follow
