@@ -139,17 +139,14 @@ module Shaka
       def object(value, label) = value.is_a?(Hash) ? value : raise(TypeError, "#{label} is not a JSON object")
 
       # Only a missing file means no plugins; a file this account cannot reach is reported.
-      def json(relative) = read_json(File.join(@home, relative))
-
-      def read_json(path, optional: true, reject_dangling: false)
+      def json(relative)
+        path = File.join(@home, relative)
         File.open(path, READ_FLAGS) do |io|
           raise TypeError, "#{shown(path)} is not a regular file" unless io.stat.file?
 
           JSON.parse(io.read)
         end
       rescue Errno::ENOENT
-        raise if !optional || (reject_dangling && File.symlink?(path))
-
         {}
       rescue JSON::ParserError
         raise JSON::ParserError, "#{shown(path)} is not valid JSON"
