@@ -54,6 +54,21 @@ change anything the check uses. Handle the existing failure as a separate fix.
 If your repository [waits for every CI review](settings.md#reviewci_review_wait),
 `auto` hands the PR back to you. A failed required check still blocks the merge.
 
+### Ask for a full send in T3 Code
+
+If you have Tstack’s optional [`full-send` skill](https://github.com/t3dotgg/tstack/tree/main/skills/full-send),
+saying “full send” can start a separate workflow that merges the PR.
+To keep Shaka in charge, avoid that phrase even in follow-ups.
+Tell Shaka what to handle and where to stop.
+
+```text
+/shaka Fix missing dates in CSV exports and handle routine decisions. Leave the ready PR for me to merge
+```
+
+To choose Auto for this task, replace the second sentence with
+`Merge when ready`. The same checks,
+reviews, and approvals still apply.
+
 ## Give feedback
 
 <a id="on-github-or-in-chat"></a>
@@ -106,6 +121,12 @@ Open your repository's **Pull requests** tab on GitHub and search:
 | `is:open label:ready-for-shaka` | A teammate asked for a polish. [Polish the PR](#polish-a-teammates-pr). |
 
 A label does not wake the agent. See [merge and queue details](reference/pr-record.md#merge-messages).
+
+When the agent merges a PR, it removes the `awaiting-` labels it manages; if GitHub refuses, the agent
+reports it and tries again before it stops. When you merge a PR on GitHub, the label stays until you
+remove it, unless the agent later reaches its stopping point while it still owns the PR, such as when
+you resume its chat. The searches above include `is:open`, so closed and merged PRs stay out of your
+queue.
 
 A required check waiting for a deployment approval shows as `blocked (approval hold)`, and the PR keeps its label until you approve the run.
 

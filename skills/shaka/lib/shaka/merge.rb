@@ -11,6 +11,7 @@ require_relative 'merge_wait_review'
 require_relative 'merge_required_checks'
 require_relative 'merge_limits'
 require_relative 'auto_merged_label'
+require_relative 'attention_after_merge'
 require_relative 'merge_walkthrough'
 require_relative 'merge_approval_label'
 
@@ -27,6 +28,8 @@ module Shaka
     # The WalkthroughDue that says whether this PR owes a walkthrough when none is named.
     # The MergeApprovalLabel that stands for the Auto choice under Ask, or nil when the user chose.
     attr_writer :walkthrough_due, :label_approval
+    # The Attention that clears the PR's wait labels once GitHub confirms the merge, or nil to leave them.
+    attr_writer :attention
 
     # `review` takes MergeReviewEvidence's technical settings and final product checkpoint.
     def initialize(github, ci_review_wait: nil, seam_wait: nil, review: {}, seam_required_checks: nil)
@@ -46,11 +49,15 @@ module Shaka
       verify_snapshot(initial, @target)
       gate = verify_gate
       evidence = verify_reviews(head, base, walkthrough, gate).merge(excused_checks(gate, head))
-      merged = submit(initial, head)
-      AutoMergedLabel.new(@github, enabled: @auto).mark(merged).merge(evidence, base_failure_evidence)
+      labeled(submit(initial, head)).merge(evidence, base_failure_evidence)
     end
 
     private
+
+    # A confirmed merge gains the Auto label and loses the wait labels; a queued PR keeps its labels until it merges.
+    def labeled(result)
+      AttentionAfterMerge.new(@attention).clear(AutoMergedLabel.new(@github, enabled: @auto).mark(result))
+    end
 
     # The label chooses Auto and exempts nothing: the caller pairs it with --auto, whose gates all apply. It is
     # read before them and again for submission; the PR is then read afresh, so every later gate, the hold
