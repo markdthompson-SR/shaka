@@ -535,6 +535,21 @@ so you do not invalidate a reviewed commit, or finish a council-reviewed PR with
 `/shaka Finish`. See [Use T3 Code's review council with Shaka](t3-review-council.md)
 for prompts, privacy boundaries, and tradeoffs.
 
+### Follow up on Tstack sol-loop findings in T3 Code
+
+A later [`sol-loop` review](https://github.com/t3dotgg/tstack/tree/main/skills/sol-loop)
+may cover only the latest edits. Give Shaka the earlier findings too.
+
+```text
+Use Shaka to finish https://github.com/OWNER/REPO/pull/N with review
+Sol-loop flagged S1 (missing CSV header) and S2 (empty exports fail) on abc1234.
+Round two approved the header fix on def5678. We still disagree about S2.
+Check both on the current commit
+```
+
+Your agent checks what the PR now does and explains any open disagreement.
+You can share the findings without installing the skill or starting another round.
+
 ## Review a session for improvements
 
 ```text
