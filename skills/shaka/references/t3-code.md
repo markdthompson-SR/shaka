@@ -5,6 +5,8 @@ When a tool below is deferred, use the host's tool discovery (`tool_search` and 
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
 
+When a task includes Tstack `council` feedback on a diff, [check the findings](t3-council.md).
+
 ## Name the thread
 
 Read the current thread first with `t3_thread_read` (using the current ID from
