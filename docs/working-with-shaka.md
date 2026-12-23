@@ -458,6 +458,19 @@ The harness has to run without a person wherever those scripts run, including CI
 runs them. One that waits for a sign-in code, for example, can't be part of validation;
 keep reporting those runs in **Companion skill results**.
 
+### Draft a PR with Tstack in T3 Code
+
+If your provider has Tstack's [`file-pr` skill](https://github.com/t3dotgg/tstack/tree/main/skills/file-pr),
+try this in T3 Code.
+
+```text
+Use Shaka to fix the missing header in CSV exports. Use file-pr to draft the PR
+```
+
+Your agent can title the PR “Keep column names in CSV exports” and open
+the summary with “CSV exports no longer omit column names.” Shaka publishes
+the PR with verification results and preserves notes outside its section.
+
 ### Pair T3 Code's review council with Shaka
 
 In T3 Code, the separate `/council` companion skill runs parallel delegates across
