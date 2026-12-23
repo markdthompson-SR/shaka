@@ -169,6 +169,11 @@ def qa_hold(hold, root:, ref:)
   team.label([qa]) ? Shaka::MergeHold.new(hold.labels | [qa]) : hold
 end
 
+# Whether Shaka manages awaiting-qa on this PR, read only when a label change needs to know.
+def attention_qa(github, hold, root:, ref:)
+  -> { Shaka::TaskQa.new(github).manages_attention?(hold: qa_hold(hold, root:, ref:)) }
+end
+
 def required_task_labels(github, root, ref, hold:)
   return unless Shaka::TaskQa.new(github).required?
   raise Shaka::Error, 'Pass --ref with the trusted default-branch commit for a task requiring QA.' if ref.to_s.empty?
@@ -712,6 +717,9 @@ begin
              merge.hold = hold
              merge.required_label_policy = task_labels
              merge.label_approval = options[:label_approval] && Shaka::MergeApprovalLabel.new(github)
+             merge.attention = Shaka::Attention.new(
+               github, manage_qa: attention_qa(github, hold, root: options[:root] || Dir.pwd, ref: options[:ref])
+             )
              merge.call(head:, base: options.fetch(:base), walkthrough: options[:walkthrough],
                         limits: merge_limits(options, seam), squash_message:)
            when 'attention'
@@ -723,8 +731,7 @@ begin
                                   .call(qa_only: state == 'qa', head: options[:head])
              else
                # Leaving the merge wait means the PR changes; a checkpoint for an older head must not look ready.
-               manage_qa = -> { Shaka::TaskQa.new(github).manages_attention?(hold: qa_hold(hold, root:, ref:)) }
-               attention = Shaka::Attention.new(github, manage_qa:)
+               attention = Shaka::Attention.new(github, manage_qa: attention_qa(github, hold, root:, ref:))
                labels = attention.call(state:)
                labels.merge('stale_checkpoint' => Shaka::PostImplementationStale.new(github).call)
              end

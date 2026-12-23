@@ -56,6 +56,18 @@ class CliMergeRequiredLabelsTest < Minitest::Test
     end
   end
 
+  def test_a_confirmed_merge_removes_the_merge_wait_label
+    with_gate do |root, ref, mutation|
+      labels = File.join(root, 'attention-label')
+      env = qa_env(event('qa-writer'), labels: 'QA-Approved,awaiting-merge-approval')
+      output, error, status = run_merge(root, ref, mutation, *CONFIRMED, env: env.merge('ATTENTION_LABEL' => labels))
+
+      assert_predicate status, :success?, error
+      assert_equal 'removed: awaiting-merge-approval', JSON.parse(output).fetch('attention_labels')
+      assert_equal 'awaiting-merge-approval', File.read("#{labels}-deleted")
+    end
+  end
+
   def test_a_hold_added_during_qa_verification_stops_submission
     with_gate do |root, ref, mutation|
       env = qa_env(event('qa-writer')).merge('QA_LATE_HOLD' => File.join(root, 'new-hold'))
