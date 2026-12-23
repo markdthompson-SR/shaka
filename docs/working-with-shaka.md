@@ -263,6 +263,21 @@ report Finish usage on its own, Shaka still finishes the PR and the description 
 [requiring a Shaka finish before merge](settings.md#require-a-shaka-finish-before-merge) for what
 the `shaka/evidence` check verifies.
 
+### Reassess a stale PR in T3 Code
+
+In the T3 chat that owns your Shaka PR, you can ask for Tstack’s optional
+[`modernize`](https://github.com/t3dotgg/tstack/tree/main/skills/modernize) assessment.
+
+```text
+/shaka Use Tstack modernize for advice only. Does this PR still fit? PR_URL
+```
+
+A clean rebase can bring back code your team deliberately removed. If the base
+already solves the problem, the agent shows you where and leaves the PR open.
+If the goal still matters but the design needs to change, you get a proposed
+rewrite. The assessment leaves the branch untouched. If you later ask Shaka to
+rebase it, the agent compares the old and new patches before rechecking the PR.
+
 ### Review documentation together
 
 ```text
