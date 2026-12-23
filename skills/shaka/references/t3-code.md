@@ -2,6 +2,12 @@
 
 When a tool below is deferred, use the host's tool discovery (`tool_search` and `tool_call` where available).
 
+When Shaka receives a “full send” request, make routine decisions within
+the authorized scope. Keep Shaka as the sole delivery owner. Skip Tstack’s
+`full-send` commands and permissions. The phrase leaves Intake’s merge
+preference and Finish’s gates unchanged. If another owner is active,
+[verify the handoff](t3-takeover.md) before writing.
+
 For Tstack `modernize`, [apply the read-only rules](t3-modernize.md) before
 any Intake question or PR write. Skip direct invocation.
 

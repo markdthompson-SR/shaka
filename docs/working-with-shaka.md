@@ -54,6 +54,21 @@ change anything the check uses. Handle the existing failure as a separate fix.
 If your repository [waits for every CI review](settings.md#reviewci_review_wait),
 `auto` hands the PR back to you. A failed required check still blocks the merge.
 
+### Ask for a full send in T3 Code
+
+If you have Tstack’s optional [`full-send` skill](https://github.com/t3dotgg/tstack/tree/main/skills/full-send),
+saying “full send” can start a separate workflow that merges the PR.
+To keep Shaka in charge, avoid that phrase even in follow-ups.
+Tell Shaka what to handle and where to stop.
+
+```text
+/shaka Fix missing dates in CSV exports and handle routine decisions. Leave the ready PR for me to merge
+```
+
+To choose Auto for this task, replace the second sentence with
+`Merge when ready`. The same checks,
+reviews, and approvals still apply.
+
 ## Give feedback
 
 <a id="on-github-or-in-chat"></a>
